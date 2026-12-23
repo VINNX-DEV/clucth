@@ -6,6 +6,12 @@ import { coreCreator, type State } from "./core";
 
 export * from "./core";
 
+export const isVipActive = (user: State["users"][0]) => {
+  if (!user) return false;
+  if (user.vip && user.vipCoinsUntil && user.vipCoinsUntil > Date.now()) return true;
+  return user.vip === true;
+};
+
 export const useStore = create<State>()(
   persist(coreCreator as any, {
       name: "clutch-store-v17",

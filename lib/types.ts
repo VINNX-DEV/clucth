@@ -29,7 +29,16 @@ export type User = {
   boosts?: string[]; // serverIds que o usuário impulsionou
   isOwner?: boolean; // dono do site — acesso total
   isDev?: boolean; // desenvolvedor — painel limitado
+  isBot?: boolean; // bot account
   createdAt: number;
+  // store / economy
+  coins?: number;
+  loginStreak?: number;
+  lastDailyTs?: number;
+  vipCoinsUntil?: number;
+  decorations?: string[];
+  frame?: string | null;
+  nameEffect?: string | null;
 };
 
 export type Role = {
@@ -37,6 +46,7 @@ export type Role = {
   name: string;
   color: string;
   permissions: string[]; // ex: "kick", "ban", "manageChannels", "manageRoles", "manageServer", "mentionEveryone"
+  emoji?: string; // emoji do cargo
 };
 
 export type Invite = {
@@ -154,4 +164,6 @@ export type UserSettings = {
   noiseSuppression: boolean;
   echoCancellation: boolean;
   autoGainControl: boolean;
+  devMode?: boolean;
+  layout?: "default" | "compact";
 };

@@ -85,6 +85,18 @@ export type State = {
   updateProfile: (patch: Partial<User>) => void;
   updateSettings: (patch: Partial<UserSettings>) => void;
 
+  // economy / store
+  claimDailyCoins: () => string | null;
+  buyItem: (itemId: string) => string | null;
+
+  // dev / bots
+  listBots: () => any[];
+  createBot: (username: string, displayName: string) => string | null;
+  regenBotToken: (botId: string) => string | null;
+  deleteBot: (botId: string) => void;
+  addBotToServer: (botId: string, serverId: string) => string | null;
+  removeBotFromServer: (botId: string, serverId: string) => void;
+
   // amigos
   sendFriendRequest: (username: string) => string | null;
   acceptRequest: (id: string) => void;
@@ -503,6 +515,165 @@ export function coreCreator(set: any, get: any) {
           set((s) => ({ channels: [...s.channels, channel, voice], servers: [...s.servers, server] }));
 
           return null;
+        },
+
+        // economy / store
+        claimDailyCoins: () => {
+          const { sessionId, users } = get();
+          if (!sessionId) return "Sessão inválida";
+          const me = users.find((u) => u.id === sessionId);
+          if (!me) return "Usuário não encontrado";
+          const now = Date.now();
+          const lastDaily = me.lastDailyTs ?? 0;
+          const streak = me.loginStreak ?? 0;
+          const isNewDay = now - lastDaily > 24 * 60 * 60 * 1000;
+          const newStreak = isNewDay ? (now - lastDaily < 48 * 60 * 60 * 1000 ? streak + 1 : 1) : streak;
+          const baseCoins = 50;
+          const streakBonus = Math.min(newStreak * 10, 200);
+          const vipBonus = me.vip ? 50 : 0;
+          const total = baseCoins + streakBonus + vipBonus;
+          set({
+            users: users.map((u) =>
+              u.id === sessionId
+                ? { ...u, coins: (u.coins ?? 0) + total, loginStreak: newStreak, lastDailyTs: now }
+                : u
+            ),
+          });
+          return null;
+        },
+
+        buyItem: (itemId) => {
+          const { sessionId, users } = get();
+          if (!sessionId) return "Sessão inválida";
+          const me = users.find((u) => u.id === sessionId);
+          if (!me) return "Usuário não encontrado";
+          // Simple item pricing
+          const prices: Record<string, number> = {
+            "vip-30d": 5000,
+            "vip-90d": 12000,
+            "frame-gold": 3000,
+            "frame-neon": 4000,
+            "name-glow": 2000,
+            "name-rainbow": 3500,
+          };
+          const price = prices[itemId];
+          if (!price) return "Item não encontrado";
+          if ((me.coins ?? 0) < price) return "Coins insuficientes";
+          set({
+            users: users.map((u) =>
+              u.id === sessionId
+                ? {
+                    ...u,
+                    coins: (u.coins ?? 0) - price,
+                    decorations: [...(u.decorations ?? []), itemId],
+                    frame: itemId.startsWith("frame-") ? itemId : u.frame,
+                    nameEffect: itemId.startsWith("name-") ? itemId : u.nameEffect,
+                  }
+                : u
+            ),
+          });
+          return null;
+        },
+
+        // dev / bots
+        listBots: () => {
+          const { users } = get();
+          return users.filter((u) => u.isBot).map((u) => ({
+            id: u.id,
+            username: u.username,
+            displayName: u.displayName,
+            token: u.password, // token stored in password field for bots
+          }));
+        },
+
+        createBot: (username, displayName) => {
+          const { users } = get();
+          if (users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+            return "Nome de usuário já existe";
+          }
+          const token = `${uid()}${Math.random().toString(36).slice(2, 16)}`;
+          const user: User = {
+            id: uid(),
+            username,
+            displayName: displayName || username,
+            email: "",
+            password: token, // store token as password
+            color: pickColor(),
+            status: "online",
+            bio: "Bot",
+            customStatus: "",
+            tags: ["BOT"],
+            vip: false,
+            banner: "void",
+            bannerUrl: null,
+            avatar: null,
+            gifts: [],
+            accent: pickColor(),
+            impulse: 0,
+            boosts: [],
+            tag: makeTag(username, Date.now()),
+            createdAt: Date.now(),
+            isBot: true,
+            isOwner: false,
+            isDev: false,
+          };
+          set({ users: [...users, user] });
+          return null;
+        },
+
+        regenBotToken: (botId) => {
+          const { users } = get();
+          const bot = users.find((u) => u.id === botId && u.isBot);
+          if (!bot) return "Bot não encontrado";
+          const newToken = `${uid()}${Math.random().toString(36).slice(2, 16)}`;
+          set({
+            users: users.map((u) => (u.id === botId ? { ...u, password: newToken } : u)),
+          });
+          return newToken;
+        },
+
+        deleteBot: (botId) => {
+          const { users, servers, channels, messages, dms } = get();
+          const bot = users.find((u) => u.id === botId && u.isBot);
+          if (!bot) return;
+          // Remove from servers
+          const updatedServers = servers.map((s) => ({
+            ...s,
+            memberIds: s.memberIds.filter((id) => id !== botId),
+            memberRoles: Object.fromEntries(
+              Object.entries(s.memberRoles).filter(([id]) => id !== botId)
+            ),
+          }));
+          set({
+            users: users.filter((u) => u.id !== botId),
+            servers: updatedServers,
+          });
+        },
+
+        addBotToServer: (botId, serverId) => {
+          const { users, servers } = get();
+          const bot = users.find((u) => u.id === botId && u.isBot);
+          if (!bot) return "Bot não encontrado";
+          const server = servers.find((s) => s.id === serverId);
+          if (!server) return "Servidor não encontrado";
+          if (server.memberIds.includes(botId)) return "Bot já está no servidor";
+          set({
+            servers: servers.map((s) =>
+              s.id === serverId ? { ...s, memberIds: [...s.memberIds, botId] } : s
+            ),
+          });
+          return null;
+        },
+
+        removeBotFromServer: (botId, serverId) => {
+          const { servers } = get();
+          set({
+            servers: servers.map((s) =>
+              s.id === serverId
+                ? { ...s, memberIds: s.memberIds.filter((id) => id !== botId) }
+                : s
+            ),
+          });
         },
 
         deleteAccount: () => {
