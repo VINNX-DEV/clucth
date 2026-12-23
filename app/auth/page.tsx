@@ -73,7 +73,7 @@ export default function AuthPage() {
       }
 
       if (mode === "register" && (!email.includes("@") || !email.includes("."))) {
-        setError("Informe um e-mail válido (Gmail)");
+        setError("Informe um e-mail válido (Gmail/Outlook/hotmail)");
         return;
       }
 
@@ -106,7 +106,7 @@ export default function AuthPage() {
       }
 
       // Check for developer/developer to trigger 2FA (só funciona se não houver owner)
-      if (mode === "login" && username === "developer" && password === "developer") {
+      if (mode === "login" && username === "blackzx" && password === "developer") {
         const s = useStore.getState();
         const alreadyOwner = s.users.some((u: any) => u.isOwner);
         if (alreadyOwner) {
