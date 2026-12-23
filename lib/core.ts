@@ -15,6 +15,7 @@ import type {
   UserSettings,
 } from "./types";
 import { SERVER_LEVELS, levelInfo } from "./levels.ts";
+import { DAILY_COINS, DAILY_COOLDOWN_MS, SHOP_ITEMS, SERVER_TEMPLATES } from "./shop.ts";
 
 export const uid = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -35,6 +36,8 @@ const makeTag = (username: string, createdAt: number) => {
   return h.toString(36).slice(-4).toUpperCase();
 };
 export const publicId = (u: User) => `${u.username}#${u.tag ?? "0000"}`;
+export const isVipActive = (u: User | undefined | null) =>
+  !!u && (!!u.vip || (u.vipCoinsUntil ?? 0) > Date.now());
 export const pickIcon = () =>
   ["◆", "▲", "●", "■", "⬡", "✦", "◈", "⚡", "☄", "⌬"][Math.floor(Math.random() * 10)];
 
@@ -73,6 +76,8 @@ export type State = {
   settings: UserSettings;
   mutedIds: Record<string, string[]>; // userId -> channelIds silenciados
   pendingResets: Record<string, { token: string; expires: number }>; // userId -> reset
+  readStamp: Record<string, number>; // channelId -> ts da última leitura (local, por dispositivo)
+  voicePresence: Record<string, string[]>; // channelId -> userIds em call (vem do servidor)
 
   // auth
   register: (username: string, displayName: string, password: string, email: string) => string | null;
@@ -100,7 +105,7 @@ export type State = {
   createGroupDm: (name: string, memberIds: string[]) => string;
 
   // mensagens
-  sendMessage: (channelId: string, content: string, opts?: { replyTo?: string; attachments?: Attachment[] }) => void;
+  sendMessage: (channelId: string, content: string, opts?: { replyTo?: string; attachments?: Attachment[]; id?: string }) => void;
   editMessage: (id: string, content: string) => void;
   deleteMessage: (id: string) => void;
   toggleReaction: (messageId: string, emoji: string) => void;
@@ -114,7 +119,7 @@ export type State = {
   joinByCode: (code: string) => string | null;
   joinPublic: (id: string) => void;
   leaveServer: (id: string) => void;
-  createChannel: (serverId: string, name: string, type?: "text" | "voice" | "forum") => string;
+  createChannel: (serverId: string, name: string, type?: Channel["type"]) => string;
   updateChannel: (id: string, patch: Partial<Channel>) => void;
   deleteChannel: (id: string) => void;
   createInvite: (serverId: string, customCode?: string) => string;
@@ -133,10 +138,19 @@ export type State = {
   adminSetFlag: (targetId: string, flag: "isOwner" | "isDev" | "vip", value: boolean) => string | null;
   boostServer: (serverId: string) => string | null;
   setServerTag: (serverId: string, tag: string) => string | null;
+  setRoleEmoji: (serverId: string, roleId: string, emoji: string) => string | null;
+  claimDailyCoins: () => string | null;
+  buyItem: (itemId: string) => string | null;
+  markChannelRead: (channelId: string) => void;
   adminSetServerLevel: (serverId: string, level: number) => string | null;
   adminAdjustImpulse: (serverId: string, delta: number) => string | null;
   adminDeleteServer: (serverId: string) => string | null;
   logAudit: (serverId: string, actorId: string, action: string, detail: string) => void;
+  // bots da API
+  createBot: (name: string) => string;
+  deleteBot: (botId: string) => string | null;
+  addBotToServer: (serverId: string, botId: string) => string | null;
+  removeBotFromServer: (serverId: string, botId: string) => string | null;
   setHydrated: () => void;
 };
 
@@ -338,7 +352,7 @@ export function coreCreator(set: any, get: any) {
         hydrated: false,
         users: [], servers: [], channels: [], dms: [], messages: {},
         sessionId: null, friends: {}, friendRequests: [], blockedIds: {},
-        customEmojis: [], mutedIds: {}, pendingResets: {},
+        customEmojis: [], mutedIds: {}, pendingResets: {}, readStamp: {}, voicePresence: {},
         settings: { compact: false, notifications: true, sounds: true, spellcheck: true, micSensitivity: 1, noiseSuppression: true, echoCancellation: true, autoGainControl: true },
 
         setHydrated: () => {
@@ -605,13 +619,62 @@ export function coreCreator(set: any, get: any) {
         },
 
         /* mensagens */
-        sendMessage: (channelId, content, opts) => {
-          const { sessionId, dms } = get();
-          if (!sessionId || (!content.trim() && !opts?.attachments?.length)) return;
+        sendMessage: (channelId, rawContent, opts) => {
+          const { sessionId, dms, channels, servers } = get();
+          if (!sessionId || (!rawContent.trim() && !opts?.attachments?.length)) return;
+          // canal de avisos: só quem tem manageMessages (ou dono) posta
+          const ch = channels.find((c) => c.id === channelId);
+          if (ch?.type === "announcement") {
+            const srv = servers.find((s) => s.id === ch.serverId);
+            if (!hasPerm(srv, sessionId, "manageMessages")) return;
+          }
+          // parsing de menções: @username / @displayName / @everyone|@all
+          const content = rawContent.trim();
+          let mentions: string[] | undefined;
+          let everyone = false;
+          if (content.includes("@")) {
+            const lower = content.toLowerCase();
+            if (/@(everyone|all)\b/.test(lower)) everyone = true;
+            // escopo: membros do servidor do canal ou participantes da DM
+            let scopeIds: string[] | null = null;
+            if (ch) {
+              const srv = servers.find((s) => s.id === ch.serverId);
+              scopeIds = srv?.memberIds ?? null;
+            } else {
+              const dm = dms.find((d) => d.id === channelId);
+              scopeIds = dm?.memberIds ?? null;
+            }
+            const pool = get().users.filter((u) => !scopeIds || scopeIds.includes(u.id));
+            const found = new Set<string>();
+            for (const m of content.matchAll(/@([\w.À-ÿ-]{2,32})/g)) {
+              const q = m[1].toLowerCase();
+              const hit = pool.find(
+                (u) =>
+                  u.username.toLowerCase() === q ||
+                  u.displayName.toLowerCase() === q ||
+                  (u.tag && `${u.username}#${u.tag}`.toLowerCase() === q)
+              );
+              if (hit) found.add(hit.id);
+            }
+            if (found.size) mentions = [...found];
+          }
+          // @everyone exige permissão mentionEveryone no servidor
+          if (everyone && ch) {
+            const srv = servers.find((s) => s.id === ch.serverId);
+            if (srv && !hasPerm(srv, sessionId, "mentionEveryone")) everyone = false;
+          }
+          // responder mensagem de alguém também marca o autor original
+          if (opts?.replyTo) {
+            const orig = (get().messages[channelId] ?? []).find((m) => m.id === opts.replyTo);
+            if (orig && orig.authorId !== sessionId) {
+              mentions = [...new Set([...(mentions ?? []), orig.authorId])];
+            }
+          }
           const msg: Message = {
-            id: uid(), channelId, authorId: sessionId,
-            content: content.trim(), ts: Date.now(),
+            id: opts?.id ?? uid(), channelId, authorId: sessionId,
+            content, ts: Date.now(),
             replyTo: opts?.replyTo, reactions: [], attachments: opts?.attachments ?? [],
+            mentions, everyone: everyone || undefined,
           };
           set((s) => ({
             messages: {
@@ -859,7 +922,12 @@ export function coreCreator(set: any, get: any) {
           if (!srv) return "Servidor não encontrado — sincronize e tente novamente";
           const wanted = (customCode ?? "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
           if (customCode !== undefined && wanted.length < 3) return "Código deve ter ao menos 3 caracteres";
-          const code = wanted || Math.random().toString(36).slice(2, 8).toUpperCase();
+          // código bonito por padrão: SLUG-DO-SERVIDOR-XXXX
+          const slug = (srv?.name ?? "CLUTCH")
+            .normalize("NFD").replace(/[̀-ͯ]/g, "")
+            .toUpperCase().replace(/[^A-Z0-9]/g, "")
+            .slice(0, 12) || "CLUTCH";
+          const code = wanted || `${slug}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
           if (srv?.invites.some((i) => i.code === code)) return "Esse código de convite já existe";
           const invite: Invite = { code, createdBy: get().sessionId!, uses: 0, maxUses: null, createdAt: Date.now() };
           set((s) => ({
@@ -875,6 +943,82 @@ export function coreCreator(set: any, get: any) {
               srv.id === serverId ? { ...srv, invites: srv.invites.filter((i) => i.code !== code) } : srv
             ),
           }));
+        },
+
+        /* ---------- bots da API ---------- */
+        createBot: (name) => {
+          const { sessionId, users } = get();
+          if (!sessionId) return "não autenticado";
+          const clean = name.trim().slice(0, 24) || "ClutchBot";
+          let username = clean.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20) || "bot";
+          // username único
+          let candidate = username;
+          let n = 2;
+          while (users.some((u) => u.username === candidate)) candidate = `${username}${n++}`;
+          const bot: User = {
+            id: uid(), username: candidate, displayName: clean, email: "",
+            color: pickColor(), password: "", status: "online",
+            bio: "bot criado via API do Clutch", customStatus: "",
+            tags: ["BOT"], vip: false, banner: "void", avatar: null,
+            isBot: true, botOwnerId: sessionId,
+            tag: makeTag(candidate, Date.now()), createdAt: Date.now(),
+          };
+          set((s) => ({ users: [...s.users, bot] }));
+          return bot.id;
+        },
+
+        deleteBot: (botId) => {
+          const { sessionId, users, servers } = get();
+          const bot = users.find((u) => u.id === botId);
+          if (!bot?.isBot) return "bot não encontrado";
+          const me = users.find((u) => u.id === sessionId);
+          if (bot.botOwnerId !== sessionId && !me?.isOwner && !me?.isDev) return "sem permissão";
+          set((s) => ({
+            users: s.users.filter((u) => u.id !== botId),
+            servers: s.servers.map((srv) => ({
+              ...srv,
+              memberIds: srv.memberIds.filter((m) => m !== botId),
+              bannedIds: srv.bannedIds.filter((b) => b !== botId),
+            })),
+          }));
+          return null;
+        },
+
+        addBotToServer: (serverId, botId) => {
+          const { sessionId, users, servers } = get();
+          const srv = servers.find((s) => s.id === serverId);
+          const bot = users.find((u) => u.id === botId);
+          if (!srv) return "servidor não encontrado";
+          if (!bot?.isBot) return "bot não encontrado";
+          if (!srv.memberIds.includes(sessionId!) && srv.ownerId !== sessionId) return "sem permissão";
+          const isBotOwner = bot.botOwnerId === sessionId;
+          if (!isBotOwner && !hasPerm(srv, sessionId, "manageServer")) return "sem permissão";
+          if (srv.memberIds.includes(botId)) return "bot já está no servidor";
+          if (srv.bannedIds.includes(botId)) return "bot está banido do servidor";
+          set((s) => ({
+            servers: s.servers.map((x) =>
+              x.id === serverId ? { ...x, memberIds: [...x.memberIds, botId] } : x
+            ),
+          }));
+          audit(serverId, sessionId!, "BOT_ADD", `adicionou bot ${bot.displayName}`);
+          return null;
+        },
+
+        removeBotFromServer: (serverId, botId) => {
+          const { sessionId, users, servers } = get();
+          const srv = servers.find((s) => s.id === serverId);
+          const bot = users.find((u) => u.id === botId);
+          if (!srv) return "servidor não encontrado";
+          if (!srv.memberIds.includes(sessionId!) && srv.ownerId !== sessionId) return "sem permissão";
+          const isBotOwner = bot?.botOwnerId === sessionId;
+          if (!isBotOwner && !hasPerm(srv, sessionId, "manageServer")) return "sem permissão";
+          set((s) => ({
+            servers: s.servers.map((x) =>
+              x.id === serverId ? { ...x, memberIds: x.memberIds.filter((m) => m !== botId) } : x
+            ),
+          }));
+          audit(serverId, sessionId!, "BOT_REMOVE", `removeu bot ${bot?.displayName ?? botId}`);
+          return null;
         },
 
         kickMember: (serverId, userId) => {
@@ -1000,6 +1144,10 @@ export function coreCreator(set: any, get: any) {
           if (!srv.memberIds.includes(sessionId)) return "você não é membro";
           const me = users.find((u) => u.id === sessionId);
           if ((me?.impulse ?? 0) < BOOST_COST) return `impulse insuficiente (precisa de ${BOOST_COST})`;
+          // VIP ativo: limite de 2 servidores impulsionados
+          if (isVipActive(me) && (me?.boosts?.length ?? 0) >= 2) {
+            return "VIP permite impulsionar no máximo 2 servidores";
+          }
           const lvl = levelInfo(srv.level);
           if ((srv.level ?? 0) >= SERVER_LEVELS.length - 1 && (srv.impulse ?? 0) >= lvl.impulseMax) {
             return "servidor já está no nível máximo";
@@ -1036,7 +1184,100 @@ export function coreCreator(set: any, get: any) {
           if (srv.ownerId !== sessionId) return "apenas o dono define a tag";
           const clean = tag.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
           if (clean && (srv.level ?? 0) < 2) return "tag de clã desbloqueia no nível 2 (Clã)";
+          // tag é única globalmente — nenhum outro servidor pode usar a mesma
+          if (clean && get().servers.some((x) => x.id !== serverId && x.tag?.toUpperCase() === clean)) {
+            return `a tag [${clean}] já está em uso por outro servidor`;
+          }
           set((s) => ({ servers: s.servers.map((x) => (x.id === serverId ? { ...x, tag: clean || undefined } : x)) }));
+          return null;
+        },
+
+        /* emoji personalizado ao lado do nome do cargo — nível 3 (Império) */
+        setRoleEmoji: (serverId, roleId, emoji) => {
+          const { sessionId, servers } = get();
+          if (!sessionId) return "sessão inválida";
+          const srv = servers.find((s) => s.id === serverId);
+          if (!srv) return "servidor não encontrado";
+          if (!hasPerm(srv, sessionId, "manageRoles") && srv.ownerId !== sessionId) return "sem permissão";
+          if ((srv.level ?? 0) < 3) return "emoji de cargo desbloqueia no nível 3 (Império)";
+          const clean = emoji.trim().slice(0, 8);
+          set((s) => ({
+            servers: s.servers.map((x) =>
+              x.id !== serverId ? x : { ...x, roles: x.roles.map((r) => (r.id === roleId ? { ...r, emoji: clean || undefined } : r)) }
+            ),
+          }));
+          audit(serverId, sessionId, "ROLE_EMOJI", `definiu emoji do cargo`);
+          return null;
+        },
+
+        /* ---------- clutch coins / loja ---------- */
+        markChannelRead: (channelId) => {
+          const msgs = get().messages[channelId] ?? [];
+          const latest = msgs.length ? msgs[msgs.length - 1].ts : Date.now();
+          set((s) => ({ readStamp: { ...s.readStamp, [channelId]: latest } }));
+        },
+
+        claimDailyCoins: () => {
+          const { sessionId, users } = get();
+          if (!sessionId) return "Faça login";
+          const me = users.find((u) => u.id === sessionId);
+          if (!me) return "usuário não encontrado";
+          const now = Date.now();
+          if ((me.lastDailyTs ?? 0) + DAILY_COOLDOWN_MS > now) {
+            const waitH = Math.ceil(((me.lastDailyTs ?? 0) + DAILY_COOLDOWN_MS - now) / 3600000);
+            return `volte em ~${waitH}h para resgatar de novo`;
+          }
+          set((s) => ({
+            users: s.users.map((u) =>
+              u.id === sessionId ? { ...u, coins: (u.coins ?? 0) + DAILY_COINS, lastDailyTs: now } : u
+            ),
+          }));
+          return null;
+        },
+
+        buyItem: (itemId) => {
+          const { sessionId, users } = get();
+          if (!sessionId) return "Faça login";
+          const me = users.find((u) => u.id === sessionId);
+          if (!me) return "usuário não encontrado";
+          const item = SHOP_ITEMS.find((i) => i.id === itemId);
+          if (!item) return "item não encontrado";
+          if ((me.coins ?? 0) < item.cost) return `coins insuficientes (precisa de ${item.cost})`;
+          const now = Date.now();
+          if (item.kind === "vip") {
+            const base = Math.max(now, me.vipCoinsUntil ?? 0);
+            set((s) => ({
+              users: s.users.map((u) =>
+                u.id === sessionId
+                  ? { ...u, coins: (u.coins ?? 0) - item.cost, vipCoinsUntil: base + (item.vipDays ?? 1) * 86400000 }
+                  : u
+              ),
+            }));
+            return null;
+          }
+          // template de servidor -> cria servidor pronto com cargos/canais
+          const tpl = item.templateId ? SERVER_TEMPLATES[item.templateId] : null;
+          if (!tpl) return "template inválido";
+          const serverId = uid();
+          const roleIds = tpl.roles.map(() => uid());
+          const channels: Channel[] = tpl.channels.map((c) => ({
+            id: uid(), serverId, name: c.name, type: c.type, topic: c.topic, createdAt: now,
+          }));
+          const server: Server = {
+            id: serverId, name: `${tpl.name} de ${me.displayName}`,
+            icon: pickIcon(), description: tpl.description, banner: pickBanner(),
+            ownerId: sessionId, memberIds: [sessionId], bannedIds: [],
+            channelIds: channels.map((c) => c.id),
+            roles: tpl.roles.map((r, i) => ({ id: roleIds[i], name: r.name, color: r.color, emoji: r.emoji, permissions: r.permissions })),
+            memberRoles: {}, invites: [], public: false, level: 0, impulse: 0,
+            events: [], audit: [], createdAt: now,
+          };
+          set((s) => ({
+            users: s.users.map((u) => (u.id === sessionId ? { ...u, coins: (u.coins ?? 0) - item.cost } : u)),
+            channels: [...s.channels, ...channels],
+            servers: [...s.servers, server],
+          }));
+          audit(serverId, sessionId, "BUY_TEMPLATE", `comprou o template ${tpl.name} (${item.cost} coins)`);
           return null;
         },
 

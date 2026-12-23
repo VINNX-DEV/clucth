@@ -33,6 +33,8 @@ export function RolesEditor({ server }: { server: Server }) {
   const createRole = useStore((s) => s.createRole);
   const deleteRole = useStore((s) => s.deleteRole);
   const toggleMemberRole = useStore((s) => s.toggleMemberRole);
+  const setRoleEmoji = useStore((s) => s.setRoleEmoji);
+  const emojiUnlocked = (server.level ?? 0) >= 3;
 
   const [name, setName] = useState("");
   const [color, setColor] = useState(ROLE_COLORS[0]);
@@ -105,6 +107,20 @@ export function RolesEditor({ server }: { server: Server }) {
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: r.color, boxShadow: `0 0 6px ${r.color}` }} />
                   <span className="font-display text-xs font-bold tracking-widest" style={{ color: r.color }}>{r.name}</span>
+                  {r.emoji && <span className="text-xs leading-none">{r.emoji}</span>}
+                  {canManage && emojiUnlocked && (
+                    <input
+                      defaultValue={r.emoji ?? ""}
+                      placeholder="emoji"
+                      maxLength={4}
+                      title="Emoji ao lado do nome (nível 3+)"
+                      onBlur={(e) => {
+                        const v = e.target.value.trim();
+                        if (v !== (r.emoji ?? "")) setRoleEmoji(server.id, r.id, v);
+                      }}
+                      className="w-14 rounded border border-edge bg-abyss px-1.5 py-0.5 text-center font-body text-[11px] text-ink"
+                    />
+                  )}
                   {r.permissions.length > 0 && (
                     <span className="font-body text-[9px] text-ink-dim">{r.permissions.length} perms</span>
                   )}
@@ -146,6 +162,7 @@ export function RolesEditor({ server }: { server: Server }) {
                           className="rounded px-1.5 py-0.5 font-display text-[9px] font-bold tracking-widest"
                           style={{ background: `${r.color}22`, color: r.color, border: `1px solid ${r.color}55` }}
                         >
+                          {r.emoji && <span className="mr-0.5">{r.emoji}</span>}
                           {r.name}
                         </span>
                       ))}

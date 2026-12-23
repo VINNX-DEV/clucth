@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { MicOff, Send } from "lucide-react";
-import { useStore } from "@/lib/store";
+import { useStore, uid } from "@/lib/store";
 import { sfx } from "@/lib/sounds";
 import { Markdown } from "@/lib/markdown";
 import { SHARE_QUALITIES, VoiceSession, type RemoteMedia, type ShareQuality } from "@/lib/voice";
@@ -20,10 +20,14 @@ export default function VoicePanel({
   channel,
   server,
   onLeave,
+  mini = false,
+  onJump,
 }: {
   channel: Channel;
   server: Server;
   onLeave: () => void;
+  mini?: boolean; // barra flutuante quando o usuário navega para outro canal
+  onJump?: () => void; // volta para o canal de voz
 }) {
   const sessionId = useStore((s) => s.sessionId);
   const users = useStore((s) => s.users);
@@ -184,6 +188,41 @@ export default function VoicePanel({
     `flex h-12 w-12 items-center justify-center rounded-full border transition-all ${
       active ? activeCls : "border-edge bg-abyss/70 text-ink hover:border-neon-cyan/50 hover:text-neon-cyan"
     }`;
+
+  // modo mini: barra flutuante — a engine de voz continua rodando (mesmo componente/hook)
+  if (mini) {
+    return (
+      <div className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-neon-purple/50 bg-abyss/95 px-4 py-2.5 shadow-[0_8px_40px_rgba(0,0,0,0.6)] backdrop-blur">
+        <span className="flex items-center gap-2">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-neon-lime opacity-60" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-neon-lime" />
+          </span>
+          <Icon src="voice_channel" size={15} className="text-neon-purple" />
+          <span className="font-display text-xs font-bold tracking-wider text-neon-purple uppercase">
+            {channel.name}
+          </span>
+          <span className="font-body text-[10px] text-ink-dim">
+            {allIds.length} conectado{allIds.length > 1 ? "s" : ""}
+          </span>
+        </span>
+        {onJump && (
+          <button
+            onClick={onJump}
+            className="rounded-lg border border-edge px-2.5 py-1 font-body text-[11px] font-semibold text-ink-dim transition-colors hover:border-neon-purple/60 hover:text-neon-purple"
+          >
+            voltar
+          </button>
+        )}
+        <button
+          onClick={onLeave}
+          className="rounded-lg border border-neon-red/50 bg-neon-red/15 px-2.5 py-1 font-body text-[11px] font-bold text-neon-red transition-colors hover:bg-neon-red/30"
+        >
+          sair
+        </button>
+      </div>
+    );
+  }
 
   return (
     <section className="relative flex min-w-0 flex-1 bg-void/40">
@@ -511,7 +550,7 @@ function VoiceChat({ channelId }: { channelId: string }) {
   const send = () => {
     const text = draft.trim();
     if (!text) return;
-    sendMessage(channelId, text);
+    sendMessage(channelId, text, { id: uid() });
     setDraft("");
   };
 

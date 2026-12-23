@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { useHydratedGate } from "@/lib/useHydratedGate";
 import ChatApp from "@/components/ChatApp";
+import LayoutPicker from "@/components/LayoutPicker";
 import Bg3D from "@/components/Bg3D";
 import MatrixRain from "@/components/MatrixRain";
 
@@ -12,6 +13,7 @@ export default function ChatPage() {
   const router = useRouter();
   const ready = useHydratedGate();
   const sessionId = useStore((s) => s.sessionId);
+  const layout = useStore((s) => s.settings.layout);
 
   useEffect(() => {
     if (ready && !sessionId) router.replace("/auth");
@@ -33,6 +35,9 @@ export default function ChatPage() {
       </main>
     );
   }
+
+  // primeira vez: escolhe o layout antes de entrar no chat
+  if (!layout) return <LayoutPicker />;
 
   return <ChatApp />;
 }

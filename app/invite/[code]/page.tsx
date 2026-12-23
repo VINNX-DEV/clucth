@@ -52,11 +52,17 @@ function InviteInner() {
   }, [normalized]);
 
   useEffect(() => {
+    if (ready && !sessionId) {
+      // links de convite só abrem após login
+      sessionStorage.setItem("cc-pending-invite", normalized);
+      router.replace("/auth");
+      return;
+    }
     if (ready && sessionId && server) {
       // já membro? vai direto pro chat
       if (server.memberIds.includes(sessionId)) router.replace("/chat");
     }
-  }, [ready, sessionId, server, router]);
+  }, [ready, sessionId, server, router, normalized]);
 
   const join = async () => {
     if (!infoServer && !server) return;

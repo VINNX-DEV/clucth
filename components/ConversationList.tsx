@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useStore } from "@/lib/store";
+import { useStore, isVipActive } from "@/lib/store";
 import type { DmChannel, User } from "@/lib/types";
 import { Ban, Check, Plus, UserMinus, UserPlus, Users, X, Zap } from "lucide-react";
 import { Avatar } from "./Avatar";
@@ -277,7 +277,7 @@ export default function ConversationList({
                         <div className="min-w-0">
                           <p className="truncate font-body text-sm font-semibold" style={{ color: f.color }}>
                             {f.displayName}
-                            {f.vip && <Zap size={10} className="ml-1 inline fill-neon-amber text-neon-amber" />}
+                            {isVipActive(f) && <Zap size={10} className="ml-1 inline fill-neon-amber text-neon-amber" />}
                           </p>
                           <p className="truncate font-body text-[10px] text-ink-dim/60">
                             {f.customStatus || f.tags.slice(0, 2).join(" • ")}

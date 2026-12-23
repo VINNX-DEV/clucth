@@ -1,12 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useStore, publicId } from "@/lib/store";
+import { useStore, publicId, isVipActive } from "@/lib/store";
 import { BANNERS } from "@/lib/banners";
 import { giftById } from "@/lib/gifts";
 import { Bot, Check, Code2, Copy, Crown, Film, Gem, ImagePlus, Link2, Rocket, Zap } from "lucide-react";
 import { Avatar } from "./Avatar";
 import { Modal } from "./Modals";
+import DevPortalModal from "./DevPortalModal";
 
 const STATUSES = [
   { id: "online", label: "Online", color: "#e8e8e8" },
@@ -35,6 +36,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const [tagInfo, setTagInfo] = useState<string | null>(null); // serverId do popover de tag
   const [copied, setCopied] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const [showDev, setShowDev] = useState(false);
   const bannerRef = useRef<HTMLInputElement>(null);
 
   const onMediaFile = (file: File | undefined, cb: (dataUrl: string) => void) => {
@@ -75,7 +77,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
     ...(me.isOwner ? [{ icon: Crown, label: "Owner", color: "#f0f0f0" }] : []),
     ...(me.isDev ? [{ icon: Code2, label: "Dev", color: "#22d3ee" }] : []),
     ...(me.username === "clutchbot" ? [{ icon: Bot, label: "Bot", color: "#a78bfa" }] : []),
-    ...(me.vip ? [{ icon: Gem, label: "VIP", color: "#facc15" }] : []),
+    ...(isVipActive(me) ? [{ icon: Gem, label: "VIP", color: "#facc15" }] : []),
     ...((me.boosts?.length ?? 0) > 0 ? [{ icon: Rocket, label: "Impulsionador", color: "#fb923c" }] : []),
   ];
 
@@ -83,7 +85,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const myTags = servers.filter((s) => s.tag && s.memberIds.includes(me.id));
   const tagSrv = myTags.find((s) => s.id === tagInfo) ?? null;
   const tagInvite = tagSrv?.invites[0]?.code ?? null;
-  const tagLink = tagInvite ? `${typeof window !== "undefined" ? window.location.origin : ""}/invite/${tagInvite}` : null;
+  const tagLink = tagInvite ? `${typeof window !== "undefined" ? window.location.origin : ""}/s/${tagInvite}` : null;
 
   const save = () => {
     updateProfile({
@@ -109,7 +111,8 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const bannerIsMedia = !!bannerUrl;
 
   return (
-    <Modal title="Seu perfil" onClose={onClose}>
+    <>
+    <Modal title="Seu perfil" onClose={onClose} xl>
       <div className="-mx-6 -mt-6 relative mb-5 h-28 overflow-hidden rounded-t-2xl">
         {bannerIsMedia ? (
           bannerIsVideo ? (
@@ -200,7 +203,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
         </p>
       </div>
 
-      <div className="space-y-3">
+      <div className="mx-auto w-full max-w-3xl space-y-3">
         <div>
           <label className="mb-1 block font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">
             Nome de exibição
@@ -415,6 +418,13 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
         </p>
 
         <button
+          onClick={() => setShowDev(true)}
+          className="btn-ghost flex w-full items-center justify-center gap-2 rounded-xl border border-neon-purple/40 py-2.5 font-display text-xs font-bold tracking-[0.25em] text-neon-purple uppercase transition-colors hover:bg-neon-purple/10"
+        >
+          <Code2 size={14} /> Portal do desenvolvedor
+        </button>
+
+        <button
           onClick={save}
           className="btn-neon w-full rounded-xl py-2.5 font-display text-xs font-bold tracking-[0.25em] uppercase"
         >
@@ -422,5 +432,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
         </button>
       </div>
     </Modal>
+    {showDev && <DevPortalModal onClose={() => setShowDev(false)} />}
+    </>
   );
 }

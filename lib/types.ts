@@ -29,6 +29,11 @@ export type User = {
   boosts?: string[]; // serverIds que o usuário impulsionou
   isOwner?: boolean; // dono do site — acesso total
   isDev?: boolean; // desenvolvedor — painel limitado
+  isBot?: boolean; // bot da API — age via token, sem senha
+  botOwnerId?: string; // usuário que criou o bot
+  coins?: number; // clutch coins — moeda local da loja
+  lastDailyTs?: number; // último resgate diário de coins
+  vipCoinsUntil?: number; // VIP comprado com coins (timestamp)
   createdAt: number;
 };
 
@@ -36,6 +41,7 @@ export type Role = {
   id: string;
   name: string;
   color: string;
+  emoji?: string; // emoji personalizado ao lado do nome (nível 3+)
   permissions: string[]; // ex: "kick", "ban", "manageChannels", "manageRoles", "manageServer", "mentionEveryone"
 };
 
@@ -99,7 +105,7 @@ export type Channel = {
   id: string;
   serverId: string;
   name: string;
-  type: "text" | "voice" | "forum";
+  type: "text" | "voice" | "forum" | "announcement" | "stage";
   topic: string;
   createdAt: number;
 };
@@ -136,6 +142,8 @@ export type Message = {
   attachments: Attachment[];
   pinned?: boolean;
   system?: boolean;
+  mentions?: string[]; // userIds mencionados com @nome
+  everyone?: boolean; // mencionou @everyone / @all
 };
 
 export type FriendRequest = {
@@ -154,4 +162,6 @@ export type UserSettings = {
   noiseSuppression: boolean;
   echoCancellation: boolean;
   autoGainControl: boolean;
+  devMode?: boolean; // portal do desenvolvedor desbloqueado
+  layout?: "pc" | "ios" | "android"; // layout escolhido pós-login
 };

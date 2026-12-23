@@ -14,6 +14,8 @@ import VoicePanel from "./VoicePanel";
 import MemberList from "./MemberList";
 import MatrixRain from "./MatrixRain";
 import ProfileModal from "./ProfileModal";
+import StoreModal from "./StoreModal";
+import { UserPreviewHost } from "./UserPreview";
 import UserBar from "./UserBar";
 import { OwnerPanelModal, DevPanelModal } from "./AdminPanels";
 import {
@@ -26,6 +28,7 @@ import {
   UserSettingsModal,
 } from "./Modals";
 import { LogoFull } from "./Logo";
+import MobileChat from "./MobileChat";
 import type { Channel } from "@/lib/types";
 
 type ModalKind =
@@ -47,6 +50,7 @@ export default function ChatApp() {
   const toggleEventGoing = useStore((s) => s.toggleEventGoing);
 
   const logout = useStore((s) => s.logout);
+  const layout = useStore((s) => s.settings.layout);
 
   const servers = useSessionServers();
   const me = users.find((u) => u.id === sessionId);
@@ -60,8 +64,10 @@ export default function ChatApp() {
   const [modal, setModal] = useState<ModalKind>(null);
   const [editChannel, setEditChannel] = useState<Channel | null>(null);
   const [showProfile, setShowProfile] = useState(false);
+  const [showStore, setShowStore] = useState(false);
   const [adminModal, setAdminModal] = useState<"owner" | "dev" | null>(null);
-  const [inVoice, setInVoice] = useState(false);
+  // canal de voz conectado — persiste ao navegar entre canais/DMs (estilo Discord)
+  const [voiceChannelId, setVoiceChannelId] = useState<string | null>(null);
 
   const activeServer = useMemo(
     () => servers.find((s) => s.id === activeServerId) ?? servers[0] ?? null,
@@ -83,15 +89,18 @@ export default function ChatApp() {
     [dms, activeDmId, sessionId]
   );
 
+  // canal de voz conectado (persiste entre telas)
+  const voiceCh = voiceChannelId ? channels.find((c) => c.id === voiceChannelId) ?? null : null;
+  const voiceSrv = voiceCh ? servers.find((s) => s.id === voiceCh.serverId) ?? null : null;
+  const voiceFull = !!(voiceCh && view === "server" && activeChannel?.id === voiceCh.id);
+
   useEffect(() => {
     if (activeServer && !serverChannels.some((c) => c.id === activeChannelId)) {
       setActiveChannelId(serverChannels.find((c) => c.type === "text")?.id ?? serverChannels[0]?.id ?? null);
     }
   }, [activeServer, serverChannels, activeChannelId]);
 
-  useEffect(() => {
-    setInVoice(false);
-  }, [activeChannelId, activeServerId, view]);
+  // voz NÃO cai ao trocar de canal/servidor/DM — só sai pelo botão desconectar
 
   // consome convite pendente (vindo da página /invite após login)
   // usa a API direto — a store local pode ainda não ter sincronizado os servidores
@@ -129,7 +138,7 @@ export default function ChatApp() {
     }
   };
 
-  const handleCreateChannel = (name: string, type: "text" | "voice" | "forum") => {
+  const handleCreateChannel = (name: string, type: Channel["type"]) => {
     if (!activeServer) return;
     const id = createChannel(activeServer.id, name, type);
     setActiveChannelId(id);
@@ -143,12 +152,11 @@ export default function ChatApp() {
   };
 
   const joinVoice = () => {
-    if (activeChannel?.type === "voice") setInVoice(true);
+    if (activeChannel?.type === "voice" || activeChannel?.type === "stage") setVoiceChannelId(activeChannel.id);
   };
 
   const openDmView = () => {
     setView("dm");
-    setInVoice(false);
   };
 
   const openServerView = (id: string) => {
@@ -157,6 +165,11 @@ export default function ChatApp() {
     setActiveChannelId(null);
   };
 
+  // layouts mobile (ios/android) usam navegação por telas — depois de todos os hooks
+  if (layout === "ios" || layout === "android") {
+    return <MobileChat variant={layout} />;
+  }
+
   const userBar = (
     <UserBar
       onOpenProfile={() => setShowProfile(true)}
@@ -164,6 +177,7 @@ export default function ChatApp() {
       onLogout={handleLogout}
       onOpenOwner={me?.isOwner ? () => setAdminModal("owner") : undefined}
       onOpenDev={me?.isDev ? () => setAdminModal("dev") : undefined}
+      onOpenStore={() => setShowStore(true)}
     />
   );
 
@@ -236,17 +250,8 @@ export default function ChatApp() {
               footer={userBar}
             />
             {activeChannel ? (
-              activeChannel.type === "voice" ? (
-                inVoice ? (
-                  <VoicePanel
-                    key={activeChannel.id}
-                    channel={activeChannel}
-                    server={activeServer}
-                    onLeave={() => setInVoice(false)}
-                  />
-                ) : (
-                  <VoiceLobby channel={activeChannel} onJoin={joinVoice} />
-                )
+              voiceFull ? null : activeChannel.type === "voice" || activeChannel.type === "stage" ? (
+                <VoiceLobby channel={activeChannel} onJoin={joinVoice} />
               ) : (
                 <ChatPanel
                   key={activeChannel.id}
@@ -260,7 +265,7 @@ export default function ChatApp() {
                 selecione ou crie um canal
               </div>
             )}
-            {showMembers && !inVoice && <MemberList server={activeServer} />}
+            {showMembers && !voiceFull && <MemberList server={activeServer} />}
           </>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-4">
@@ -268,7 +273,7 @@ export default function ChatApp() {
               Nenhum grupo
             </div>
             <p className="max-w-xs text-center font-body text-sm text-ink-dim">
-              Crie seu primeiro grupo ou explore os públicos no botão de descoberta
+              Crie seu primeiro grupo ou entre em um com convite
             </p>
             <div className="flex gap-3">
               <button
@@ -285,6 +290,22 @@ export default function ChatApp() {
               </button>
             </div>
           </div>
+        )}
+
+        {/* chamada de voz persistente — painel cheio no canal, barra flutuante fora dele */}
+        {voiceCh && voiceSrv && (
+          <VoicePanel
+            key={voiceCh.id}
+            channel={voiceCh}
+            server={voiceSrv}
+            mini={!voiceFull}
+            onLeave={() => setVoiceChannelId(null)}
+            onJump={() => {
+              setView("server");
+              setActiveServerId(voiceSrv.id);
+              setActiveChannelId(voiceCh.id);
+            }}
+          />
         )}
       </div>
 
@@ -315,7 +336,7 @@ export default function ChatApp() {
           serverName={activeServer.name}
           onClose={() => setModal(null)}
           onCreate={(ev) => {
-            const channel = activeChannel?.type === "voice" ? activeChannel.name : "geral";
+            const channel = activeChannel?.type === "voice" || activeChannel?.type === "stage" ? activeChannel.name : "geral";
             createEvent(activeServer.id, { ...ev, datetime: new Date(ev.datetime).toISOString(), location: ev.location || channel });
           }}
         />
@@ -323,13 +344,17 @@ export default function ChatApp() {
       {modal === "discover" && <DiscoverModal onClose={() => setModal(null)} />}
       {modal === "user" && <UserSettingsModal onClose={() => setModal(null)} />}
       {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
+      {showStore && <StoreModal onClose={() => setShowStore(false)} />}
       {adminModal === "owner" && <OwnerPanelModal onClose={() => setAdminModal(null)} />}
       {adminModal === "dev" && <DevPanelModal onClose={() => setAdminModal(null)} />}
+      <UserPreviewHost />
     </main>
   );
 }
 
 function VoiceLobby({ channel, onJoin }: { channel: Channel; onJoin: () => void }) {
+  const users = useStore((s) => s.users);
+  const occupants = useStore((s) => s.voicePresence[channel.id] ?? []);
   return (
     <section className="flex flex-1 flex-col items-center justify-center gap-6 bg-void/40">
       <div className="relative">
@@ -341,8 +366,22 @@ function VoiceLobby({ channel, onJoin }: { channel: Channel; onJoin: () => void 
       <div className="text-center">
         <h2 className="font-display text-xl font-black tracking-[0.25em] text-ink uppercase">{channel.name}</h2>
         <p className="mt-2 font-body text-sm text-ink-dim">
-          Canal de voz — entre para conversar e transmitir sua tela.
+          {channel.type === "stage" ? "Palco — entre para apresentar ou conversar." : "Canal de voz — entre para conversar e transmitir sua tela."}
         </p>
+        {occupants.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+            {occupants.map((id) => {
+              const u = users.find((x) => x.id === id);
+              if (!u) return null;
+              return (
+                <span key={id} className="flex items-center gap-1 rounded-full border border-neon-purple/40 bg-neon-purple/10 px-2 py-0.5 font-body text-[11px] font-semibold text-neon-purple">
+                  <span className="h-1.5 w-1.5 rounded-full bg-neon-lime" />
+                  {u.displayName}
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
       <button
         onClick={onJoin}

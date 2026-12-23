@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { useStore, publicId } from "@/lib/store";
+import { useStore, publicId, isVipActive } from "@/lib/store";
 import { Modal } from "./Modals";
 import { SERVER_LEVELS, levelInfo } from "@/lib/levels";
 import { Avatar } from "./Avatar";
@@ -17,7 +17,7 @@ const chipCls = "rounded-lg border border-edge bg-abyss/60 px-2 py-1 font-body t
 const origin = () => (typeof window !== "undefined" ? window.location.origin : "");
 const friendLink = (u: { username: string; tag?: string }) =>
   `${origin()}/add?u=${encodeURIComponent(u.username)}&t=${encodeURIComponent(u.tag ?? "0000")}`;
-const inviteLink = (code: string) => `${origin()}/invite/${encodeURIComponent(code)}`;
+const inviteLink = (code: string) => `${origin()}/s/${encodeURIComponent(code)}`;
 
 const fmtDate = (ts: number) =>
   new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -244,7 +244,7 @@ function AdminHub({ onClose, canOwner }: { onClose: () => void; canOwner: boolea
                       {u.displayName}
                       {u.isOwner && <Crown size={11} className="fill-neon-amber text-neon-amber" />}
                       {u.isDev && <ShieldCheck size={11} className="text-neon-cyan" />}
-                      {u.vip && <Zap size={10} className="fill-neon-amber text-neon-amber" />}
+                      {isVipActive(u) && <Zap size={10} className="fill-neon-amber text-neon-amber" />}
                       <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full" style={{ background: u.status === "online" ? "#4ade80" : u.status === "idle" ? "#facc15" : u.status === "dnd" ? "#f87171" : "#555" }} />
                     </p>
                     <p className="truncate font-body text-[10px] text-ink-dim/70">
