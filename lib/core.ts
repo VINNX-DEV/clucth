@@ -20,6 +20,27 @@ import { DAILY_COINS, DAILY_COOLDOWN_MS, SHOP_ITEMS, SERVER_TEMPLATES } from "./
 export const uid = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+/* ---------- tokens de reset stateless ---------- */
+// sig = hash(userId|exp|segredo) — segredo é o hash da senha do usuário.
+// Funciona sem estado persistido e invalida sozinho quando a senha muda.
+const signReset = (userId: string, exp: number, secret: string) => {
+  let h = 5381;
+  const s = `${userId}|${exp}|${secret}`;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+};
+const parseResetToken = (token: string) => {
+  const i = token.lastIndexOf(".");
+  if (i < 0) return null;
+  const j = token.lastIndexOf(".", i - 1);
+  if (j < 0) return null;
+  const userId = token.slice(0, j);
+  const exp = parseInt(token.slice(j + 1, i), 36);
+  const sig = token.slice(i + 1);
+  if (!userId || !exp || !sig) return null;
+  return { userId, exp, sig };
+};
+
 const PALETTE = [
   "#e8e8e8", "#b0b0b0", "#d4d4d4", "#8a8a8a",
   "#cfcfcf", "#9a9a9a", "#e0e0e0", "#787878",
@@ -148,7 +169,7 @@ export type State = {
   adminDeleteServer: (serverId: string) => string | null;
   logAudit: (serverId: string, actorId: string, action: string, detail: string) => void;
   // bots da API
-  createBot: (name: string) => string;
+  createBot: (name: string, opts?: { bio?: string; avatar?: string | null; permissions?: string[] }) => string;
   deleteBot: (botId: string) => string | null;
   addBotToServer: (serverId: string, botId: string) => string | null;
   removeBotFromServer: (serverId: string, botId: string) => string | null;
@@ -429,21 +450,33 @@ export function coreCreator(set: any, get: any) {
           );
           // não vaza se o usuário existe
           if (!user) return { ok: true };
-          const token = `${uid()}${Math.random().toString(36).slice(2, 10)}`;
-          const expires = Date.now() + 30 * 60 * 1000; // 30 min
-          set((s) => ({ pendingResets: { ...s.pendingResets, [user.id]: { token, expires } } }));
+          // token stateless: userId.exp.sig — sig deriva do hash da senha,
+          // então não depende de estado persistido e morre ao trocar a senha
+          const exp = Date.now() + 30 * 60 * 1000; // 30 min
+          const token = `${user.id}.${exp.toString(36)}.${signReset(user.id, exp, user.password)}`;
+          set((s) => ({ pendingResets: { ...s.pendingResets, [user.id]: { token, expires: exp } } }));
           const link = `${typeof window !== "undefined" ? window.location.origin : ""}/reset?token=${token}`;
           return { ok: true, link, email: user.email };
         },
 
         resetPassword: (token, newPw) => {
           const { pendingResets, users } = get();
-          const entry = Object.entries(pendingResets).find(
-            ([, r]) => r.token === token && r.expires > Date.now()
-          );
-          if (!entry) return "Link inválido ou expirado";
+          let userId: string | null = null;
+          // 1) token stateless novo
+          const parsed = parseResetToken(token);
+          if (parsed && parsed.exp > Date.now()) {
+            const u = users.find((x) => x.id === parsed.userId);
+            if (u && signReset(u.id, parsed.exp, u.password) === parsed.sig) userId = u.id;
+          }
+          // 2) fallback: tokens antigos guardados em pendingResets
+          if (!userId) {
+            const entry = Object.entries(pendingResets).find(
+              ([, r]) => r.token === token && r.expires > Date.now()
+            );
+            if (entry) userId = entry[0];
+          }
+          if (!userId) return "Link inválido ou expirado";
           if (newPw.length < 4) return "Senha muito curta (mín. 4 caracteres)";
-          const [userId] = entry;
           set({
             users: users.map((u) => (u.id === userId ? { ...u, password: newPw } : u)),
             pendingResets: Object.fromEntries(Object.entries(pendingResets).filter(([k]) => k !== userId)),
@@ -949,7 +982,7 @@ export function coreCreator(set: any, get: any) {
         },
 
         /* ---------- bots da API ---------- */
-        createBot: (name) => {
+        createBot: (name, opts) => {
           const { sessionId, users } = get();
           if (!sessionId) return "não autenticado";
           const clean = name.trim().slice(0, 24) || "ClutchBot";
@@ -961,9 +994,11 @@ export function coreCreator(set: any, get: any) {
           const bot: User = {
             id: uid(), username: candidate, displayName: clean, email: "",
             color: pickColor(), password: "", status: "online",
-            bio: "bot criado via API do Clutch", customStatus: "",
-            tags: ["BOT"], vip: false, banner: "void", avatar: null,
+            bio: opts?.bio?.trim().slice(0, 200) || "bot criado via API do Clutch", customStatus: "",
+            tags: ["BOT", "APPLICATION"], vip: false, banner: "void",
+            avatar: opts?.avatar ?? null,
             isBot: true, botOwnerId: sessionId,
+            botPerms: Array.isArray(opts?.permissions) ? opts!.permissions!.filter((p) => typeof p === "string").slice(0, 20) : [],
             tag: makeTag(candidate, Date.now()), createdAt: Date.now(),
           };
           set((s) => ({ users: [...s.users, bot] }));
@@ -998,9 +1033,23 @@ export function coreCreator(set: any, get: any) {
           if (!isBotOwner && !hasPerm(srv, sessionId, "manageServer")) return "sem permissão";
           if (srv.memberIds.includes(botId)) return "bot já está no servidor";
           if (srv.bannedIds.includes(botId)) return "bot está banido do servidor";
+          // cargo próprio do bot com as permissões definidas na criação
+          const botPerms = bot.botPerms ?? [];
+          const botRole = botPerms.length
+            ? { id: uid(), name: `BOT-${bot.displayName.slice(0, 12)}`, color: "#a78bfa", permissions: botPerms }
+            : null;
           set((s) => ({
             servers: s.servers.map((x) =>
-              x.id === serverId ? { ...x, memberIds: [...x.memberIds, botId] } : x
+              x.id === serverId
+                ? {
+                    ...x,
+                    memberIds: [...x.memberIds, botId],
+                    roles: botRole ? [...x.roles, botRole] : x.roles,
+                    memberRoles: botRole
+                      ? { ...x.memberRoles, [botId]: [...(x.memberRoles[botId] ?? []), botRole.id] }
+                      : x.memberRoles,
+                  }
+                : x
             ),
           }));
           audit(serverId, sessionId!, "BOT_ADD", `adicionou bot ${bot.displayName}`);

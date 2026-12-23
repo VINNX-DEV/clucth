@@ -26,6 +26,11 @@ export default function AuthPage() {
 
   const [mode, setMode] = useState<Mode>("login");
   const [username, setUsername] = useState("");
+  useEffect(() => {
+    // "lembrar de mim": só o username fica salvo — senha nunca é persistida
+    const last = typeof window !== "undefined" ? localStorage.getItem("cc-lastuser") : null;
+    if (last) setUsername(last);
+  }, []);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -82,6 +87,7 @@ export default function AuthPage() {
           : await api.register(username, displayName, password, email);
 
       localStorage.setItem("cc-remember", remember ? "1" : "0");
+      if (res.user?.username) localStorage.setItem("cc-lastuser", res.user.username);
       setToken(res.token, remember);
       // salva a conta pro seletor de contas (segurar 2s no avatar)
       if (res.user?.id) {

@@ -82,10 +82,10 @@ export const api = {
     }),
 
   /* ---------- bots ---------- */
-  createBot: (name: string) =>
+  createBot: (name: string, opts?: { bio?: string; avatar?: string | null; permissions?: string[] }) =>
     req<{ bot: any; token: string }>("/api/bots", {
       method: "POST",
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, ...(opts ?? {}) }),
     }),
   listBots: () =>
     req<{ bots: any[] }>("/api/bots"),

@@ -8,7 +8,7 @@ import { levelInfo } from "@/lib/levels";
 import { BANNERS } from "@/lib/banners";
 import { BACKGROUNDS } from "@/lib/backgrounds";
 import { Bot, Copy, Globe, ImagePlus, Plus, RefreshCw, VolumeX, X } from "lucide-react";
-import { RolesEditor } from "./RolesModal";
+import { RolesEditor, PERM_OPTIONS } from "./RolesModal";
 import type { Channel, Server } from "@/lib/types";
 
 export function Modal({
@@ -400,6 +400,8 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   // bots da API
   const [myBots, setMyBots] = useState<any[] | null>(null);
   const [botName, setBotName] = useState("");
+  const [botBio, setBotBio] = useState("");
+  const [botPerms, setBotPerms] = useState<string[]>([]);
   const [newBotToken, setNewBotToken] = useState<string | null>(null);
   const [botMsg, setBotMsg] = useState<string | null>(null);
   const [botBusy, setBotBusy] = useState(false);
@@ -416,9 +418,9 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
     if (!botName.trim() || botBusy) return;
     setBotBusy(true); setBotMsg(null);
     try {
-      const r = await api.createBot(botName.trim());
+      const r = await api.createBot(botName.trim(), { bio: botBio.trim() || undefined, permissions: botPerms });
       setNewBotToken(r.token);
-      setBotName("");
+      setBotName(""); setBotBio(""); setBotPerms([]);
       await api.addBotToServer(r.bot.id, server.id).catch(() => {});
       await refreshFromServer();
       loadBots();
@@ -869,6 +871,27 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
                 <Plus size={12} className="mr-1 inline" />Criar
               </button>
             </div>
+            <input
+              className={`${inputCls} mt-2`}
+              placeholder="bio do bot (opcional)"
+              value={botBio}
+              maxLength={200}
+              onChange={(e) => setBotBio(e.target.value)}
+            />
+            <div className="mt-2 flex flex-wrap gap-1">
+              {PERM_OPTIONS.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => setBotPerms((ps) => ps.includes(p.id) ? ps.filter((x) => x !== p.id) : [...ps, p.id])}
+                  className={`rounded-full border px-2 py-0.5 font-body text-[10px] font-semibold transition-all ${
+                    botPerms.includes(p.id) ? "border-neon-purple/60 bg-neon-purple/15 text-neon-purple" : "border-edge text-ink-dim"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 font-body text-[9px] text-ink-dim/60">as permissões viram um cargo próprio do bot em cada servidor</p>
             {newBotToken && (
               <div className="mt-2 rounded-lg border border-neon-lime/40 bg-neon-lime/10 p-2.5">
                 <p className="font-body text-[10px] font-bold tracking-widest text-neon-lime uppercase">token do bot — copie agora, não será mostrado de novo</p>

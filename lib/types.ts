@@ -31,6 +31,7 @@ export type User = {
   isDev?: boolean; // desenvolvedor — painel limitado
   isBot?: boolean; // bot da API — age via token, sem senha
   botOwnerId?: string; // usuário que criou o bot
+  botPerms?: string[]; // permissões do cargo próprio do bot (por servidor)
   coins?: number; // clutch coins — moeda local da loja
   lastDailyTs?: number; // último resgate diário de coins
   vipCoinsUntil?: number; // VIP comprado com coins (timestamp)

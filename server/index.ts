@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { createServer, type Server as HttpServer } from "node:http";
-import { coreCreator, hasPerm, canModerate, type State } from "../lib/core.ts";
+import { coreCreator, hasPerm, canModerate, uid, type State } from "../lib/core.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(__dirname, "data");
@@ -209,6 +209,90 @@ const verifyPassword = (stored: string | undefined, pw: string): boolean => {
       users: st.users.map((u: any) => (ids.has(u.id) ? { ...u, password: hashPassword(u.password) } : u)),
     });
     console.log(`[server] ${legacy.length} senha(s) migrada(s) para scrypt`);
+  }
+}
+
+// bootstrap da conta owner via env — cria a conta se não existir.
+// OWNER_EMAILS já define as flags; OWNER_PASSWORD é obrigatório pra criar
+// (a senha nunca fica no código — só na env do Render).
+{
+  const st = store.getState() as any;
+  const ownerEmail = (
+    process.env.OWNER_EMAIL ??
+    (process.env.OWNER_EMAILS ?? "").split(",")[0] ??
+    ""
+  ).trim().toLowerCase();
+  const ownerPw = process.env.OWNER_PASSWORD ?? "";
+  const ownerUsername = (process.env.OWNER_USERNAME ?? "blackxx7").trim().toLowerCase();
+  if (ownerEmail && ownerPw) {
+    const exists = st.users.some((u: any) => u.email?.toLowerCase() === ownerEmail);
+    const nameTaken = st.users.some((u: any) => u.username.toLowerCase() === ownerUsername);
+    if (!exists && !nameTaken) {
+      const now = Date.now();
+      const userId = uid();
+      const serverId = uid(), channelId = uid(), voiceId = uid();
+      const user = {
+        id: userId, username: ownerUsername,
+        displayName: process.env.OWNER_NAME ?? "00 CLUCTH",
+        email: ownerEmail, password: hashPassword(ownerPw),
+        color: "#ffd700", status: "online", bio: "dono do Clutch",
+        customStatus: "", tags: ["OWNER"], vip: true, banner: "synthwave",
+        bannerUrl: null, avatar: null, gifts: [], accent: "#ffd700",
+        impulse: 100, boosts: [], tag: "OWNR",
+        createdAt: now, isOwner: true, isDev: true,
+      };
+      const channel = { id: channelId, serverId, name: "geral", type: "text", topic: "", createdAt: now };
+      const voice = { id: voiceId, serverId, name: "sala-de-voz", type: "voice", topic: "", createdAt: now };
+      const server = {
+        id: serverId, name: "Base do Owner", icon: "crown",
+        description: "", banner: "void", ownerId: userId, memberIds: [userId],
+        bannedIds: [], channelIds: [channelId, voiceId],
+        roles: [{
+          id: uid(), name: "ADMIN", color: "#ffd700",
+          permissions: ["administrator", "manageServer", "manageChannels", "manageRoles", "kick", "ban", "manageMessages", "mentionEveryone"],
+        }],
+        memberRoles: {}, invites: [], public: false, events: [], audit: [],
+        level: 0, impulse: 0, createdAt: now,
+      };
+      store.setState({
+        users: [...st.users, user],
+        channels: [...st.channels, channel, voice],
+        servers: [...st.servers, server],
+      });
+      console.log(`[server] conta owner criada: ${ownerUsername} <${ownerEmail}>`);
+    } else if (exists) {
+      // conta já existe — o bloco de owner-flags acima garante isOwner/isDev/vip
+    }
+  }
+}
+
+// remove contas/servidores de seed (contas fake de demonstração)
+{
+  const st = store.getState() as any;
+  const SEED_USERS = new Set(["u-nova", "u-glitch", "u-volt", "u-nyx", "u-orion", "u-clutchbot", "blackxxz70000"]);
+  const SEED_SERVERS = new Set(["s-nexus", "s-orbita"]);
+  const seedUsers = st.users.filter((u: any) => SEED_USERS.has(u.id));
+  const seedServers = st.servers.filter((s: any) => SEED_SERVERS.has(s.id));
+  if (seedUsers.length || seedServers.length) {
+    const seedServerIds = new Set(seedServers.map((s: any) => s.id));
+    const seedChannelIds = new Set(
+      st.channels.filter((c: any) => seedServerIds.has(c.serverId)).map((c: any) => c.id)
+    );
+    store.setState({
+      users: st.users.filter((u: any) => !SEED_USERS.has(u.id)),
+      servers: st.servers
+        .filter((s: any) => !seedServerIds.has(s.id))
+        .map((s: any) => ({
+          ...s,
+          memberIds: s.memberIds.filter((id: string) => !SEED_USERS.has(id)),
+          bannedIds: (s.bannedIds ?? []).filter((id: string) => !SEED_USERS.has(id)),
+        })),
+      channels: st.channels.filter((c: any) => !seedChannelIds.has(c.id)),
+      messages: Object.fromEntries(
+        Object.entries(st.messages ?? {}).filter(([cid]) => !seedChannelIds.has(cid))
+      ) as any,
+    });
+    console.log(`[server] removidos ${seedUsers.length} usuário(s) e ${seedServers.length} servidor(es) de seed`);
   }
 }
 
@@ -572,7 +656,12 @@ app.post("/api/bots", (req, res) => {
   if (!rateOk(`bot:${uid}`, 10, 60_000)) return res.status(429).json({ error: "muitos bots criados — aguarde um minuto" });
   const name = String(req.body?.name ?? "").trim();
   if (!name || name.length > 24) return res.status(400).json({ error: "nome inválido (1-24 caracteres)" });
-  const botId = runActionAs(uid, "createBot", [name]);
+  const opts = {
+    bio: typeof req.body?.bio === "string" ? req.body.bio.slice(0, 200) : undefined,
+    avatar: typeof req.body?.avatar === "string" && req.body.avatar.startsWith("data:") ? req.body.avatar.slice(0, 900_000) : null,
+    permissions: Array.isArray(req.body?.permissions) ? req.body.permissions.filter((p: any) => typeof p === "string").slice(0, 20) : undefined,
+  };
+  const botId = runActionAs(uid, "createBot", [name, opts]);
   if (typeof botId !== "string" || !botId) return res.status(500).json({ error: "falha ao criar bot" });
   const token = newToken(botId);
   const bot = (store.getState() as any).users.find((u: any) => u.id === botId);
@@ -648,6 +737,7 @@ app.get("/api/state", (req, res) => {
   const data: any = {};
   for (const k of DATA_KEYS) data[k] = s[k];
   data.users = pubUsers(s.users);
+  data.pendingResets = {}; // nunca vazar tokens de reset para clientes
   data.voicePresence = Object.fromEntries(
     [...voicePresence.entries()].map(([cid, set]) => [cid, [...set]])
   );

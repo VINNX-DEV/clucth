@@ -25,7 +25,7 @@ function AvatarInner({ user, size = 40 }: { user: User; size?: number }) {
   const isVideo = !!user.avatar && user.avatar.startsWith("data:video");
   if (user.avatar && isVideo) {
     return (
-      <div className="relative h-full w-full overflow-hidden rounded-full">
+      <div className="relative shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size }}>
         <video
           src={user.avatar}
           autoPlay
@@ -41,7 +41,7 @@ function AvatarInner({ user, size = 40 }: { user: User; size?: number }) {
   }
   if (user.avatar) {
     return (
-      <div className="relative h-full w-full">
+      <div className="relative shrink-0" style={{ width: size, height: size }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={user.avatar}
@@ -62,7 +62,7 @@ function AvatarInner({ user, size = 40 }: { user: User; size?: number }) {
     .toUpperCase();
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
       <div
         className="flex h-full w-full items-center justify-center rounded-full font-display font-bold"
         style={{
