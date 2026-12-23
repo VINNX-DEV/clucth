@@ -30,7 +30,7 @@ const FILES: Record<string, readonly string[]> = {
   "servers.json": ["servers", "channels", "customEmojis"],
   "chat.json": ["messages", "dms"],
   "social.json": ["friends", "friendRequests", "blockedIds"],
-  "prefs.json": ["settings", "mutedIds", "pendingResets"],
+  "prefs.json": ["settings", "mutedIds", "pendingResets", "notifications", "unread"],
 };
 
 const DATA_KEYS = Object.values(FILES).flat() as readonly (keyof State)[];
@@ -231,6 +231,8 @@ const ACTIONS = new Set([
   "updateProfile", "updateSettings", "changePassword", "deleteAccount",
   "addEmoji", "deleteEmoji", "logAudit",
   "adminSetFlag", "adminSetServerLevel", "adminAdjustImpulse", "adminDeleteServer",
+  "adminGiveVip", "adminGiveCoins", "adminGiveImpulse",
+  "markRead", "markNotificationsRead", "clearBoostFx",
   // senha/reset (não precisam de sessão)
   "requestPasswordReset", "resetPassword",
   // setup de dono (não precisa de sessão — roda antes do login)
@@ -358,7 +360,13 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "adminSetFlag":
     case "adminSetServerLevel":
     case "adminAdjustImpulse":
-    case "adminDeleteServer": // checagens isOwner/isDev ficam na action
+    case "adminDeleteServer":
+    case "adminGiveVip":
+    case "adminGiveCoins":
+    case "adminGiveImpulse": // checagens isOwner/isDev ficam na action
+    case "markRead":
+    case "markNotificationsRead":
+    case "clearBoostFx":
       return null;
 
     /* ---------- emojis ---------- */

@@ -79,12 +79,46 @@ export default function ChatPanel({
   const [showGifts, setShowGifts] = useState(false);
   const [giftMsg, setGiftMsg] = useState<string | null>(null);
   const sendGift = useStore((s) => s.sendGift);
+  const markRead = useStore((s) => s.markRead);
+  const [mentionQ, setMentionQ] = useState<string | null>(null);
+  const [mentionIdx, setMentionIdx] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const list = messages[channel.id] ?? [];
   const me = users.find((u) => u.id === sessionId);
+
+  // limpa indicador de não lido ao abrir/ler o canal
+  useEffect(() => {
+    markRead(channel.id);
+  }, [channel.id, list.length, markRead]);
+
+  // @ menção: candidatos (membros do servidor ou amigos em DM)
+  const mentionCandidates = useMemo(() => {
+    if (mentionQ === null) return [];
+    const q = mentionQ.toLowerCase();
+    const pool = server
+      ? users.filter((u) => server.memberIds.includes(u.id))
+      : users.filter((u) => (useStore.getState().friends[sessionId ?? ""] ?? []).includes(u.id));
+    return pool
+      .filter((u) => u.id !== sessionId && (u.username.toLowerCase().includes(q) || u.displayName.toLowerCase().includes(q)))
+      .slice(0, 8);
+  }, [mentionQ, server, users, sessionId]);
+
+  const pickMention = (username: string) => {
+    setDraft((d) => d.replace(/@[\w.-]*$/, `@${username} `));
+    setMentionQ(null);
+    setMentionIdx(0);
+  };
+
+  // topo do cargo (cor + figurinha) para exibir ao lado do nome — nível 3 libera figurinha
+  const roleOf = (userId: string) => {
+    if (!server) return null;
+    const ids = server.memberRoles[userId] ?? [];
+    const roles = server.roles.filter((r) => ids.includes(r.id)).sort((a, b) => (b.hierarchy ?? 0) - (a.hierarchy ?? 0));
+    return roles[0] ?? null;
+  };
   const isMuted = (mutedIds[sessionId ?? ""] ?? EMPTY_IDS).includes(channel.id);
 
   // cabeçalho: DM 1:1 ou grupo
@@ -175,7 +209,7 @@ export default function ChatPanel({
       style={server?.background && BACKGROUNDS[server.background]?.css ? { backgroundImage: BACKGROUNDS[server.background].css, backgroundColor: "#080808" } : undefined}
     >
       {/* header */}
-      <header className="flex items-center gap-3 border-b border-edge/60 bg-panel/60 px-5 py-3 backdrop-blur">
+      <header className="relative z-30 flex items-center gap-3 border-b border-edge/60 bg-panel/60 px-5 py-3 backdrop-blur">
         {dmInfo ? (
           <>
             {headerUser ? (
@@ -225,7 +259,7 @@ export default function ChatPanel({
                 <Gift size={13} />
               </button>
               {showGifts && (
-                <div className="glass absolute top-9 right-0 z-30 w-52 rounded-xl p-2">
+                <div className="glass absolute top-9 right-0 z-50 w-52 rounded-xl p-2">
                   <p className="mb-1.5 px-1 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">
                     Presentear {dmInfo.user.displayName}
                   </p>
@@ -396,12 +430,20 @@ export default function ChatPanel({
                     )}
                     {!grouped && (
                       <div className="flex flex-wrap items-baseline gap-2">
-                        <span
-                          className="font-display text-sm font-bold"
-                          style={{ color: author.color, textShadow: `0 0 8px ${author.color}66` }}
-                        >
-                          {author.displayName}
-                        </span>
+                        {(() => {
+                          const topRole = roleOf(author.id);
+                          const nameColor = topRole?.color ?? author.color;
+                          const roleEmoji = (server?.level ?? 0) >= 3 ? topRole?.emoji : undefined;
+                          return (
+                            <span
+                              className="font-display text-sm font-bold"
+                              style={{ color: nameColor, textShadow: `0 0 8px ${nameColor}66` }}
+                            >
+                              {author.displayName}
+                              {roleEmoji && <span className="ml-1 text-sm">{roleEmoji}</span>}
+                            </span>
+                          );
+                        })()}
                         {server?.tag && (
                           <span className="rounded border border-neon-amber/40 bg-neon-amber/10 px-1 font-mono text-[9px] font-bold text-neon-amber">
                             {server.tag}
@@ -585,11 +627,49 @@ export default function ChatPanel({
           <span className="font-display text-lg text-neon-cyan">›</span>
           <input
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), submit())}
+            onChange={(e) => {
+              const v = e.target.value;
+              setDraft(v);
+              const m = /@([\w.-]*)$/.exec(v);
+              setMentionQ(m ? m[1] : null);
+              setMentionIdx(0);
+            }}
+            onKeyDown={(e) => {
+              if (mentionQ !== null && mentionCandidates.length) {
+                if (e.key === "ArrowDown") { e.preventDefault(); setMentionIdx((i) => (i + 1) % mentionCandidates.length); return; }
+                if (e.key === "ArrowUp") { e.preventDefault(); setMentionIdx((i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length); return; }
+                if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+                  e.preventDefault();
+                  pickMention(mentionCandidates[mentionIdx]?.username ?? mentionCandidates[0].username);
+                  return;
+                }
+                if (e.key === "Escape") { setMentionQ(null); return; }
+              }
+              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
+            }}
             placeholder={dmInfo ? `Mensagem para ${dmInfo.title}` : `Mensagem para #${channel.name}`}
             className="w-full bg-transparent font-body text-[15px] text-ink placeholder:text-ink-dim/50 focus:outline-none"
           />
+          {mentionQ !== null && mentionCandidates.length > 0 && (
+            <div className="glass absolute bottom-12 left-0 z-50 w-64 rounded-xl p-1.5">
+              <p className="px-2 py-1 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Membros</p>
+              {mentionCandidates.map((u, i) => (
+                <button
+                  key={u.id}
+                  onMouseDown={(e) => { e.preventDefault(); pickMention(u.username); }}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors ${
+                    i === mentionIdx ? "bg-neon-cyan/15 text-ink" : "text-ink-dim hover:bg-panel-2"
+                  }`}
+                >
+                  <Avatar user={u} size={22} />
+                  <span className="min-w-0 flex-1 truncate font-body text-sm" style={{ color: u.color }}>
+                    {u.displayName}
+                  </span>
+                  <span className="font-body text-[10px] text-ink-dim">@{u.username}</span>
+                </button>
+              ))}
+            </div>
+          )}
           <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => onFiles(e.target.files)} />
           <button
             onClick={() => setShowEmoji((v) => !v)}

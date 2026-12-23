@@ -24,7 +24,7 @@ const fmtDate = (ts: number) =>
 
 /* ---------------- PAINEL ADMIN UNIFICADO ---------------- */
 
-type Tab = "geral" | "usuarios" | "servidores" | "links";
+type Tab = "geral" | "usuarios" | "servidores" | "links" | "give";
 
 function AdminHub({ onClose, canOwner }: { onClose: () => void; canOwner: boolean }) {
   const users = useStore((s) => s.users);
@@ -39,6 +39,13 @@ function AdminHub({ onClose, canOwner }: { onClose: () => void; canOwner: boolea
   const adminSetServerLevel = useStore((s) => s.adminSetServerLevel);
   const adminAdjustImpulse = useStore((s) => s.adminAdjustImpulse);
   const adminDeleteServer = useStore((s) => s.adminDeleteServer);
+  const adminGiveVip = useStore((s) => s.adminGiveVip);
+  const adminGiveCoins = useStore((s) => s.adminGiveCoins);
+  const adminGiveImpulse = useStore((s) => s.adminGiveImpulse);
+  const [giveTarget, setGiveTarget] = useState<string>("");
+  const [giveTier, setGiveTier] = useState<import("@/lib/types").VipTier>("ouro");
+  const [giveDays, setGiveDays] = useState(30);
+  const [giveAmount, setGiveAmount] = useState(100);
 
   const [tab, setTab] = useState<Tab>("geral");
   const [q, setQ] = useState("");
@@ -115,6 +122,7 @@ function AdminHub({ onClose, canOwner }: { onClose: () => void; canOwner: boolea
     { id: "usuarios", label: `Usuários (${users.length})`, icon: <Users size={12} /> },
     { id: "servidores", label: `Servidores (${servers.length})`, icon: <Server size={12} /> },
     { id: "links", label: "Links", icon: <Link2 size={12} /> },
+    { id: "give", label: "Give", icon: <Zap size={12} /> },
   ];
 
   return (
@@ -299,6 +307,71 @@ function AdminHub({ onClose, canOwner }: { onClose: () => void; canOwner: boolea
             );
           })}
           {!filteredUsers.length && <p className="py-6 text-center font-body text-xs text-ink-dim">nenhum usuário encontrado</p>}
+        </div>
+      )}
+
+      {/* ============ GIVE MODE ============ */}
+      {tab === "give" && (
+        <div className="space-y-4">
+          <p className="font-body text-xs text-ink-dim">
+            Give mode — conceda VIP, Clutch Coins e Impulse a qualquer usuário.
+          </p>
+          <div>
+            <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Usuário</label>
+            <select className={inputCls} value={giveTarget} onChange={(e) => setGiveTarget(e.target.value)}>
+              <option value="">selecione…</option>
+              {users.filter((u) => !u.isBot).map((u) => (
+                <option key={u.id} value={u.id}>{u.displayName} (@{u.username})</option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-neon-amber/30 bg-neon-amber/5 p-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Plano VIP</label>
+              <select className={inputCls} value={giveTier} onChange={(e) => setGiveTier(e.target.value as any)}>
+                {["bronze", "prata", "ouro", "platina", "diamante", "obscuro", "supremo"].map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Dias</label>
+              <input type="number" min={1} max={3650} className={inputCls} value={giveDays} onChange={(e) => setGiveDays(Number(e.target.value))} />
+            </div>
+            <div className="flex items-end">
+              <button
+                className={btnCls}
+                onClick={() => {
+                  if (!giveTarget) return setMsg("selecione um usuário");
+                  const err = adminGiveVip(giveTarget, giveTier, giveDays);
+                  setMsg(err ?? "VIP concedido");
+                }}
+              >
+                Dar VIP
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-edge bg-abyss/40 p-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Quantidade</label>
+              <input type="number" className={inputCls} value={giveAmount} onChange={(e) => setGiveAmount(Number(e.target.value))} />
+            </div>
+            <div className="flex items-end">
+              <button className={btnCls} onClick={() => {
+                if (!giveTarget) return setMsg("selecione um usuário");
+                const err = adminGiveCoins(giveTarget, giveAmount);
+                setMsg(err ?? "coins concedidos");
+              }}>Dar Coins</button>
+            </div>
+            <div className="flex items-end">
+              <button className={btnCls} onClick={() => {
+                if (!giveTarget) return setMsg("selecione um usuário");
+                const err = adminGiveImpulse(giveTarget, giveAmount);
+                setMsg(err ?? "impulse concedido");
+              }}>Dar Impulse</button>
+            </div>
+          </div>
+          {msg && <p className="font-body text-xs text-neon-cyan">{msg}</p>}
         </div>
       )}
 

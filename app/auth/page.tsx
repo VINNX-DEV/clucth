@@ -281,7 +281,7 @@ export default function AuthPage() {
                     <input
                       type="text"
                       className={inputCls}
-                      placeholder="B0L0A0C0K0"
+                      placeholder=""
                       value={twofaCode}
                       onChange={(e) => setTwofaCode(e.target.value.toUpperCase())}
                       required

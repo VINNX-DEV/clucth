@@ -166,10 +166,12 @@ function PreviewCard({ userId, serverId, onClose }: { userId: string; serverId?:
             <div className="mt-3 flex flex-wrap gap-1.5">
               {u.gifts!.slice(0, 12).map((g) => {
                 const gift = giftById(g.giftId);
+                if (!gift) return null;
                 const from = users.find((x) => x.id === g.fromId);
                 const Icon = gift.icon;
+                const animated = "animated" in gift && gift.animated;
                 return (
-                  <span key={g.id} title={`${gift.name} de ${from?.displayName ?? "?"}`} className="flex items-center gap-1 rounded-md border border-edge bg-abyss/60 px-1.5 py-0.5">
+                  <span key={g.id} title={`${gift.name} de ${from?.displayName ?? "?"}`} className={`flex items-center gap-1 rounded-md border border-edge bg-abyss/60 px-1.5 py-0.5 ${animated ? "animate-pulse" : ""}`}>
                     <Icon size={11} style={{ color: gift.color }} />
                     <span className="font-body text-[9px] font-bold tracking-widest text-ink-dim uppercase">{gift.name}</span>
                   </span>

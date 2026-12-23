@@ -1,11 +1,27 @@
 export type Status = "online" | "idle" | "dnd" | "offline";
 
+export type VipTier = "bronze" | "prata" | "ouro" | "platina" | "diamante" | "obscuro" | "supremo";
+
 export type GiftEntry = {
   id: string;
   giftId: string; // chave de GIFTS em lib/gifts.ts
   fromId: string;
   ts: number;
 };
+
+export type AppNotification = {
+  id: string;
+  userId: string; // destinatário
+  kind: "mention" | "everyone" | "gift" | "friend" | "boost" | "vip" | "system";
+  title: string;
+  body: string;
+  channelId?: string;
+  serverId?: string;
+  ts: number;
+  read: boolean;
+};
+
+export type UnreadInfo = { count: number; mention: boolean };
 
 export type User = {
   id: string;
@@ -39,6 +55,11 @@ export type User = {
   decorations?: string[];
   frame?: string | null;
   nameEffect?: string | null;
+  vipTier?: VipTier | null;
+  vipUntil?: number | null;
+  entranceEffect?: string | null; // efeito de entrada (loja)
+  profileStyle?: string | null; // estilo de perfil (loja)
+  activeTag?: string | null; // serverId cuja tag de clã o usuário exibe
 };
 
 export type Role = {
@@ -46,7 +67,9 @@ export type Role = {
   name: string;
   color: string;
   permissions: string[]; // ex: "kick", "ban", "manageChannels", "manageRoles", "manageServer", "mentionEveryone"
-  emoji?: string; // emoji do cargo
+  emoji?: string; // figurinha do cargo (desbloqueia no nível 3 do servidor)
+  badgeImage?: string; // imagem da insígnia (dataURL)
+  hierarchy?: number; // posição na hierarquia (maior = mais alto)
 };
 
 export type Invite = {
@@ -100,6 +123,8 @@ export type Server = {
   level?: number; // 0-3 — define limite de emojis e impulse máximo
   impulse?: number; // clutch impulse (boosts) do servidor — progresso pro próximo nível
   tag?: string; // tag de clã (máx 5 chars) — desbloqueia no nível 2
+  tagColor?: string; // cor da tag
+  tagEmoji?: string; // emoji da tag
   events: ServerEvent[];
   audit: AuditEntry[];
   createdAt: number;

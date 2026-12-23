@@ -52,6 +52,7 @@ export default function ChannelSidebar({
   const sessionId = useStore((s) => s.sessionId);
   const mutedIds = useStore((s) => s.mutedIds);
   const me = useStore((s) => s.users.find((u) => u.id === s.sessionId));
+  const myUnread = useStore((s) => (s.sessionId ? s.unread?.[s.sessionId] ?? {} : {}));
   const boostServer = useStore((s) => s.boostServer);
   const lvl = levelInfo(server.level);
   const progress = Math.min(1, (server.impulse ?? 0) / Math.max(1, lvl.impulseMax));
@@ -162,6 +163,19 @@ export default function ChannelSidebar({
                           <Hash size={15} className={active ? "text-neon-cyan" : "text-ink-dim/60 group-hover:text-neon-cyan/70"} />
                         )}
                         <span className="truncate">{ch.name}</span>
+                        {(() => {
+                          const u = myUnread[ch.id];
+                          if (!u || u.count <= 0 || active) return null;
+                          // indicador estilo Discord: vermelho = menção/@everyone, branco = mensagem normal
+                          return (
+                            <span
+                              className={`ml-auto h-2 w-2 shrink-0 rounded-full ${
+                                u.mention ? "bg-neon-red shadow-[0_0_6px_#ff4d5e]" : "bg-ink shadow-[0_0_4px_#ffffff66]"
+                              }`}
+                              title={u.mention ? "Você foi mencionado" : "Mensagens não lidas"}
+                            />
+                          );
+                        })()}
                         {muted && <VolumeX size={12} className="ml-auto text-ink-dim/60" />}
                         {active && ch.type === "voice" && (
                           <span className="ml-auto flex items-end gap-0.5">

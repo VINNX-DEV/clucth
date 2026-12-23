@@ -15,7 +15,10 @@ import MemberList from "./MemberList";
 import MatrixRain from "./MatrixRain";
 import ProfileModal from "./ProfileModal";
 import UserBar from "./UserBar";
+import StoreModal from "./StoreModal";
+import BoostEffects from "./BoostEffects";
 import { OwnerPanelModal, DevPanelModal } from "./AdminPanels";
+import { Bell } from "lucide-react";
 import {
   ChannelEditModal,
   CreateChannelModal,
@@ -62,6 +65,14 @@ export default function ChatApp() {
   const [showProfile, setShowProfile] = useState(false);
   const [adminModal, setAdminModal] = useState<"owner" | "dev" | null>(null);
   const [inVoice, setInVoice] = useState(false);
+  const [showStore, setShowStore] = useState(false);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const boostFx = useStore((s) => s.boostFx);
+  const clearBoostFx = useStore((s) => s.clearBoostFx);
+  const allNotifs = useStore((s) => s.notifications ?? []);
+  const markNotificationsRead = useStore((s) => s.markNotificationsRead);
+  const myNotifs = allNotifs.filter((n) => n.userId === sessionId);
+  const unreadNotifs = myNotifs.filter((n) => !n.read).length;
 
   const activeServer = useMemo(
     () => servers.find((s) => s.id === activeServerId) ?? servers[0] ?? null,
@@ -284,6 +295,12 @@ export default function ChatApp() {
                 <Compass size={14} /> Explorar
               </button>
             </div>
+            <button
+              onClick={() => setShowStore(true)}
+              className="btn-ghost mt-3 flex items-center gap-2 rounded-xl px-6 py-3 font-display text-xs font-bold tracking-[0.25em] uppercase"
+            >
+              🛒 Loja
+            </button>
           </div>
         )}
       </div>
@@ -325,6 +342,51 @@ export default function ChatApp() {
       {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
       {adminModal === "owner" && <OwnerPanelModal onClose={() => setAdminModal(null)} />}
       {adminModal === "dev" && <DevPanelModal onClose={() => setAdminModal(null)} />}
+      {showStore && <StoreModal onClose={() => setShowStore(false)} />}
+
+      {/* notificações do site */}
+      <div className="fixed top-3 right-3 z-[60] flex items-center gap-2">
+        <button
+          onClick={() => { setShowNotifs((v) => !v); if (!showNotifs) markNotificationsRead(); }}
+          className="glass relative flex h-9 w-9 items-center justify-center rounded-xl text-ink-dim transition-colors hover:text-neon-cyan"
+          title="Notificações"
+        >
+          <Bell size={16} />
+          {unreadNotifs > 0 && (
+            <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-neon-red px-1 font-display text-[9px] font-bold text-white">
+              {unreadNotifs}
+            </span>
+          )}
+        </button>
+        {showNotifs && (
+          <div className="glass absolute top-11 right-0 max-h-80 w-80 overflow-y-auto rounded-xl p-2">
+            <p className="mb-1 px-1 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Notificações</p>
+            {myNotifs.length === 0 ? (
+              <p className="px-2 py-3 font-body text-xs text-ink-dim">Nada por aqui ainda.</p>
+            ) : (
+              myNotifs.slice(0, 40).map((n) => (
+                <div key={n.id} className="rounded-lg px-2 py-1.5 hover:bg-panel-2">
+                  <p className="font-body text-xs font-bold" style={{ color: n.kind === "mention" || n.kind === "everyone" ? "#ff4d5e" : undefined }}>
+                    {n.title}
+                  </p>
+                  <p className="font-body text-[11px] text-ink-dim">{n.body}</p>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
+      {boostFx && (
+        <BoostEffects
+          eventId={boostFx.id}
+          username={boostFx.username}
+          serverName={boostFx.serverName}
+          previousLevel={boostFx.previousLevel}
+          newLevel={boostFx.newLevel}
+          onDone={clearBoostFx}
+        />
+      )}
     </main>
   );
 }

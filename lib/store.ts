@@ -8,6 +8,7 @@ export * from "./core";
 
 export const isVipActive = (user: State["users"][0]) => {
   if (!user) return false;
+  if (user.vipTier && (!user.vipUntil || user.vipUntil > Date.now())) return true;
   if (user.vip && user.vipCoinsUntil && user.vipCoinsUntil > Date.now()) return true;
   return user.vip === true;
 };

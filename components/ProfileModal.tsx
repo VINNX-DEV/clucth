@@ -352,13 +352,15 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
             <div className="grid grid-cols-4 gap-2">
               {me.gifts!.slice(-8).reverse().map((g) => {
                 const def = giftById(g.giftId);
+                if (!def) return null;
                 const from = users.find((u) => u.id === g.fromId);
                 const Icon = def.icon;
+                const animated = "animated" in def && def.animated;
                 return (
                   <div
                     key={g.id}
                     title={`${def.name} de ${from?.displayName ?? "?"}`}
-                    className="flex flex-col items-center gap-1 rounded-lg border border-edge bg-abyss/40 px-1 py-2"
+                    className={`flex flex-col items-center gap-1 rounded-lg border border-edge bg-abyss/40 px-1 py-2 ${animated ? "animate-bounce" : ""}`}
                   >
                     <Icon size={18} style={{ color: def.color }} />
                     <span className="font-body text-[9px] text-ink-dim">{def.name}</span>

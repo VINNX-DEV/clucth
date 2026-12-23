@@ -13,8 +13,13 @@ import type {
   ServerEvent,
   User,
   UserSettings,
+  AppNotification,
+  UnreadInfo,
+  VipTier,
 } from "./types";
 import { SERVER_LEVELS, levelInfo } from "./levels.ts";
+import { GIFTS } from "./gifts.ts";
+import { VIP_TIERS, canUseAnimatedGifts } from "./vip.ts";
 
 export const uid = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -73,6 +78,9 @@ export type State = {
   settings: UserSettings;
   mutedIds: Record<string, string[]>; // userId -> channelIds silenciados
   pendingResets: Record<string, { token: string; expires: number }>; // userId -> reset
+  notifications: AppNotification[];
+  unread: Record<string, Record<string, UnreadInfo>>; // userId -> channelId -> { count, mention }
+  boostFx: { id: string; username: string; serverName: string; previousLevel: number; newLevel: number } | null;
 
   // auth
   register: (username: string, displayName: string, password: string, email: string) => string | null;
@@ -144,10 +152,16 @@ export type State = {
   deleteEmoji: (id: string) => void;
   adminSetFlag: (targetId: string, flag: "isOwner" | "isDev" | "vip", value: boolean) => string | null;
   boostServer: (serverId: string) => string | null;
-  setServerTag: (serverId: string, tag: string) => string | null;
+  setServerTag: (serverId: string, tag: string, color?: string, emoji?: string) => string | null;
   adminSetServerLevel: (serverId: string, level: number) => string | null;
   adminAdjustImpulse: (serverId: string, delta: number) => string | null;
   adminDeleteServer: (serverId: string) => string | null;
+  adminGiveVip: (targetId: string, tier: VipTier, days: number) => string | null;
+  adminGiveCoins: (targetId: string, amount: number) => string | null;
+  adminGiveImpulse: (targetId: string, amount: number) => string | null;
+  markRead: (channelId: string) => void;
+  markNotificationsRead: () => void;
+  clearBoostFx: () => void;
   logAudit: (serverId: string, actorId: string, action: string, detail: string) => void;
   setHydrated: () => void;
 };
@@ -351,6 +365,7 @@ export function coreCreator(set: any, get: any) {
         users: [], servers: [], channels: [], dms: [], messages: {},
         sessionId: null, friends: {}, friendRequests: [], blockedIds: {},
         customEmojis: [], mutedIds: {}, pendingResets: {},
+        notifications: [], unread: {}, boostFx: null,
         settings: { compact: false, notifications: true, sounds: true, spellcheck: true, micSensitivity: 1, noiseSuppression: true, echoCancellation: true, autoGainControl: true },
 
         setHydrated: () => {
@@ -709,6 +724,7 @@ export function coreCreator(set: any, get: any) {
           const ALLOWED: (keyof User)[] = [
             "displayName", "bio", "customStatus", "tags", "vip",
             "banner", "bannerUrl", "accent", "status", "avatar",
+            "entranceEffect", "profileStyle", "activeTag",
           ];
           const safe = Object.fromEntries(
             Object.entries(patch).filter(([k]) => ALLOWED.includes(k as keyof User))
@@ -817,9 +833,24 @@ export function coreCreator(set: any, get: any) {
           if (!target) return "Usuário não encontrado";
           if ((get().blockedIds[sessionId] ?? []).includes(toId)) return "Você bloqueou esse usuário";
           if (!(get().friends[sessionId] ?? []).includes(toId)) return "só é possível presentear amigos";
+          const gdef = GIFTS.find((g) => g.id === giftId) as { animated?: boolean; vipOnly?: boolean } | undefined;
+          if (gdef?.vipOnly && !canUseAnimatedGifts(users.find((u) => u.id === sessionId))) {
+            return "figurinhas animadas são exclusivas de VIP (Ouro+)";
+          }
+          if (gdef?.animated && !canUseAnimatedGifts(users.find((u) => u.id === sessionId))) {
+            return "gifts animados são exclusivos de VIP (Ouro+)";
+          }
           const gift: import("./types").GiftEntry = { id: uid(), giftId, fromId: sessionId, ts: Date.now() };
+          const sender = users.find((u) => u.id === sessionId);
+          const notif: AppNotification = {
+            id: uid(), userId: toId, kind: "gift",
+            title: "Você recebeu um presente",
+            body: `${sender?.displayName ?? "Alguém"} enviou ${gdef ? (gdef as any).name : giftId}`,
+            ts: Date.now(), read: false,
+          };
           set((s) => ({
             users: s.users.map((u) => (u.id === toId ? { ...u, gifts: [...(u.gifts ?? []), gift] } : u)),
+            notifications: [notif, ...(s.notifications ?? [])].slice(0, 300),
           }));
           return null;
         },
@@ -855,16 +886,47 @@ export function coreCreator(set: any, get: any) {
             content: content.trim(), ts: Date.now(),
             replyTo: opts?.replyTo, reactions: [], attachments: opts?.attachments ?? [],
           };
-          set((s) => ({
-            messages: {
-              ...s.messages,
-              [channelId]: [...(s.messages[channelId] ?? []), msg].slice(-500),
-            },
-            // ganha clutch impulse por atividade
-            users: s.users.map((u) =>
-              u.id === sessionId ? { ...u, impulse: Math.min(IMPULSE_CAP, (u.impulse ?? 0) + IMPULSE_PER_MSG) } : u
-            ),
+          // menções: @username e @everyone -> notificação + indicador vermelho/branco
+          const st = get();
+          const ch = st.channels.find((c) => c.id === channelId);
+          const srv = ch ? st.servers.find((s) => s.id === ch.serverId) : undefined;
+          const everyone = /@everyone\b/.test(content);
+          const mentioned = st.users.filter((u) => u.id !== sessionId && new RegExp(`@${u.username}\\b`, "i").test(content));
+          const targets = new Set<string>(mentioned.map((u) => u.id));
+          if (everyone && srv) srv.memberIds.forEach((id) => { if (id !== sessionId) targets.add(id); });
+          const dm0 = st.dms.find((d) => d.id === channelId);
+          if (dm0) {
+            const other = dm0.memberIds.find((id) => id !== sessionId);
+            if (other) targets.add(other);
+          }
+          const notifs: AppNotification[] = [...targets].map((uidT) => ({
+            id: uid(), userId: uidT,
+            kind: everyone ? "everyone" : mentioned.some((m) => m.id === uidT) ? "mention" : "system",
+            title: everyone ? "@everyone" : "Você foi mencionado",
+            body: `${st.users.find((u) => u.id === sessionId)?.displayName ?? "Alguém"}: ${content.trim().slice(0, 80)}`,
+            channelId, serverId: srv?.id, ts: Date.now(), read: false,
           }));
+          set((s) => {
+            const unread = { ...(s.unread ?? {}) };
+            for (const uidT of targets) {
+              const mine = { ...(unread[uidT] ?? {}) };
+              const cur = mine[channelId] ?? { count: 0, mention: false };
+              mine[channelId] = { count: cur.count + 1, mention: cur.mention || everyone || mentioned.some((m) => m.id === uidT) };
+              unread[uidT] = mine;
+            }
+            return {
+              messages: {
+                ...s.messages,
+                [channelId]: [...(s.messages[channelId] ?? []), msg].slice(-500),
+              },
+              // ganha clutch impulse por atividade
+              users: s.users.map((u) =>
+                u.id === sessionId ? { ...u, impulse: Math.min(IMPULSE_CAP, (u.impulse ?? 0) + IMPULSE_PER_MSG) } : u
+              ),
+              notifications: [...notifs, ...(s.notifications ?? [])].slice(0, 300),
+              unread,
+            };
+          });
 
           // resposta automática fake em DMs com usuários seed (bots)
           const dm = dms.find((d) => d.id === channelId);
@@ -1242,14 +1304,18 @@ export function coreCreator(set: any, get: any) {
           if (!srv.memberIds.includes(sessionId)) return "você não é membro";
           const me = users.find((u) => u.id === sessionId);
           if ((me?.impulse ?? 0) < BOOST_COST) return `impulse insuficiente (precisa de ${BOOST_COST})`;
+          // limite total: 2 impulsos por pessoa (para sempre)
+          if ((me?.boosts?.length ?? 0) >= 2) return "limite de 2 impulsos por pessoa atingido";
           const lvl = levelInfo(srv.level);
           if ((srv.level ?? 0) >= SERVER_LEVELS.length - 1 && (srv.impulse ?? 0) >= lvl.impulseMax) {
             return "servidor já está no nível máximo";
           }
+          const prevLevel = srv.level ?? 0;
+          let newLevel = prevLevel;
           set((s) => ({
             users: s.users.map((u) =>
               u.id === sessionId
-                ? { ...u, impulse: (u.impulse ?? 0) - BOOST_COST, boosts: [...new Set([...(u.boosts ?? []), serverId])] }
+                ? { ...u, impulse: (u.impulse ?? 0) - BOOST_COST, boosts: [...(u.boosts ?? []), serverId] }
                 : u
             ),
             servers: s.servers.map((x) => {
@@ -1261,16 +1327,27 @@ export function coreCreator(set: any, get: any) {
                 impulse -= SERVER_LEVELS[level].impulseMax;
                 level += 1;
               }
+              newLevel = level;
               const cap = SERVER_LEVELS[level].impulseMax;
               return { ...x, level, impulse: Math.min(impulse, cap) };
             }),
           }));
+          // animação: ganhou impulso / subiu de nível
+          set({
+            boostFx: {
+              id: uid(),
+              username: me?.displayName ?? me?.username ?? "Alguém",
+              serverName: srv.name,
+              previousLevel: prevLevel,
+              newLevel,
+            },
+          });
           audit(serverId, sessionId, "BOOST", `impulsionou o servidor (${BOOST_COST} impulse)`);
           return null;
         },
 
-        /* tag de clã — máx 5 caracteres, desbloqueia no nível 2+ */
-        setServerTag: (serverId, tag) => {
+        /* tag de clã — máx 5 caracteres, cor e emoji próprios; exibida em qualquer servidor */
+        setServerTag: (serverId, tag, color, emoji) => {
           const { sessionId, servers } = get();
           if (!sessionId) return "sessão inválida";
           const srv = servers.find((s) => s.id === serverId);
@@ -1278,7 +1355,19 @@ export function coreCreator(set: any, get: any) {
           if (srv.ownerId !== sessionId) return "apenas o dono define a tag";
           const clean = tag.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
           if (clean && (srv.level ?? 0) < 2) return "tag de clã desbloqueia no nível 2 (Clã)";
-          set((s) => ({ servers: s.servers.map((x) => (x.id === serverId ? { ...x, tag: clean || undefined } : x)) }));
+          const cleanColor = color && /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : undefined;
+          const cleanEmoji = (emoji ?? "").trim().slice(0, 4) || undefined;
+          set((s) => ({
+            servers: s.servers.map((x) =>
+              x.id === serverId
+                ? { ...x, tag: clean || undefined, tagColor: clean ? cleanColor : undefined, tagEmoji: clean ? cleanEmoji : undefined }
+                : x
+            ),
+            // quem usa a tag desse servidor passa a exibi-la globalmente
+            users: s.users.map((u) =>
+              u.id === sessionId && clean ? { ...u, activeTag: serverId } : u.id === sessionId && !clean && u.activeTag === serverId ? { ...u, activeTag: null } : u
+            ),
+          }));
           return null;
         },
 
@@ -1333,6 +1422,71 @@ export function coreCreator(set: any, get: any) {
           }));
           return null;
         },
+
+        /* give mode — owner/dev dão VIP, coins e impulse para usuários */
+        adminGiveVip: (targetId, tier, days) => {
+          const me = get().users.find((u) => u.id === get().sessionId);
+          if (!me?.isOwner && !me?.isDev) return "sem permissão";
+          if (!VIP_TIERS.some((t) => t.id === tier)) return "plano VIP inválido";
+          const d = Math.max(1, Math.min(3650, Math.floor(days) || 1));
+          const until = Date.now() + d * 24 * 60 * 60 * 1000;
+          const target = get().users.find((u) => u.id === targetId);
+          if (!target) return "usuário não encontrado";
+          const info = VIP_TIERS.find((t) => t.id === tier)!;
+          const notif: AppNotification = {
+            id: uid(), userId: targetId, kind: "vip",
+            title: `Você recebeu VIP ${info.name}`,
+            body: `Concedido por ${me.displayName} por ${d} dia(s)`, ts: Date.now(), read: false,
+          };
+          set((s) => ({
+            users: s.users.map((u) => (u.id === targetId ? { ...u, vip: true, vipTier: tier, vipUntil: until } : u)),
+            notifications: [notif, ...(s.notifications ?? [])].slice(0, 300),
+          }));
+          return null;
+        },
+
+        adminGiveCoins: (targetId, amount) => {
+          const me = get().users.find((u) => u.id === get().sessionId);
+          if (!me?.isOwner && !me?.isDev) return "sem permissão";
+          const delta = Math.floor(amount) || 0;
+          if (!get().users.some((u) => u.id === targetId)) return "usuário não encontrado";
+          set((s) => ({
+            users: s.users.map((u) => (u.id === targetId ? { ...u, coins: Math.max(0, (u.coins ?? 0) + delta) } : u)),
+          }));
+          return null;
+        },
+
+        adminGiveImpulse: (targetId, amount) => {
+          const me = get().users.find((u) => u.id === get().sessionId);
+          if (!me?.isOwner && !me?.isDev) return "sem permissão";
+          const delta = Math.floor(amount) || 0;
+          if (!get().users.some((u) => u.id === targetId)) return "usuário não encontrado";
+          set((s) => ({
+            users: s.users.map((u) => (u.id === targetId ? { ...u, impulse: Math.max(0, (u.impulse ?? 0) + delta) } : u)),
+          }));
+          return null;
+        },
+
+        /* leitura: limpa contador/indicador do canal e notificações */
+        markRead: (channelId) => {
+          const { sessionId } = get();
+          if (!sessionId) return;
+          set((s) => {
+            const mine = { ...(s.unread[sessionId] ?? {}) };
+            if (mine[channelId]) delete mine[channelId];
+            return { unread: { ...s.unread, [sessionId]: mine } };
+          });
+        },
+
+        markNotificationsRead: () => {
+          const { sessionId } = get();
+          if (!sessionId) return;
+          set((s) => ({
+            notifications: (s.notifications ?? []).map((n) => (n.userId === sessionId ? { ...n, read: true } : n)),
+          }));
+        },
+
+        clearBoostFx: () => set({ boostFx: null }),
 
         logAudit: (serverId, actorId, action, detail) => audit(serverId, actorId, action, detail),
       };

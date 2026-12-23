@@ -13,7 +13,7 @@ import { useStore, type State } from "./store";
 const DATA_KEYS = [
   "users", "servers", "channels", "dms", "messages",
   "friends", "friendRequests", "blockedIds", "customEmojis",
-  "settings", "mutedIds", "pendingResets",
+  "settings", "mutedIds", "pendingResets", "notifications", "unread",
 ] as const;
 
 // ações que NÃO são replicadas (auth/sessão tratadas via api.ts)
