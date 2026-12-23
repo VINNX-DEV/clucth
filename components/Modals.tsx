@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useStore, publicId, hasPerm } from "@/lib/store";
-import { api } from "@/lib/api";
-import { refreshFromServer } from "@/lib/sync";
+import { useRef, useState } from "react";
+import { useStore, publicId } from "@/lib/store";
 import { levelInfo } from "@/lib/levels";
 import { BANNERS } from "@/lib/banners";
 import { BACKGROUNDS } from "@/lib/backgrounds";
-import { Bot, Copy, Globe, ImagePlus, Plus, RefreshCw, VolumeX, X } from "lucide-react";
-import { RolesEditor, PERM_OPTIONS } from "./RolesModal";
+import { Globe, ImagePlus, VolumeX, X } from "lucide-react";
+import { RolesEditor } from "./RolesModal";
 import type { Channel, Server } from "@/lib/types";
 
 export function Modal({
@@ -187,10 +185,10 @@ export function CreateChannelModal({
 }: {
   serverName: string;
   onClose: () => void;
-  onCreate: (name: string, type: Channel["type"]) => void;
+  onCreate: (name: string, type: "text" | "voice" | "forum") => void;
 }) {
   const [name, setName] = useState("");
-  const [type, setType] = useState<Channel["type"]>("text");
+  const [type, setType] = useState<"text" | "voice" | "forum">("text");
   return (
     <Modal title={`Novo canal em ${serverName}`} onClose={onClose}>
       <form
@@ -206,9 +204,7 @@ export function CreateChannelModal({
           {(
             [
               { id: "text", label: "Texto #" },
-              { id: "announcement", label: "Avisos" },
               { id: "voice", label: "Voz" },
-              { id: "stage", label: "Palco" },
               { id: "forum", label: "Fórum" },
             ] as const
           ).map((t) => (
@@ -226,7 +222,7 @@ export function CreateChannelModal({
         </div>
         <div>
           <label className={labelCls}>Nome do canal</label>
-          <input autoFocus className={inputCls} placeholder={type === "voice" || type === "stage" ? "ex: sala-de-voz" : "ex: geral, memes"} value={name} onChange={(e) => setName(e.target.value)} />
+          <input autoFocus className={inputCls} placeholder={type === "voice" ? "ex: sala-de-voz" : "ex: geral, memes"} value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <button type="submit" className={btnCls}>Criar canal</button>
       </form>
@@ -332,39 +328,87 @@ export function EventModal({
 /* ---------------- descoberta ---------------- */
 
 export function DiscoverModal({ onClose }: { onClose: () => void }) {
+  const servers = useStore((s) => s.servers);
+  const sessionId = useStore((s) => s.sessionId);
+  const joinPublic = useStore((s) => s.joinPublic);
   const joinByCode = useStore((s) => s.joinByCode);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
 
-  const submit = () => {
-    if (!code.trim()) return;
-    const err = joinByCode(code);
-    setMsg(err ?? "Entrou no servidor! ✓");
-    if (!err) setCode("");
-  };
+  const discoverable = servers.filter(
+    (s) => s.public && sessionId && !s.memberIds.includes(sessionId)
+  );
 
   return (
-    <Modal title="Entrar com convite" onClose={onClose}>
+    <Modal title="Descobrir grupos" onClose={onClose} wide>
       <div className="space-y-4">
-        <p className="font-body text-sm text-ink-dim">
-          Cole o código ou link de convite que um membro do servidor te enviou.
-        </p>
         <div className="flex gap-2">
           <input
             className={`${inputCls} flex-1`}
             placeholder="Código ou link de convite…"
             value={code}
             onChange={(e) => { setCode(e.target.value); setMsg(null); }}
-            onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && code.trim()) {
+                const err = joinByCode(code);
+                setMsg(err ?? "Entrou no servidor! ✓");
+                if (!err) setCode("");
+              }
+            }}
           />
           <button
-            onClick={submit}
+            onClick={() => {
+              if (!code.trim()) return;
+              const err = joinByCode(code);
+              setMsg(err ?? "Entrou no servidor! ✓");
+              if (!err) setCode("");
+            }}
             className="btn-neon shrink-0 rounded-xl px-4 font-display text-[10px] font-bold tracking-widest uppercase"
           >
             Entrar
           </button>
         </div>
         {msg && <p className={`font-body text-sm ${msg.includes("✓") ? "text-neon-lime" : "text-neon-red"}`}>{msg}</p>}
+
+        <div>
+          <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">
+            Servidores públicos
+          </p>
+          {discoverable.length === 0 && (
+            <p className="py-4 text-center font-body text-xs text-ink-dim/60">
+              nenhum servidor público disponível — crie um grupo público!
+            </p>
+          )}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {discoverable.map((s) => (
+              <div key={s.id} className="glass overflow-hidden rounded-xl">
+                <div className="h-14" style={{ background: BANNERS[s.banner]?.css ?? BANNERS.void.css }} />
+                <div className="flex items-center gap-3 p-3 pt-0">
+                <span className="-mt-4 flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-panel bg-panel-2 font-display text-lg">
+                  {s.logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={s.logo} alt={s.name} className="h-full w-full object-cover" />
+                  ) : (
+                    s.name.charAt(0).toUpperCase()
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-sm font-bold text-ink">{s.name}</p>
+                  <p className="truncate font-body text-[11px] text-ink-dim">
+                    {s.memberIds.length} membros {s.description && `• ${s.description}`}
+                  </p>
+                </div>
+                <button
+                  onClick={() => { joinPublic(s.id); }}
+                  className="btn-ghost shrink-0 rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase"
+                >
+                  Entrar
+                </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </Modal>
   );
@@ -383,10 +427,9 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   const banMember = useStore((s) => s.banMember);
   const toggleMemberRole = useStore((s) => s.toggleMemberRole);
   const deleteServer = useStore((s) => s.deleteServer);
-  const transferServer = useStore((s) => s.transferServer);
   const setServerTag = useStore((s) => s.setServerTag);
 
-  const [tab, setTab] = useState<"geral" | "convites" | "membros" | "cargos" | "bots" | "audit" | "perigo">("geral");
+  const [tab, setTab] = useState<"geral" | "convites" | "membros" | "cargos" | "audit" | "perigo">("geral");
   const [name, setName] = useState(server.name);
   const [desc, setDesc] = useState(server.description);
   const [banner, setBanner] = useState(server.banner);
@@ -398,77 +441,6 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   const [customCode, setCustomCode] = useState("");
   const [inviteMsg, setInviteMsg] = useState<string | null>(null);
 
-  // bots da API
-  const [myBots, setMyBots] = useState<any[] | null>(null);
-  const [botName, setBotName] = useState("");
-  const [botBio, setBotBio] = useState("");
-  const [botPerms, setBotPerms] = useState<string[]>([]);
-  const [newBotToken, setNewBotToken] = useState<string | null>(null);
-  const [botMsg, setBotMsg] = useState<string | null>(null);
-  const [botBusy, setBotBusy] = useState(false);
-
-  const loadBots = () => {
-    api.listBots().then((d) => setMyBots(d.bots)).catch(() => setMyBots([]));
-  };
-  useEffect(() => { if (tab === "bots") loadBots(); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const botsInServer = users.filter((u) => u.isBot && server.memberIds.includes(u.id));
-  const myBotsOutside = (myBots ?? []).filter((b) => !server.memberIds.includes(b.id));
-
-  const createBot = async () => {
-    if (!botName.trim() || botBusy) return;
-    setBotBusy(true); setBotMsg(null);
-    try {
-      const r = await api.createBot(botName.trim(), { bio: botBio.trim() || undefined, permissions: botPerms });
-      setNewBotToken(r.token);
-      setBotName(""); setBotBio(""); setBotPerms([]);
-      await api.addBotToServer(r.bot.id, server.id).catch(() => {});
-      await refreshFromServer();
-      loadBots();
-    } catch (e: any) {
-      setBotMsg(e?.message ?? "erro ao criar bot");
-    }
-    setBotBusy(false);
-  };
-
-  const addBot = async (botId: string) => {
-    setBotMsg(null);
-    try {
-      await api.addBotToServer(botId, server.id);
-      await refreshFromServer();
-      loadBots();
-    } catch (e: any) { setBotMsg(e?.message ?? "erro"); }
-  };
-
-  const removeBot = async (botId: string) => {
-    setBotMsg(null);
-    try {
-      await api.removeBotFromServer(botId, server.id);
-      await refreshFromServer();
-      loadBots();
-    } catch (e: any) { setBotMsg(e?.message ?? "erro"); }
-  };
-
-  const regenToken = async (botId: string) => {
-    setBotMsg(null);
-    try {
-      const r = await api.regenBotToken(botId);
-      setNewBotToken(r.token);
-      setBotMsg("token antigo revogado — copie o novo agora");
-    } catch (e: any) { setBotMsg(e?.message ?? "erro"); }
-  };
-
-  const destroyBot = async (botId: string) => {
-    if (!window.confirm("Excluir esse bot permanentemente?")) return;
-    setBotMsg(null);
-    try {
-      await api.deleteBot(botId);
-      setNewBotToken(null);
-      await refreshFromServer();
-      loadBots();
-    } catch (e: any) { setBotMsg(e?.message ?? "erro"); }
-  };
-
   const onLogoFile = (f?: File) => {
     if (!f || f.size > 1024 * 1024) return;
     const r = new FileReader();
@@ -478,15 +450,13 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
 
   const isGod = users.find((u) => u.id === sessionId)?.isOwner === true;
   const isOwner = server.ownerId === sessionId || isGod;
-  const canManageServer = isOwner || hasPerm(server, sessionId, "manageServer");
   const inviteUrl = (code: string) =>
-    `${typeof window !== "undefined" ? window.location.origin : ""}/s/${code}`;
+    `${typeof window !== "undefined" ? window.location.origin : ""}/invite/${code}`;
   const tabs: { id: typeof tab; label: string }[] = [
     { id: "geral", label: "Geral" },
     { id: "convites", label: `Convites (${server.invites.length})` },
     { id: "membros", label: `Membros (${server.memberIds.length})` },
     { id: "cargos", label: `Cargos (${server.roles.length})` },
-    ...(canManageServer ? [{ id: "bots" as const, label: "Bots" }] : []),
     { id: "audit", label: "Auditoria" },
     ...(isOwner ? [{ id: "perigo" as const, label: "Perigo" }] : []),
   ];
@@ -677,12 +647,8 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
                   onClick={() => {
                     // gera o código aqui no cliente pra o servidor criar o MESMO
                     // convite (sem isso cada lado gera um código aleatório diferente)
-                    const slug = server.name
-                      .normalize("NFD").replace(/[̀-ͯ]/g, "")
-                      .toUpperCase().replace(/[^A-Z0-9]/g, "")
-                      .slice(0, 12) || "CLUTCH";
                     const code = customCode.trim() ||
-                      `${slug}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+                      Math.random().toString(36).slice(2, 8).toUpperCase();
                     const c = createInvite(server.id, code);
                     if (/^[A-Z0-9-]{3,24}$/.test(c)) {
                       copy(inviteUrl(c));
@@ -707,7 +673,7 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
             <div key={inv.code} className="flex items-center gap-3 rounded-xl border border-edge bg-abyss/40 px-3 py-2.5">
               <div className="min-w-0">
                 <span className="block truncate font-mono text-sm font-bold tracking-wider text-neon-cyan">
-                  clutch.gg/s/{inv.code}
+                  clutch.gg/invite/{inv.code}
                 </span>
                 <span className="font-body text-[11px] text-ink-dim">
                   {inv.uses} usos {inv.maxUses ? `/ ${inv.maxUses}` : ""}
@@ -787,18 +753,6 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
                 {isOwner && !isSelf && !memberIsOwner && (
                   <div className="flex shrink-0 gap-1">
                     <button
-                      onClick={() => {
-                        if (window.confirm(`Transferir a posse de "${server.name}" para ${u.displayName}? Você virará membro comum.`)) {
-                          const err = transferServer(server.id, u.id);
-                          if (err) alert(err);
-                        }
-                      }}
-                      className="rounded-lg border border-neon-purple/40 px-2 py-1 font-display text-[9px] font-bold tracking-widest text-neon-purple uppercase hover:bg-neon-purple/10"
-                      title="Transferir posse"
-                    >
-                      dono
-                    </button>
-                    <button
                       onClick={() => kickMember(server.id, u.id)}
                       className="rounded-lg border border-neon-amber/40 px-2 py-1 font-display text-[9px] font-bold tracking-widest text-neon-amber uppercase hover:bg-neon-amber/10"
                     >
@@ -859,119 +813,6 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
               </div>
             );
           })}
-        </div>
-      )}
-
-      {tab === "bots" && canManageServer && (
-        <div className="space-y-4">
-          <p className="font-body text-xs text-ink-dim">
-            Bots usam a API do Clutch com um token próprio. Crie um bot, copie o token e adicione-o a este servidor — ele aparece como membro e pode enviar mensagens via <code className="font-mono text-neon-cyan">POST /api/action</code>.
-          </p>
-
-          {/* criar bot */}
-          <div className="rounded-xl border border-edge bg-abyss/40 p-3">
-            <p className="mb-2 font-display text-[10px] font-bold tracking-widest text-ink-dim uppercase">Criar bot</p>
-            <div className="flex gap-2">
-              <input
-                className={`${inputCls} flex-1`}
-                placeholder="nome do bot (ex: Moderador)"
-                value={botName}
-                maxLength={24}
-                onChange={(e) => setBotName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && createBot()}
-              />
-              <button onClick={createBot} disabled={botBusy || !botName.trim()} className="btn-neon shrink-0 rounded-xl px-3 font-display text-[10px] font-bold tracking-widest uppercase disabled:opacity-40">
-                <Plus size={12} className="mr-1 inline" />Criar
-              </button>
-            </div>
-            <input
-              className={`${inputCls} mt-2`}
-              placeholder="bio do bot (opcional)"
-              value={botBio}
-              maxLength={200}
-              onChange={(e) => setBotBio(e.target.value)}
-            />
-            <div className="mt-2 flex flex-wrap gap-1">
-              {PERM_OPTIONS.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => setBotPerms((ps) => ps.includes(p.id) ? ps.filter((x) => x !== p.id) : [...ps, p.id])}
-                  className={`rounded-full border px-2 py-0.5 font-body text-[10px] font-semibold transition-all ${
-                    botPerms.includes(p.id) ? "border-neon-purple/60 bg-neon-purple/15 text-neon-purple" : "border-edge text-ink-dim"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-            <p className="mt-1 font-body text-[9px] text-ink-dim/60">as permissões viram um cargo próprio do bot em cada servidor</p>
-            {newBotToken && (
-              <div className="mt-2 rounded-lg border border-neon-lime/40 bg-neon-lime/10 p-2.5">
-                <p className="font-body text-[10px] font-bold tracking-widest text-neon-lime uppercase">token do bot — copie agora, não será mostrado de novo</p>
-                <div className="mt-1 flex items-center gap-2">
-                  <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink">{newBotToken}</code>
-                  <button
-                    onClick={() => { navigator.clipboard?.writeText(newBotToken).catch(() => {}); setCopied("__bot__"); setTimeout(() => setCopied(null), 1500); }}
-                    className="btn-ghost shrink-0 rounded-lg px-2 py-1 font-display text-[9px] font-bold tracking-widest uppercase"
-                  >
-                    {copied === "__bot__" ? "copiado!" : <><Copy size={10} className="mr-1 inline" />copiar</>}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {botMsg && <p className="font-body text-xs text-neon-red">{botMsg}</p>}
-
-          {/* bots meus fora do servidor */}
-          {myBotsOutside.length > 0 && (
-            <div>
-              <p className="mb-1.5 font-display text-[10px] font-bold tracking-widest text-ink-dim uppercase">Meus bots — adicionar</p>
-              <div className="space-y-1.5">
-                {myBotsOutside.map((b) => (
-                  <div key={b.id} className="flex items-center gap-3 rounded-xl border border-edge bg-abyss/40 px-3 py-2">
-                    <Bot size={15} className="shrink-0 text-neon-purple" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-body text-sm font-semibold text-ink">{b.displayName}</p>
-                      <p className="truncate font-body text-[10px] text-ink-dim">{b.username} • {(b.servers ?? []).map((s: any) => s.name).join(", ") || "em nenhum servidor"}</p>
-                    </div>
-                    <button onClick={() => addBot(b.id)} className="btn-ghost shrink-0 rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase">adicionar</button>
-                    <button onClick={() => regenToken(b.id)} title="Regenerar token" className="rounded-lg p-1.5 text-ink-dim hover:text-neon-cyan"><RefreshCw size={12} /></button>
-                    <button onClick={() => destroyBot(b.id)} title="Excluir bot" className="rounded-lg p-1.5 text-ink-dim hover:text-neon-red"><X size={12} /></button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* bots dentro do servidor */}
-          <div>
-            <p className="mb-1.5 font-display text-[10px] font-bold tracking-widest text-ink-dim uppercase">No servidor ({botsInServer.length})</p>
-            {botsInServer.length === 0 && (
-              <p className="py-2 font-body text-xs text-ink-dim/60">nenhum bot neste servidor ainda</p>
-            )}
-            <div className="space-y-1.5">
-              {botsInServer.map((b) => {
-                const mine = b.botOwnerId === sessionId;
-                return (
-                  <div key={b.id} className="flex items-center gap-3 rounded-xl border border-edge bg-abyss/40 px-3 py-2">
-                    <Bot size={15} className="shrink-0 text-neon-purple" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-body text-sm font-semibold text-ink">{b.displayName}</p>
-                      <p className="truncate font-body text-[10px] text-ink-dim">{b.username}{mine ? " • seu bot" : ""}</p>
-                    </div>
-                    {mine && (
-                      <>
-                        <button onClick={() => regenToken(b.id)} title="Regenerar token" className="rounded-lg p-1.5 text-ink-dim hover:text-neon-cyan"><RefreshCw size={12} /></button>
-                        <button onClick={() => destroyBot(b.id)} title="Excluir bot" className="rounded-lg p-1.5 text-ink-dim hover:text-neon-red"><X size={12} /></button>
-                      </>
-                    )}
-                    <button onClick={() => removeBot(b.id)} className="btn-ghost shrink-0 rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase">remover</button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         </div>
       )}
 
@@ -1140,35 +981,6 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
               </span>
             </button>
           ))}
-
-          {/* seletor de layout */}
-          <div className="rounded-xl border border-edge bg-abyss/40 p-4">
-            <p className="mb-1 font-body text-sm font-semibold text-ink">Layout do app</p>
-            <p className="mb-3 font-body text-[11px] text-ink-dim">troca na hora — mobile funciona em qualquer tela</p>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { id: "pc", label: "PC", desc: "desktop completo" },
-                  { id: "ios", label: "iOS", desc: "mobile estilo iPhone" },
-                  { id: "android", label: "Android", desc: "mobile estilo Android" },
-                ] as const
-              ).map((l) => {
-                const active = (settings.layout ?? "pc") === l.id;
-                return (
-                  <button
-                    key={l.id}
-                    onClick={() => updateSettings({ layout: l.id })}
-                    className={`rounded-xl border px-2 py-2.5 text-center transition-all ${
-                      active ? "border-neon-cyan bg-neon-cyan/10" : "border-edge hover:border-ink-dim/40"
-                    }`}
-                  >
-                    <p className={`font-display text-[11px] font-bold tracking-widest uppercase ${active ? "text-neon-cyan" : "text-ink-dim"}`}>{l.label}</p>
-                    <p className="mt-0.5 font-body text-[9px] leading-tight text-ink-dim/70">{l.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
       )}
 

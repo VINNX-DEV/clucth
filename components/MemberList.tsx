@@ -1,11 +1,9 @@
 "use client";
 
-import { Gavel, LogOut, MessageCircle, Zap } from "lucide-react";
-import { useStore, canModerate, isVipActive } from "@/lib/store";
+import { Gavel, LogOut, Zap } from "lucide-react";
+import { useStore, canModerate } from "@/lib/store";
 import { Avatar } from "./Avatar";
 import { RoleBadge } from "./RolesModal";
-import { ServerTag } from "./ServerTag";
-import { openUserPreview } from "./UserPreview";
 import type { Server } from "@/lib/types";
 
 export default function MemberList({ server }: { server: Server }) {
@@ -38,44 +36,34 @@ export default function MemberList({ server }: { server: Server }) {
     const isOwner = u.id === server.ownerId;
     const isSelf = u.id === sessionId;
     const showMod = iCanMod && !isOwner && !isSelf;
-    // emoji personalizado do cargo (nível 3+) — ex: OWNER 👑
-    const roleEmoji = server.roles.find(
-      (r) => r.emoji && (server.memberRoles[u.id] ?? []).includes(r.id)
-    )?.emoji;
     return (
       <div
         key={u.id}
         className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-panel-2/70"
       >
         <button
-          onClick={() => openUserPreview(u.id, server.id)}
-          className="flex min-w-0 flex-1 select-none items-center gap-2.5 text-left"
-          title={isSelf ? "Seu perfil" : "Ver perfil"}
+          onClick={() => sessionId && !isSelf && openDm(u.id)}
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+          title={isSelf ? undefined : "Abrir DM"}
         >
           <Avatar user={u} size={30} />
           <div className="min-w-0">
             <div className="flex items-center gap-1">
-              {roleEmoji && <span className="shrink-0 text-[11px] leading-none">{roleEmoji}</span>}
-              <p className={`truncate font-body text-sm font-semibold ${u.nameEffect === "name-chroma" ? "name-chroma" : ""}`} style={u.nameEffect === "name-chroma" ? undefined : { color: u.color }}>
+              <p className="truncate font-body text-sm font-semibold" style={{ color: u.color }}>
                 {u.displayName}
               </p>
-              <ServerTag server={server} />
-              {isVipActive(u) && <Zap size={10} className="fill-neon-amber text-neon-amber" />}
+              {server.tag && (
+                <span className="shrink-0 rounded border border-neon-amber/40 bg-neon-amber/10 px-1 font-mono text-[8px] font-bold text-neon-amber">
+                  {server.tag}
+                </span>
+              )}
+              {u.vip && <Zap size={10} className="fill-neon-amber text-neon-amber" />}
             </div>
             <p className="truncate font-body text-[11px] text-ink-dim/70">
               {u.customStatus || u.tags.slice(0, 2).join(" • ")}
             </p>
           </div>
         </button>
-        {!isSelf && (
-          <button
-            onClick={(e) => { e.stopPropagation(); openDm(u.id); }}
-            title="Abrir DM"
-            className="hidden rounded p-1 text-ink-dim hover:text-neon-cyan group-hover:block"
-          >
-            <MessageCircle size={13} />
-          </button>
-        )}
         <RoleBadge server={server} userId={u.id} />
         {showMod && (
           <div className="hidden gap-0.5 group-hover:flex">

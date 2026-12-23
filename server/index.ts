@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { createServer, type Server as HttpServer } from "node:http";
-import { coreCreator, hasPerm, canModerate, uid, type State } from "../lib/core.ts";
+import { coreCreator, hasPerm, canModerate, type State } from "../lib/core.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(__dirname, "data");
@@ -124,26 +124,6 @@ for (const [file, keys] of Object.entries(FILES)) {
 }
 // garante seed (roda uma vez; setHydrated é idempotente via users.length)
 store.getState().setHydrated();
-
-// proteção permanente do owner: e-mails em OWNER_EMAILS SEMPRE têm isOwner/isDev/vip
-// — mesmo que as flags sejam removidas, o boot reimpõe (conta de dono nunca se perde)
-{
-  const ownerEmails = (process.env.OWNER_EMAILS ?? "")
-    .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  if (ownerEmails.length) {
-    const st = store.getState() as any;
-    let touched = false;
-    const users = st.users.map((u: any) => {
-      if (ownerEmails.includes(String(u.email ?? "").trim().toLowerCase()) && !(u.isOwner && u.isDev && u.vip)) {
-        touched = true;
-        return { ...u, isOwner: true, isDev: true, vip: true };
-      }
-      return u;
-    });
-    if (touched) store.setState({ users });
-  }
-}
-
 await saveAll().catch((e) => console.error("[persist inicial]", e));
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -212,90 +192,6 @@ const verifyPassword = (stored: string | undefined, pw: string): boolean => {
   }
 }
 
-// bootstrap da conta owner via env — cria a conta se não existir.
-// OWNER_EMAILS já define as flags; OWNER_PASSWORD é obrigatório pra criar
-// (a senha nunca fica no código — só na env do Render).
-{
-  const st = store.getState() as any;
-  const ownerEmail = (
-    process.env.OWNER_EMAIL ??
-    (process.env.OWNER_EMAILS ?? "").split(",")[0] ??
-    ""
-  ).trim().toLowerCase();
-  const ownerPw = process.env.OWNER_PASSWORD ?? "";
-  const ownerUsername = (process.env.OWNER_USERNAME ?? "blackxx77").trim().toLowerCase();
-  if (ownerEmail && ownerPw) {
-    const exists = st.users.some((u: any) => u.email?.toLowerCase() === ownerEmail);
-    const nameTaken = st.users.some((u: any) => u.username.toLowerCase() === ownerUsername);
-    if (!exists && !nameTaken) {
-      const now = Date.now();
-      const userId = uid();
-      const serverId = uid(), channelId = uid(), voiceId = uid();
-      const user = {
-        id: userId, username: ownerUsername,
-        displayName: process.env.OWNER_NAME ?? "00 CLUCTH",
-        email: ownerEmail, password: hashPassword(ownerPw),
-        color: "#ffd700", status: "online", bio: "dono do Clutch",
-        customStatus: "", tags: ["OWNER"], vip: true, banner: "synthwave",
-        bannerUrl: null, avatar: null, gifts: [], accent: "#ffd700",
-        impulse: 100, boosts: [], tag: "OWNR",
-        createdAt: now, isOwner: true, isDev: true,
-      };
-      const channel = { id: channelId, serverId, name: "geral", type: "text", topic: "", createdAt: now };
-      const voice = { id: voiceId, serverId, name: "sala-de-voz", type: "voice", topic: "", createdAt: now };
-      const server = {
-        id: serverId, name: "Base do Owner", icon: "crown",
-        description: "", banner: "void", ownerId: userId, memberIds: [userId],
-        bannedIds: [], channelIds: [channelId, voiceId],
-        roles: [{
-          id: uid(), name: "ADMIN", color: "#ffd700",
-          permissions: ["administrator", "manageServer", "manageChannels", "manageRoles", "kick", "ban", "manageMessages", "mentionEveryone"],
-        }],
-        memberRoles: {}, invites: [], public: false, events: [], audit: [],
-        level: 0, impulse: 0, createdAt: now,
-      };
-      store.setState({
-        users: [...st.users, user],
-        channels: [...st.channels, channel, voice],
-        servers: [...st.servers, server],
-      });
-      console.log(`[server] conta owner criada: ${ownerUsername} <${ownerEmail}>`);
-    } else if (exists) {
-      // conta já existe — o bloco de owner-flags acima garante isOwner/isDev/vip
-    }
-  }
-}
-
-// remove contas/servidores de seed (contas fake de demonstração)
-{
-  const st = store.getState() as any;
-  const SEED_USERS = new Set(["u-nova", "u-glitch", "u-volt", "u-nyx", "u-orion", "u-clutchbot", "blackxxz70000"]);
-  const SEED_SERVERS = new Set(["s-nexus", "s-orbita"]);
-  const seedUsers = st.users.filter((u: any) => SEED_USERS.has(u.id));
-  const seedServers = st.servers.filter((s: any) => SEED_SERVERS.has(s.id));
-  if (seedUsers.length || seedServers.length) {
-    const seedServerIds = new Set(seedServers.map((s: any) => s.id));
-    const seedChannelIds = new Set(
-      st.channels.filter((c: any) => seedServerIds.has(c.serverId)).map((c: any) => c.id)
-    );
-    store.setState({
-      users: st.users.filter((u: any) => !SEED_USERS.has(u.id)),
-      servers: st.servers
-        .filter((s: any) => !seedServerIds.has(s.id))
-        .map((s: any) => ({
-          ...s,
-          memberIds: s.memberIds.filter((id: string) => !SEED_USERS.has(id)),
-          bannedIds: (s.bannedIds ?? []).filter((id: string) => !SEED_USERS.has(id)),
-        })),
-      channels: st.channels.filter((c: any) => !seedChannelIds.has(c.id)),
-      messages: Object.fromEntries(
-        Object.entries(st.messages ?? {}).filter(([cid]) => !seedChannelIds.has(cid))
-      ) as any,
-    });
-    console.log(`[server] removidos ${seedUsers.length} usuário(s) e ${seedServers.length} servidor(es) de seed`);
-  }
-}
-
 /* ---------- rate limit simples (em memória) ---------- */
 
 const buckets = new Map<string, number[]>();
@@ -326,30 +222,23 @@ const ACTIONS = new Set([
   "togglePin", "toggleMute",
   // servidores
   "createServer", "deleteServer", "updateServer", "joinByCode", "joinPublic",
-  "transferServer",
   "leaveServer", "createChannel", "updateChannel", "deleteChannel",
   "createInvite", "revokeInvite", "kickMember", "banMember", "unbanMember",
   "createRole", "deleteRole", "toggleMemberRole",
   "createEvent", "deleteEvent", "toggleEventGoing",
-  "boostServer", "setServerTag", "setRoleEmoji",
-  "claimDailyCoins", "buyItem", "recordLogin",
+  "boostServer", "setServerTag",
   // perfil/config
   "updateProfile", "updateSettings", "changePassword", "deleteAccount",
   "addEmoji", "deleteEmoji", "logAudit",
   "adminSetFlag", "adminSetServerLevel", "adminAdjustImpulse", "adminDeleteServer",
-  // bots da API
-  "createBot", "deleteBot", "addBotToServer", "removeBotFromServer",
   // senha/reset (não precisam de sessão)
   "requestPasswordReset", "resetPassword",
-]);
-
-// ações que bots (isBot) podem executar via /api/action — resto é negado
-const BOT_ACTIONS = new Set([
-  "sendMessage", "toggleReaction", "editMessage", "deleteMessage",
+  // setup de dono (não precisa de sessão — roda antes do login)
+  "createOwnerAccount",
 ]);
 
 // ações que podem rodar sem token (rate limitadas por IP)
-const NO_AUTH_ACTIONS = new Set(["requestPasswordReset", "resetPassword"]);
+const NO_AUTH_ACTIONS = new Set(["requestPasswordReset", "resetPassword", "createOwnerAccount"]);
 
 // ações cujo retorno string é um ID/código de sucesso (não erro)
 const ID_RESULT_ACTIONS = new Set([
@@ -458,15 +347,13 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     }
     case "createRole":
     case "deleteRole":
-    case "toggleMemberRole":
-    case "setRoleEmoji": {
+    case "toggleMemberRole": {
       const srv = memberOf(args[0]);
       return srv && hasPerm(srv, uid, "manageRoles") ? null : deny;
     }
     case "joinPublic":
     case "joinByCode":
     case "createServer":
-    case "transferServer": // checagem owner/site-admin fica na action
     case "deleteServer": // deleteServer já exige owner internamente
     case "adminSetFlag":
     case "adminSetServerLevel":
@@ -495,24 +382,6 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
       return u?.isOwner || u?.isDev ? null : deny;
     }
 
-    /* ---------- bots da API ---------- */
-    case "createBot":
-      return null; // qualquer usuário autenticado cria bots
-    case "deleteBot": {
-      const bot = s.users.find((u: any) => u.id === args[0]);
-      if (!bot?.isBot) return deny;
-      const u = me();
-      return bot.botOwnerId === uid || u?.isOwner || u?.isDev ? null : deny;
-    }
-    case "addBotToServer":
-    case "removeBotFromServer": {
-      const srv = memberOf(args[0]);
-      const bot = s.users.find((u: any) => u.id === args[1]);
-      if (!srv || !bot?.isBot) return deny;
-      const isBotOwner = bot.botOwnerId === uid;
-      return isBotOwner || hasPerm(srv, uid, "manageServer") ? null : deny;
-    }
-
     /* ---------- amigos / dms / perfil / conta ---------- */
     case "sendFriendRequest":
     case "acceptRequest":
@@ -527,9 +396,6 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "updateSettings":
     case "changePassword":
     case "deleteAccount":
-    case "claimDailyCoins":
-    case "buyItem":
-    case "recordLogin":
       return null;
 
     case "updateProfile":
@@ -543,7 +409,7 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
 /* ---------- express ---------- */
 
 const app = express();
-app.use(express.json({ limit: "50mb" }));
+app.use(express.json({ limit: "8mb" }));
 
 const tokenOf = (req: express.Request) => {
   const h = req.headers.authorization;
@@ -594,14 +460,6 @@ app.post("/api/register", (req, res) => {
   store.setState({ sessionId: prev });
   if (err) return res.status(409).json({ error: err });
   const user = store.getState().users.find((u) => u.username === username);
-  // bootstrap de owner: e-mails em OWNER_EMAILS (separados por vírgula) viram owner+dev no registro
-  const ownerEmails = (process.env.OWNER_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  if (user && ownerEmails.includes(String(email).trim().toLowerCase())) {
-    user.isOwner = true;
-    user.isDev = true;
-    user.vip = true;
-    store.setState({ users: [...store.getState().users] });
-  }
   const token = newToken(user!.id);
   res.json({ token, user: pub(user) });
 });
@@ -635,102 +493,6 @@ app.post("/api/logout", (req, res) => {
   res.json({ ok: true });
 });
 
-/* ---------- bots: gerenciamento (token de usuário comum) ---------- */
-
-// executa uma action do core com o sessionId de um usuário específico
-const runActionAs = (uid: string, name: string, args: any[]) => {
-  const st = store.getState() as any;
-  const prev = st.sessionId;
-  store.setState({ sessionId: uid });
-  try {
-    return st[name](...args);
-  } finally {
-    store.setState({ sessionId: prev });
-  }
-};
-
-const authUid = (req: express.Request) => userForToken(tokenOf(req));
-
-// cria um bot — retorna o token de API uma única vez
-app.post("/api/bots", (req, res) => {
-  const uid = authUid(req);
-  if (!uid) return res.status(401).json({ error: "não autenticado" });
-  if (!rateOk(`bot:${uid}`, 10, 60_000)) return res.status(429).json({ error: "muitos bots criados — aguarde um minuto" });
-  const name = String(req.body?.name ?? "").trim();
-  if (!name || name.length > 24) return res.status(400).json({ error: "nome inválido (1-24 caracteres)" });
-  const opts = {
-    bio: typeof req.body?.bio === "string" ? req.body.bio.slice(0, 200) : undefined,
-    avatar: typeof req.body?.avatar === "string" && req.body.avatar.startsWith("data:") ? req.body.avatar.slice(0, 900_000) : null,
-    permissions: Array.isArray(req.body?.permissions) ? req.body.permissions.filter((p: any) => typeof p === "string").slice(0, 20) : undefined,
-  };
-  const botId = runActionAs(uid, "createBot", [name, opts]);
-  if (typeof botId !== "string" || !botId) return res.status(500).json({ error: "falha ao criar bot" });
-  const token = newToken(botId);
-  const bot = (store.getState() as any).users.find((u: any) => u.id === botId);
-  res.json({ bot: pub(bot), token });
-});
-
-// lista os bots que o usuário criou
-app.get("/api/bots", (req, res) => {
-  const uid = authUid(req);
-  if (!uid) return res.status(401).json({ error: "não autenticado" });
-  const s = store.getState() as any;
-  const bots = s.users
-    .filter((u: any) => u.isBot && u.botOwnerId === uid)
-    .map((u: any) => ({
-      ...pub(u),
-      servers: s.servers
-        .filter((srv: any) => srv.memberIds.includes(u.id))
-        .map((srv: any) => ({ id: srv.id, name: srv.name })),
-    }));
-  res.json({ bots });
-});
-
-// revoga/regenera o token de um bot (dev features)
-app.post("/api/bots/:id/token", (req, res) => {
-  const uid = authUid(req);
-  if (!uid) return res.status(401).json({ error: "não autenticado" });
-  const s = store.getState() as any;
-  const bot = s.users.find((u: any) => u.id === req.params.id);
-  if (!bot?.isBot || bot.botOwnerId !== uid) return res.status(403).json({ error: "sem permissão" });
-  // revoga tokens antigos do bot
-  for (const [t, u] of Object.entries(tokens)) if (u === bot.id) delete tokens[t];
-  const token = newToken(bot.id);
-  saveTokens();
-  res.json({ token });
-});
-
-// adiciona o bot a um servidor
-app.post("/api/bots/:id/servers", (req, res) => {
-  const uid = authUid(req);
-  if (!uid) return res.status(401).json({ error: "não autenticado" });
-  const serverId = String(req.body?.serverId ?? "");
-  const err = runActionAs(uid, "addBotToServer", [serverId, req.params.id]);
-  if (typeof err === "string" && err) return res.status(403).json({ error: err });
-  res.json({ ok: true });
-});
-
-// remove o bot de um servidor
-app.delete("/api/bots/:id/servers/:serverId", (req, res) => {
-  const uid = authUid(req);
-  if (!uid) return res.status(401).json({ error: "não autenticado" });
-  const err = runActionAs(uid, "removeBotFromServer", [req.params.serverId, req.params.id]);
-  if (typeof err === "string" && err) return res.status(403).json({ error: err });
-  res.json({ ok: true });
-});
-
-// exclui o bot (dono ou owner/dev do site)
-app.delete("/api/bots/:id", (req, res) => {
-  const uid = authUid(req);
-  if (!uid) return res.status(401).json({ error: "não autenticado" });
-  const err = runActionAs(uid, "deleteBot", [req.params.id]);
-  if (typeof err === "string" && err) return res.status(403).json({ error: err });
-  // revoga todos os tokens do bot
-  for (const [t, u] of Object.entries(tokens)) if (u === req.params.id) delete tokens[t];
-  saveTokens();
-  res.json({ ok: true });
-});
-
 // estado completo — requer autenticação (vaza dados de todos os usuários)
 app.get("/api/state", (req, res) => {
   const uid = userForToken(tokenOf(req));
@@ -739,10 +501,6 @@ app.get("/api/state", (req, res) => {
   const data: any = {};
   for (const k of DATA_KEYS) data[k] = s[k];
   data.users = pubUsers(s.users);
-  data.pendingResets = {}; // nunca vazar tokens de reset para clientes
-  data.voicePresence = Object.fromEntries(
-    [...voicePresence.entries()].map(([cid, set]) => [cid, [...set]])
-  );
   res.json({ ...data, me: uid ? pub(s.users.find((u) => u.id === uid) ?? null) : null });
 });
 
@@ -762,19 +520,6 @@ app.post("/api/action", (req, res) => {
     }
     const authErr = authorizeAction(name, actionArgs, uid);
     if (authErr) return res.status(403).json({ ok: false, error: authErr });
-    // bots só podem usar o conjunto restrito de ações — exceto se tiverem cargo
-    // com "administrator" em algum servidor (permissão total só naquele servidor)
-    const actor = (store.getState() as any).users.find((u: any) => u.id === uid);
-    if (actor?.isBot && !BOT_ACTIONS.has(name)) {
-      const st = store.getState() as any;
-      const botAdmin = st.servers.some(
-        (srv: any) =>
-          (srv.ownerId === uid || srv.memberIds.includes(uid)) && hasPerm(srv, uid, "administrator")
-      );
-      if (!botAdmin) {
-        return res.status(403).json({ ok: false, error: "bots só podem enviar mensagens e reagir" });
-      }
-    }
   } else {
     if (!rateOk(`pub:${ipOf(req)}`, 20, 60_000)) {
       return res.status(429).json({ ok: false, error: "muitas tentativas — aguarde um minuto" });
@@ -798,6 +543,12 @@ app.post("/api/action", (req, res) => {
       return res.json({ ok: false, error: "Senha muito curta (mín. 4 caracteres)" });
     }
     actionArgs[1] = hashPassword(String(actionArgs[1]));
+  }
+  if (name === "createOwnerAccount") {
+    if (String(actionArgs[0] ?? "").length < 4) {
+      return res.json({ ok: false, error: "Senha muito curta (mín. 4 caracteres)" });
+    }
+    actionArgs[0] = hashPassword(String(actionArgs[0]));
   }
 
   const st = store.getState() as any;
@@ -826,18 +577,6 @@ app.post("/api/action", (req, res) => {
 /* ---------- WebSocket: sinalização de voz (mesh WebRTC) ---------- */
 // salas por canal de voz: channelId -> Map(userId -> ws)
 const voiceRooms = new Map<string, Map<string, WebSocket>>();
-// presença de voz compartilhada: channelId -> Set(userId) — exposta via /api/state
-const voicePresence = new Map<string, Set<string>>();
-const setPresence = (channelId: string | null, userId: string | null, on: boolean) => {
-  if (!channelId || !userId) return;
-  if (on) {
-    if (!voicePresence.has(channelId)) voicePresence.set(channelId, new Set());
-    voicePresence.get(channelId)!.add(userId);
-  } else {
-    const set = voicePresence.get(channelId);
-    if (set) { set.delete(userId); if (!set.size) voicePresence.delete(channelId); }
-  }
-};
 
 // anexado a um http.Server externo (ex.: servidor unificado Next+API)
 export function attachApi(httpServer: HttpServer) {
@@ -874,14 +613,13 @@ export function attachApi(httpServer: HttpServer) {
       const srv = ch
         ? (store.getState() as any).servers.find((x: any) => x.id === ch.serverId)
         : null;
-      if (!ch || (ch.type !== "voice" && ch.type !== "stage") || !srv || (!srv.memberIds.includes(authUid) && srv.ownerId !== authUid)) {
+      if (!ch || ch.type !== "voice" || !srv || (!srv.memberIds.includes(authUid) && srv.ownerId !== authUid)) {
         send({ t: "error", error: "canal inválido" });
         return;
       }
       // sai de sala anterior se houver
       if (roomId && voiceRooms.get(roomId)?.get(userId ?? "") === ws) {
         voiceRooms.get(roomId)!.delete(userId!);
-        setPresence(roomId, userId, false);
         broadcast({ t: "leave", user: userId }, ws);
       }
       roomId = msg.channel as string;
@@ -890,7 +628,6 @@ export function attachApi(httpServer: HttpServer) {
       if (!voiceRooms.has(rid)) voiceRooms.set(rid, new Map());
       const room = voiceRooms.get(rid)!;
       room.set(uid2, ws);
-      setPresence(rid, uid2, true);
       send({ t: "peers", users: [...room.keys()].filter((id) => id !== uid2) });
       broadcast({ t: "join", user: uid2 }, ws);
       return;
@@ -913,7 +650,6 @@ export function attachApi(httpServer: HttpServer) {
     if (msg.t === "leave") {
       if (roomId && userId) {
         voiceRooms.get(roomId)?.delete(userId);
-        setPresence(roomId, userId, false);
         broadcast({ t: "leave", user: userId }, ws);
         roomId = null; userId = null;
       }
@@ -924,7 +660,6 @@ export function attachApi(httpServer: HttpServer) {
   ws.on("close", () => {
     if (roomId && userId) {
       voiceRooms.get(roomId)?.delete(userId);
-      setPresence(roomId, userId, false);
       broadcast({ t: "leave", user: userId }, ws);
     }
   });

@@ -1,19 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useStore, hasPerm, uid, isVipActive } from "@/lib/store";
+import { useStore, hasPerm } from "@/lib/store";
 import type { Attachment, DmChannel, Message, Server } from "@/lib/types";
 import { Markdown } from "@/lib/markdown";
 import {
-  ArrowLeft, Gift, Paperclip, Pencil, Pin, Reply, Search, Smile, SmilePlus, Trash2,
+  Gift, Paperclip, Pencil, Pin, Reply, Search, Smile, SmilePlus, Trash2,
   Users, VolumeX, X, Zap,
 } from "lucide-react";
 import { BACKGROUNDS } from "@/lib/backgrounds";
 import { GIFTS } from "@/lib/gifts";
 import { Avatar } from "./Avatar";
 import EmojiPicker, { EmojiText } from "./EmojiPicker";
-import { openUserPreview } from "./UserPreview";
-import { ServerTag } from "./ServerTag";
 
 const fmt = (ts: number) =>
   new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -47,13 +45,11 @@ export default function ChatPanel({
   server,
   dm,
   onToggleMembers,
-  onBack,
 }: {
   channel: { id: string; name: string; type?: string; topic?: string };
   server?: Server | null;
   dm?: DmChannel | null;
   onToggleMembers?: () => void;
-  onBack?: () => void;
 }) {
   const sessionId = useStore((s) => s.sessionId);
   const users = useStore((s) => s.users);
@@ -83,7 +79,6 @@ export default function ChatPanel({
   const [showGifts, setShowGifts] = useState(false);
   const [giftMsg, setGiftMsg] = useState<string | null>(null);
   const sendGift = useStore((s) => s.sendGift);
-  const markChannelRead = useStore((s) => s.markChannelRead);
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -103,7 +98,6 @@ export default function ChatPanel({
   }, [dm, users, sessionId]);
 
   const canDeleteOthers = server ? hasPerm(server, sessionId, "manageMessages") : false;
-  const canPost = !(channel.type === "announcement" && server && !hasPerm(server, sessionId, "manageMessages"));
   const displayList = useMemo(() => {
     if (!search.trim()) return list;
     const q = search.toLowerCase();
@@ -115,11 +109,6 @@ export default function ChatPanel({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [list.length, channel.id]);
-
-  // marca o canal como lido — badge de menção não lida some ao abrir
-  useEffect(() => {
-    markChannelRead(channel.id);
-  }, [channel.id, markChannelRead, list.length]);
 
   // typing fake em canais de servidor
   useEffect(() => {
@@ -146,10 +135,10 @@ export default function ChatPanel({
   const submit = () => {
     if ((!draft.trim() && !attachments.length) || editingId) return;
     if (replyTo) {
-      sendMessage(channel.id, draft, { replyTo: replyTo.id, attachments, id: uid() });
+      sendMessage(channel.id, draft, { replyTo: replyTo.id, attachments });
       setReplyTo(null);
     } else {
-      sendMessage(channel.id, draft, { attachments, id: uid() });
+      sendMessage(channel.id, draft, { attachments });
     }
     setDraft("");
     setAttachments([]);
@@ -187,21 +176,10 @@ export default function ChatPanel({
     >
       {/* header */}
       <header className="flex items-center gap-3 border-b border-edge/60 bg-panel/60 px-5 py-3 backdrop-blur">
-        {onBack && (
-          <button
-            onClick={onBack}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-edge/70 bg-panel/60 text-ink-dim transition-colors hover:text-ink md:hidden"
-            aria-label="Voltar"
-          >
-            <ArrowLeft size={16} />
-          </button>
-        )}
         {dmInfo ? (
           <>
             {headerUser ? (
-              <button onClick={() => openUserPreview(headerUser.id)} className="rounded-full transition-transform hover:scale-105" title="Ver perfil">
-                <Avatar user={headerUser} size={26} />
-              </button>
+              <Avatar user={headerUser} size={26} />
             ) : (
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-neon-purple/20 text-neon-purple">
                 <Users size={14} />
@@ -210,7 +188,7 @@ export default function ChatPanel({
             <div className="flex flex-col leading-tight">
               <span className="font-display text-sm font-bold tracking-wider text-ink">
                 {dmInfo.title}
-                {isVipActive(dmInfo.user) && <Zap size={11} className="ml-1 inline fill-neon-amber text-neon-amber" />}
+                {dmInfo.user?.vip && <Zap size={11} className="ml-1 inline fill-neon-amber text-neon-amber" />}
               </span>
               {dmInfo.user && (
                 <span className="font-body text-[10px] text-ink-dim">
@@ -378,11 +356,6 @@ export default function ChatPanel({
               const replyAuthor = replyMsg ? users.find((u) => u.id === replyMsg.authorId) : null;
               const mine = msg.authorId === sessionId;
               const canDelete = mine || (canDeleteOthers && !msg.system);
-              // menção: fundo amarelo só pra quem foi marcado; @everyone pra todos
-              const isMention = !!sessionId && !mine && !!(msg.mentions?.includes(sessionId) || msg.everyone);
-              const authorRoleEmoji = server && author
-                ? server.roles.find((r) => r.emoji && (server.memberRoles[author.id] ?? []).includes(r.id))?.emoji
-                : undefined;
 
               if (msg.system) {
                 return (
@@ -401,22 +374,14 @@ export default function ChatPanel({
                   id={`msg-${msg.id}`}
                   onMouseEnter={() => setHoverId(msg.id)}
                   onMouseLeave={() => setHoverId(null)}
-                  className={`msg-in msg-term group relative flex gap-3 rounded-lg px-2 py-1.5 transition-colors ${
-                    msg.everyone ? "msg-everyone" : isMention ? "msg-mention" : "hover:bg-panel-2/60"
-                  } ${grouped ? "" : "mt-3"}`}
+                  className={`msg-in msg-term group relative flex gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-panel-2/60 ${grouped ? "" : "mt-3"}`}
                 >
                   {grouped ? (
                     <span className="w-9 shrink-0 pt-0.5 text-right font-body text-[10px] text-ink-dim/0 transition-colors group-hover:text-ink-dim/60">
                       {fmt(msg.ts)}
                     </span>
                   ) : (
-                    <button
-                      onClick={() => author && openUserPreview(author.id, server?.id)}
-                      className="shrink-0 rounded-full transition-transform hover:scale-105"
-                      title="Ver perfil"
-                    >
-                      <Avatar user={author} size={36} />
-                    </button>
+                    <Avatar user={author} size={36} />
                   )}
                   <div className="min-w-0 flex-1">
                     {replyMsg && (
@@ -425,28 +390,24 @@ export default function ChatPanel({
                         className="mb-0.5 flex items-center gap-1.5 rounded px-1 font-body text-[11px] text-ink-dim hover:bg-panel-2"
                       >
                         <Reply size={11} className="text-neon-cyan" />
-                        <button
-                          onClick={(e) => { e.stopPropagation(); replyAuthor && openUserPreview(replyAuthor.id, server?.id); }}
-                          className="transition-opacity hover:opacity-80"
-                          style={{ color: replyAuthor?.color }}
-                        >
-                          {replyAuthor?.displayName}
-                        </button>
+                        <span style={{ color: replyAuthor?.color }}>{replyAuthor?.displayName}</span>
                         <span className="truncate">{replyMsg.content || "anexo"}</span>
                       </button>
                     )}
                     {!grouped && (
-                      <div className="flex flex-wrap items-baseline gap-2 select-none">
-                        {authorRoleEmoji && <span className="font-body text-[11px] leading-none">{authorRoleEmoji}</span>}
-                        <button
-                          onClick={() => openUserPreview(author.id, server?.id)}
-                          className={`font-display text-sm font-bold transition-opacity hover:opacity-80 ${author.nameEffect === "name-chroma" ? "name-chroma" : ""}`}
-                          style={author.nameEffect === "name-chroma" ? undefined : { color: author.color, textShadow: `0 0 8px ${author.color}66` }}
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span
+                          className="font-display text-sm font-bold"
+                          style={{ color: author.color, textShadow: `0 0 8px ${author.color}66` }}
                         >
                           {author.displayName}
-                        </button>
-                        {server && <ServerTag server={server} />}
-                        {isVipActive(author) && <Zap size={10} className="fill-neon-amber text-neon-amber" />}
+                        </span>
+                        {server?.tag && (
+                          <span className="rounded border border-neon-amber/40 bg-neon-amber/10 px-1 font-mono text-[9px] font-bold text-neon-amber">
+                            {server.tag}
+                          </span>
+                        )}
+                        {author.vip && <Zap size={10} className="fill-neon-amber text-neon-amber" />}
                         <span className="font-body text-[11px] text-ink-dim/70">{fmt(msg.ts)}</span>
                         {msg.edited && <span className="font-body text-[10px] text-ink-dim/50">(editada)</span>}
                       </div>
@@ -620,11 +581,6 @@ export default function ChatPanel({
 
       {/* input */}
       <div className="border-t border-edge/60 bg-panel/60 px-4 py-3 backdrop-blur">
-        {!canPost ? (
-          <p className="rounded-xl border border-neon-amber/30 bg-neon-amber/5 px-4 py-3 text-center font-body text-xs text-neon-amber">
-            🔇 canal de avisos — apenas moderadores podem publicar
-          </p>
-        ) : (
         <div className="relative flex items-center gap-3 rounded-xl border border-edge bg-abyss/70 px-4 py-2 transition-all focus-within:border-neon-cyan/60 focus-within:shadow-[0_0_16px_rgba(0,240,255,0.2)]">
           <span className="font-display text-lg text-neon-cyan">›</span>
           <input
@@ -681,8 +637,7 @@ export default function ChatPanel({
             </div>
           )}
         </div>
-        )}
-        {canPost && me && (
+        {me && (
           <div className="mt-1.5 flex items-center justify-between px-1">
             <p className="font-body text-[11px] text-ink-dim/60">
               {dmInfo ? "mensagem direta" : `transmitindo em #${channel.name}`} •{" "}

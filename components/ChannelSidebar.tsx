@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import {
-  CalendarDays, Check, ChevronDown, Hash, LayoutList, MapPin, Megaphone, Pencil, Plus, Presentation, Settings, Trash2, Volume2, VolumeX, X, Zap,
+  CalendarDays, Check, ChevronDown, Hash, LayoutList, MapPin, Pencil, Plus, Settings, Trash2, Volume2, VolumeX, X, Zap,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { levelInfo } from "@/lib/levels";
@@ -11,13 +10,9 @@ import type { Channel, Server } from "@/lib/types";
 
 const TYPE_META: Record<string, { icon: typeof Hash; color: string; label: string }> = {
   text: { icon: Hash, color: "text-neon-cyan", label: "Canais de texto" },
-  announcement: { icon: Megaphone, color: "text-neon-amber", label: "Avisos" },
   voice: { icon: Volume2, color: "text-neon-purple", label: "Canais de voz" },
-  stage: { icon: Presentation, color: "text-neon-lime", label: "Palcos" },
   forum: { icon: LayoutList, color: "text-neon-pink", label: "Fóruns" },
 };
-
-const isVoiceLike = (t: string) => t === "voice" || t === "stage";
 
 export default function ChannelSidebar({
   server,
@@ -56,33 +51,14 @@ export default function ChannelSidebar({
 }) {
   const sessionId = useStore((s) => s.sessionId);
   const mutedIds = useStore((s) => s.mutedIds);
-  const allUsers = useStore((s) => s.users);
-  const voicePresence = useStore((s) => s.voicePresence);
-  const me = allUsers.find((u) => u.id === sessionId);
+  const me = useStore((s) => s.users.find((u) => u.id === s.sessionId));
   const boostServer = useStore((s) => s.boostServer);
   const lvl = levelInfo(server.level);
   const progress = Math.min(1, (server.impulse ?? 0) / Math.max(1, lvl.impulseMax));
   const maxed = (server.level ?? 0) >= 3 && (server.impulse ?? 0) >= lvl.impulseMax;
   const canBoost = !maxed && (me?.impulse ?? 0) >= BOOST_COST;
 
-  // celebração de boost/level up — dispara quando o estado compartilhado muda
-  const prevProg = useRef({ level: server.level ?? 0, impulse: server.impulse ?? 0 });
-  const [celebrate, setCelebrate] = useState<"level" | "boost" | null>(null);
-  useEffect(() => {
-    const prev = prevProg.current;
-    const lvl = server.level ?? 0;
-    const imp = server.impulse ?? 0;
-    if (lvl > prev.level) setCelebrate("level");
-    else if (imp > prev.impulse) setCelebrate("boost");
-    prevProg.current = { level: lvl, impulse: imp };
-  }, [server.level, server.impulse]);
-  useEffect(() => {
-    if (!celebrate) return;
-    const t = setTimeout(() => setCelebrate(null), celebrate === "level" ? 3800 : 2000);
-    return () => clearTimeout(t);
-  }, [celebrate]);
-
-  const groups: { type: string; list: Channel[] }[] = (["text", "announcement", "voice", "stage", "forum"] as const)
+  const groups: { type: string; list: Channel[] }[] = (["text", "voice", "forum"] as const)
     .map((t) => ({ type: t, list: channels.filter((c) => c.type === t) }))
     .filter((g) => g.list.length > 0);
 
@@ -152,7 +128,7 @@ export default function ChannelSidebar({
                 <span className="font-body text-[10px] font-bold tracking-[0.2em] text-ink-dim/70 uppercase">
                   {meta.label}
                 </span>
-                {(g.type === "text" || g.type === "announcement") && canManageChannels && (
+                {g.type === "text" && canManageChannels && (
                   <button
                     onClick={onCreateChannel}
                     title="Criar canal"
@@ -172,73 +148,30 @@ export default function ChannelSidebar({
                         onClick={() => onSelect(ch.id)}
                         className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-body text-[15px] font-semibold transition-all ${
                           active
-                            ? isVoiceLike(ch.type)
+                            ? ch.type === "voice"
                               ? "bg-neon-purple/15 text-neon-purple shadow-[inset_2px_0_0_#b0b0b0]"
-                              : ch.type === "announcement"
-                                ? "bg-neon-amber/10 text-neon-amber shadow-[inset_2px_0_0_#facc15]"
-                                : "bg-neon-cyan/10 text-neon-cyan shadow-[inset_2px_0_0_#e8e8e8]"
+                              : "bg-neon-cyan/10 text-neon-cyan shadow-[inset_2px_0_0_#e8e8e8]"
                             : "text-ink-dim hover:bg-panel-2 hover:text-ink"
                         }`}
                       >
                         {ch.type === "voice" ? (
                           <Volume2 size={15} className={active ? "text-neon-purple" : "text-ink-dim/60 group-hover:text-neon-purple/70"} />
-                        ) : ch.type === "stage" ? (
-                          <Presentation size={15} className={active ? "text-neon-lime" : "text-ink-dim/60 group-hover:text-neon-lime/70"} />
                         ) : ch.type === "forum" ? (
                           <LayoutList size={15} className={active ? "text-neon-pink" : "text-ink-dim/60 group-hover:text-neon-pink/70"} />
-                        ) : ch.type === "announcement" ? (
-                          <Megaphone size={15} className={active ? "text-neon-amber" : "text-ink-dim/60 group-hover:text-neon-amber/70"} />
                         ) : (
                           <Hash size={15} className={active ? "text-neon-cyan" : "text-ink-dim/60 group-hover:text-neon-cyan/70"} />
                         )}
                         <span className="truncate">{ch.name}</span>
                         {muted && <VolumeX size={12} className="ml-auto text-ink-dim/60" />}
-                        {active && isVoiceLike(ch.type) && (
+                        {active && ch.type === "voice" && (
                           <span className="ml-auto flex items-end gap-0.5">
                             {[0,1,2].map((i) => (
                               <span key={i} className="w-0.5 animate-pulse rounded-full bg-neon-purple" style={{ height: `${4 + i * 3}px` }} />
                             ))}
                           </span>
                         )}
-                        {isVoiceLike(ch.type) && (voicePresence[ch.id]?.length ?? 0) > 0 && (
-                          <span className="ml-auto flex -space-x-1.5">
-                            {voicePresence[ch.id].slice(0, 4).map((uid2) => {
-                              const u = allUsers.find((x) => x.id === uid2);
-                              if (!u) return null;
-                              return (
-                                <span
-                                  key={uid2}
-                                  title={u.displayName}
-                                  className="flex h-5 w-5 items-center justify-center rounded-full border border-abyss bg-panel-2 font-display text-[8px] font-bold text-neon-purple"
-                                >
-                                  {u.displayName.charAt(0).toUpperCase()}
-                                </span>
-                              );
-                            })}
-                            {(voicePresence[ch.id].length > 4) && (
-                              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-abyss bg-neon-purple/30 font-display text-[8px] font-bold text-neon-purple">
-                                +{voicePresence[ch.id].length - 4}
-                              </span>
-                            )}
-                          </span>
-                        )}
                       </button>
-                      {isVoiceLike(ch.type) && (voicePresence[ch.id]?.length ?? 0) > 0 && (
-                        <div className="ml-6 mt-0.5 space-y-0.5">
-                          {voicePresence[ch.id].map((uid2) => {
-                            const u = allUsers.find((x) => x.id === uid2);
-                            if (!u) return null;
-                            return (
-                              <p key={uid2} className="flex items-center gap-1.5 truncate font-body text-[11px] text-neon-purple/80">
-                                <span className="h-1.5 w-1.5 rounded-full bg-neon-lime" />
-                                {u.displayName}
-                                {u.id === sessionId && <span className="text-ink-dim/50">(você)</span>}
-                              </p>
-                            );
-                          })}
-                        </div>
-                      )}
-                      {canManageChannels && !isVoiceLike(ch.type) && (
+                      {canManageChannels && ch.type !== "voice" && (
                         <div className="absolute top-1/2 right-1.5 hidden -translate-y-1/2 gap-0.5 group-hover:flex">
                           <button
                             onClick={() => onEditChannel(ch)}
@@ -325,24 +258,6 @@ export default function ChannelSidebar({
       </div>
 
       {footer}
-
-      {/* animação de boost / subida de nível */}
-      {celebrate && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
-          <div className="celebrate-burst absolute inset-0" />
-          <div className="celebrate-card relative flex flex-col items-center gap-2 rounded-3xl border border-neon-amber/40 bg-abyss/90 px-10 py-6 shadow-[0_0_60px_rgba(250,204,21,0.25)] backdrop-blur">
-            <span className="celebrate-emoji text-5xl">{celebrate === "level" ? "🏆" : "⚡"}</span>
-            <p className="font-display text-lg font-black tracking-[0.2em] text-neon-amber uppercase">
-              {celebrate === "level" ? `Nível ${server.level} — ${lvl.label}!` : "Boost recebido!"}
-            </p>
-            <p className="font-body text-xs text-ink-dim">
-              {celebrate === "level"
-                ? "O servidor evoluiu — novos perks desbloqueados"
-                : `O servidor ganhou impulso (${server.impulse ?? 0}/${lvl.impulseMax})`}
-            </p>
-          </div>
-        </div>
-      )}
     </aside>
   );
 }

@@ -15,31 +15,9 @@ import type {
   UserSettings,
 } from "./types";
 import { SERVER_LEVELS, levelInfo } from "./levels.ts";
-import { DAILY_COINS, DAILY_COOLDOWN_MS, SHOP_ITEMS, SERVER_TEMPLATES } from "./shop.ts";
 
 export const uid = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-
-/* ---------- tokens de reset stateless ---------- */
-// sig = hash(userId|exp|segredo) — segredo é o hash da senha do usuário.
-// Funciona sem estado persistido e invalida sozinho quando a senha muda.
-const signReset = (userId: string, exp: number, secret: string) => {
-  let h = 5381;
-  const s = `${userId}|${exp}|${secret}`;
-  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
-  return h.toString(36);
-};
-const parseResetToken = (token: string) => {
-  const i = token.lastIndexOf(".");
-  if (i < 0) return null;
-  const j = token.lastIndexOf(".", i - 1);
-  if (j < 0) return null;
-  const userId = token.slice(0, j);
-  const exp = parseInt(token.slice(j + 1, i), 36);
-  const sig = token.slice(i + 1);
-  if (!userId || !exp || !sig) return null;
-  return { userId, exp, sig };
-};
 
 const PALETTE = [
   "#e8e8e8", "#b0b0b0", "#d4d4d4", "#8a8a8a",
@@ -57,8 +35,6 @@ const makeTag = (username: string, createdAt: number) => {
   return h.toString(36).slice(-4).toUpperCase();
 };
 export const publicId = (u: User) => `${u.username}#${u.tag ?? "0000"}`;
-export const isVipActive = (u: User | undefined | null) =>
-  !!u && (!!u.vip || (u.vipCoinsUntil ?? 0) > Date.now());
 export const pickIcon = () =>
   ["◆", "▲", "●", "■", "⬡", "✦", "◈", "⚡", "☄", "⌬"][Math.floor(Math.random() * 10)];
 
@@ -97,8 +73,6 @@ export type State = {
   settings: UserSettings;
   mutedIds: Record<string, string[]>; // userId -> channelIds silenciados
   pendingResets: Record<string, { token: string; expires: number }>; // userId -> reset
-  readStamp: Record<string, number>; // channelId -> ts da última leitura (local, por dispositivo)
-  voicePresence: Record<string, string[]>; // channelId -> userIds em call (vem do servidor)
 
   // auth
   register: (username: string, displayName: string, password: string, email: string) => string | null;
@@ -126,7 +100,7 @@ export type State = {
   createGroupDm: (name: string, memberIds: string[]) => string;
 
   // mensagens
-  sendMessage: (channelId: string, content: string, opts?: { replyTo?: string; attachments?: Attachment[]; id?: string }) => void;
+  sendMessage: (channelId: string, content: string, opts?: { replyTo?: string; attachments?: Attachment[] }) => void;
   editMessage: (id: string, content: string) => void;
   deleteMessage: (id: string) => void;
   toggleReaction: (messageId: string, emoji: string) => void;
@@ -136,12 +110,11 @@ export type State = {
   // servidores
   createServer: (name: string, opts?: { public?: boolean; banner?: string; background?: string; description?: string; logo?: string | null }) => string;
   deleteServer: (id: string) => void;
-  transferServer: (id: string, newOwnerId: string) => string | null;
   updateServer: (id: string, patch: Partial<Server>) => void;
   joinByCode: (code: string) => string | null;
   joinPublic: (id: string) => void;
   leaveServer: (id: string) => void;
-  createChannel: (serverId: string, name: string, type?: Channel["type"]) => string;
+  createChannel: (serverId: string, name: string, type?: "text" | "voice" | "forum") => string;
   updateChannel: (id: string, patch: Partial<Channel>) => void;
   deleteChannel: (id: string) => void;
   createInvite: (serverId: string, customCode?: string) => string;
@@ -160,20 +133,10 @@ export type State = {
   adminSetFlag: (targetId: string, flag: "isOwner" | "isDev" | "vip", value: boolean) => string | null;
   boostServer: (serverId: string) => string | null;
   setServerTag: (serverId: string, tag: string) => string | null;
-  setRoleEmoji: (serverId: string, roleId: string, emoji: string) => string | null;
-  claimDailyCoins: () => string | null;
-  buyItem: (itemId: string) => string | null;
-  recordLogin: () => void;
-  markChannelRead: (channelId: string) => void;
   adminSetServerLevel: (serverId: string, level: number) => string | null;
   adminAdjustImpulse: (serverId: string, delta: number) => string | null;
   adminDeleteServer: (serverId: string) => string | null;
   logAudit: (serverId: string, actorId: string, action: string, detail: string) => void;
-  // bots da API
-  createBot: (name: string, opts?: { bio?: string; avatar?: string | null; permissions?: string[] }) => string;
-  deleteBot: (botId: string) => string | null;
-  addBotToServer: (serverId: string, botId: string) => string | null;
-  removeBotFromServer: (serverId: string, botId: string) => string | null;
   setHydrated: () => void;
 };
 
@@ -187,9 +150,7 @@ export function hasPerm(server: Server | undefined, userId: string | null, perm:
   if (!server || !userId) return false;
   if (server.ownerId === userId) return true;
   const ids = memberRoleIds(server, userId);
-  return server.roles.some(
-    (r) => ids.includes(r.id) && (r.permissions.includes(perm) || r.permissions.includes("administrator"))
-  );
+  return server.roles.some((r) => ids.includes(r.id) && r.permissions.includes(perm));
 }
 
 export function canModerate(server: Server, userId: string): boolean {
@@ -197,7 +158,7 @@ export function canModerate(server: Server, userId: string): boolean {
 }
 
 const PERMISSION_PRESETS: Record<string, string[]> = {
-  ADMIN: ["administrator", "kick", "ban", "manageChannels", "manageRoles", "manageServer", "mentionEveryone", "manageMessages"],
+  ADMIN: ["kick", "ban", "manageChannels", "manageRoles", "manageServer", "mentionEveryone", "manageMessages"],
   MOD: ["kick", "manageMessages", "mentionEveryone"],
   MEMBRO: [],
 };
@@ -377,7 +338,7 @@ export function coreCreator(set: any, get: any) {
         hydrated: false,
         users: [], servers: [], channels: [], dms: [], messages: {},
         sessionId: null, friends: {}, friendRequests: [], blockedIds: {},
-        customEmojis: [], mutedIds: {}, pendingResets: {}, readStamp: {}, voicePresence: {},
+        customEmojis: [], mutedIds: {}, pendingResets: {},
         settings: { compact: false, notifications: true, sounds: true, spellcheck: true, micSensitivity: 1, noiseSuppression: true, echoCancellation: true, autoGainControl: true },
 
         setHydrated: () => {
@@ -451,37 +412,96 @@ export function coreCreator(set: any, get: any) {
           );
           // não vaza se o usuário existe
           if (!user) return { ok: true };
-          // token stateless: userId.exp.sig — sig deriva do hash da senha,
-          // então não depende de estado persistido e morre ao trocar a senha
-          const exp = Date.now() + 30 * 60 * 1000; // 30 min
-          const token = `${user.id}.${exp.toString(36)}.${signReset(user.id, exp, user.password)}`;
-          set((s) => ({ pendingResets: { ...s.pendingResets, [user.id]: { token, expires: exp } } }));
+          const token = `${uid()}${Math.random().toString(36).slice(2, 10)}`;
+          const expires = Date.now() + 30 * 60 * 1000; // 30 min
+          set((s) => ({ pendingResets: { ...s.pendingResets, [user.id]: { token, expires } } }));
           const link = `${typeof window !== "undefined" ? window.location.origin : ""}/reset?token=${token}`;
           return { ok: true, link, email: user.email };
         },
 
         resetPassword: (token, newPw) => {
           const { pendingResets, users } = get();
-          let userId: string | null = null;
-          // 1) token stateless novo
-          const parsed = parseResetToken(token);
-          if (parsed && parsed.exp > Date.now()) {
-            const u = users.find((x) => x.id === parsed.userId);
-            if (u && signReset(u.id, parsed.exp, u.password) === parsed.sig) userId = u.id;
-          }
-          // 2) fallback: tokens antigos guardados em pendingResets
-          if (!userId) {
-            const entry = Object.entries(pendingResets).find(
-              ([, r]) => r.token === token && r.expires > Date.now()
-            );
-            if (entry) userId = entry[0];
-          }
-          if (!userId) return "Link inválido ou expirado";
+          const entry = Object.entries(pendingResets).find(
+            ([, r]) => r.token === token && r.expires > Date.now()
+          );
+          if (!entry) return "Link inválido ou expirado";
           if (newPw.length < 4) return "Senha muito curta (mín. 4 caracteres)";
+          const [userId] = entry;
           set({
             users: users.map((u) => (u.id === userId ? { ...u, password: newPw } : u)),
             pendingResets: Object.fromEntries(Object.entries(pendingResets).filter(([k]) => k !== userId)),
           });
+          return null;
+        },
+
+        createOwnerAccount: (password: string) => {
+          const { users, servers, channels } = get();
+          // Check if owner already exists
+          if (users.some((u) => u.isOwner)) {
+            return "Conta de dono já existe";
+          }
+          if (password.length < 4) return "Senha muito curta (mín. 4 caracteres)";
+
+          const createdAt = Date.now();
+          const userId = uid();
+          const user: User = {
+            id: userId,
+            username: "blackxx77",
+            displayName: "00 CLUCTH",
+            email: "digeto02157@gmail.com",
+            password,
+            color: "#00ff96",
+            status: "online",
+            bio: "Owner do Clutch",
+            customStatus: "",
+            tags: ["OWNER", "DEV", "VIP"],
+            vip: true,
+            banner: "void",
+            bannerUrl: null,
+            avatar: null,
+            gifts: [],
+            accent: "#00ff96",
+            impulse: 9999,
+            boosts: [],
+            tag: makeTag("blackxx77", createdAt),
+            createdAt,
+            isOwner: true,
+            isDev: true,
+          };
+          set({ users: [...users, user], sessionId: userId });
+
+          // Create owner server "Base do Owner" level 3
+          const serverId = uid();
+          const channelId = uid();
+          const voiceId = uid();
+          const channel: Channel = { id: channelId, serverId, name: "geral", type: "text", topic: "Base do Owner", createdAt: Date.now() };
+          const voice: Channel = { id: voiceId, serverId, name: "sala-de-voz", type: "voice", topic: "", createdAt: Date.now() };
+          const adminRoleId = uid();
+          const adminRole: Role = { id: adminRoleId, name: "ADMIN", color: "#d4d4d4", permissions: PERMISSION_PRESETS.ADMIN };
+          const server: Server = {
+            id: serverId,
+            name: "Base do Owner",
+            icon: "🏰",
+            description: "Servidor pessoal do owner",
+            banner: "void",
+            background: null,
+            logo: null,
+            ownerId: userId,
+            memberIds: [userId],
+            bannedIds: [],
+            channelIds: [channelId, voiceId],
+            roles: [adminRole],
+            memberRoles: { [userId]: [adminRoleId] },
+            invites: [],
+            public: false,
+            level: 3,
+            impulse: 0,
+            events: [],
+            audit: [],
+            createdAt: Date.now(),
+          };
+          set((s) => ({ channels: [...s.channels, channel, voice], servers: [...s.servers, server] }));
+
           return null;
         },
 
@@ -516,7 +536,7 @@ export function coreCreator(set: any, get: any) {
           if (!sessionId) return;
           // whitelist: impede escalação de privilégio (isOwner/isDev/impulse/etc.)
           const ALLOWED: (keyof User)[] = [
-            "displayName", "bio", "customStatus", "tags",
+            "displayName", "bio", "customStatus", "tags", "vip",
             "banner", "bannerUrl", "accent", "status", "avatar",
           ];
           const safe = Object.fromEntries(
@@ -656,62 +676,13 @@ export function coreCreator(set: any, get: any) {
         },
 
         /* mensagens */
-        sendMessage: (channelId, rawContent, opts) => {
-          const { sessionId, dms, channels, servers } = get();
-          if (!sessionId || (!rawContent.trim() && !opts?.attachments?.length)) return;
-          // canal de avisos: só quem tem manageMessages (ou dono) posta
-          const ch = channels.find((c) => c.id === channelId);
-          if (ch?.type === "announcement") {
-            const srv = servers.find((s) => s.id === ch.serverId);
-            if (!hasPerm(srv, sessionId, "manageMessages")) return;
-          }
-          // parsing de menções: @username / @displayName / @everyone|@all
-          const content = rawContent.trim();
-          let mentions: string[] | undefined;
-          let everyone = false;
-          if (content.includes("@")) {
-            const lower = content.toLowerCase();
-            if (/@(everyone|all)\b/.test(lower)) everyone = true;
-            // escopo: membros do servidor do canal ou participantes da DM
-            let scopeIds: string[] | null = null;
-            if (ch) {
-              const srv = servers.find((s) => s.id === ch.serverId);
-              scopeIds = srv?.memberIds ?? null;
-            } else {
-              const dm = dms.find((d) => d.id === channelId);
-              scopeIds = dm?.memberIds ?? null;
-            }
-            const pool = get().users.filter((u) => !scopeIds || scopeIds.includes(u.id));
-            const found = new Set<string>();
-            for (const m of content.matchAll(/@([\w.À-ÿ-]{2,32})/g)) {
-              const q = m[1].toLowerCase();
-              const hit = pool.find(
-                (u) =>
-                  u.username.toLowerCase() === q ||
-                  u.displayName.toLowerCase() === q ||
-                  (u.tag && `${u.username}#${u.tag}`.toLowerCase() === q)
-              );
-              if (hit) found.add(hit.id);
-            }
-            if (found.size) mentions = [...found];
-          }
-          // @everyone exige permissão mentionEveryone no servidor
-          if (everyone && ch) {
-            const srv = servers.find((s) => s.id === ch.serverId);
-            if (srv && !hasPerm(srv, sessionId, "mentionEveryone")) everyone = false;
-          }
-          // responder mensagem de alguém também marca o autor original
-          if (opts?.replyTo) {
-            const orig = (get().messages[channelId] ?? []).find((m) => m.id === opts.replyTo);
-            if (orig && orig.authorId !== sessionId) {
-              mentions = [...new Set([...(mentions ?? []), orig.authorId])];
-            }
-          }
+        sendMessage: (channelId, content, opts) => {
+          const { sessionId, dms } = get();
+          if (!sessionId || (!content.trim() && !opts?.attachments?.length)) return;
           const msg: Message = {
-            id: opts?.id ?? uid(), channelId, authorId: sessionId,
-            content, ts: Date.now(),
+            id: uid(), channelId, authorId: sessionId,
+            content: content.trim(), ts: Date.now(),
             replyTo: opts?.replyTo, reactions: [], attachments: opts?.attachments ?? [],
-            mentions, everyone: everyone || undefined,
           };
           set((s) => ({
             messages: {
@@ -852,36 +823,6 @@ export function coreCreator(set: any, get: any) {
           }));
         },
 
-        /* transfere posse — dono do servidor OU owner/dev do site */
-        transferServer: (id, newOwnerId) => {
-          const { sessionId, users, servers } = get();
-          if (!sessionId) return "sessão inválida";
-          const srv = servers.find((s) => s.id === id);
-          if (!srv) return "servidor não encontrado";
-          const me = users.find((u) => u.id === sessionId);
-          const isSiteAdmin = !!me?.isOwner || !!me?.isDev;
-          if (srv.ownerId !== sessionId && !isSiteAdmin) return "sem permissão";
-          if (!srv.memberIds.includes(newOwnerId)) return "novo dono precisa ser membro";
-          if (newOwnerId === srv.ownerId) return "já é o dono";
-          set((s) => ({
-            servers: s.servers.map((x) =>
-              x.id === id
-                ? {
-                    ...x,
-                    ownerId: newOwnerId,
-                    memberRoles: {
-                      ...x.memberRoles,
-                      // garante cargo ADMIN pro novo dono e pro antigo (se era outro)
-                      [newOwnerId]: [...new Set([...(x.memberRoles[newOwnerId] ?? []), x.roles.find((r) => r.name === "ADMIN")?.id ?? ""])].filter(Boolean),
-                    },
-                  }
-                : x
-            ),
-          }));
-          audit(id, sessionId, "TRANSFER", `transferiu posse para ${users.find((u) => u.id === newOwnerId)?.displayName ?? newOwnerId}`);
-          return null;
-        },
-
         updateServer: (id, patch) => {
           const { sessionId } = get();
           // whitelist: impede takeover (ownerId/memberIds/bannedIds/roles não podem vir no patch)
@@ -989,12 +930,7 @@ export function coreCreator(set: any, get: any) {
           if (!srv) return "Servidor não encontrado — sincronize e tente novamente";
           const wanted = (customCode ?? "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
           if (customCode !== undefined && wanted.length < 3) return "Código deve ter ao menos 3 caracteres";
-          // código bonito por padrão: SLUG-DO-SERVIDOR-XXXX
-          const slug = (srv?.name ?? "CLUTCH")
-            .normalize("NFD").replace(/[̀-ͯ]/g, "")
-            .toUpperCase().replace(/[^A-Z0-9]/g, "")
-            .slice(0, 12) || "CLUTCH";
-          const code = wanted || `${slug}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+          const code = wanted || Math.random().toString(36).slice(2, 8).toUpperCase();
           if (srv?.invites.some((i) => i.code === code)) return "Esse código de convite já existe";
           const invite: Invite = { code, createdBy: get().sessionId!, uses: 0, maxUses: null, createdAt: Date.now() };
           set((s) => ({
@@ -1010,98 +946,6 @@ export function coreCreator(set: any, get: any) {
               srv.id === serverId ? { ...srv, invites: srv.invites.filter((i) => i.code !== code) } : srv
             ),
           }));
-        },
-
-        /* ---------- bots da API ---------- */
-        createBot: (name, opts) => {
-          const { sessionId, users } = get();
-          if (!sessionId) return "não autenticado";
-          const clean = name.trim().slice(0, 24) || "ClutchBot";
-          let username = clean.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20) || "bot";
-          // username único
-          let candidate = username;
-          let n = 2;
-          while (users.some((u) => u.username === candidate)) candidate = `${username}${n++}`;
-          const bot: User = {
-            id: uid(), username: candidate, displayName: clean, email: "",
-            color: pickColor(), password: "", status: "online",
-            bio: opts?.bio?.trim().slice(0, 200) || "bot criado via API do Clutch", customStatus: "",
-            tags: ["BOT", "APPLICATION"], vip: false, banner: "void",
-            avatar: opts?.avatar ?? null,
-            isBot: true, botOwnerId: sessionId,
-            botPerms: Array.isArray(opts?.permissions) ? opts!.permissions!.filter((p) => typeof p === "string").slice(0, 20) : [],
-            tag: makeTag(candidate, Date.now()), createdAt: Date.now(),
-          };
-          set((s) => ({ users: [...s.users, bot] }));
-          return bot.id;
-        },
-
-        deleteBot: (botId) => {
-          const { sessionId, users, servers } = get();
-          const bot = users.find((u) => u.id === botId);
-          if (!bot?.isBot) return "bot não encontrado";
-          const me = users.find((u) => u.id === sessionId);
-          if (bot.botOwnerId !== sessionId && !me?.isOwner && !me?.isDev) return "sem permissão";
-          set((s) => ({
-            users: s.users.filter((u) => u.id !== botId),
-            servers: s.servers.map((srv) => ({
-              ...srv,
-              memberIds: srv.memberIds.filter((m) => m !== botId),
-              bannedIds: srv.bannedIds.filter((b) => b !== botId),
-            })),
-          }));
-          return null;
-        },
-
-        addBotToServer: (serverId, botId) => {
-          const { sessionId, users, servers } = get();
-          const srv = servers.find((s) => s.id === serverId);
-          const bot = users.find((u) => u.id === botId);
-          if (!srv) return "servidor não encontrado";
-          if (!bot?.isBot) return "bot não encontrado";
-          if (!srv.memberIds.includes(sessionId!) && srv.ownerId !== sessionId) return "sem permissão";
-          const isBotOwner = bot.botOwnerId === sessionId;
-          if (!isBotOwner && !hasPerm(srv, sessionId, "manageServer")) return "sem permissão";
-          if (srv.memberIds.includes(botId)) return "bot já está no servidor";
-          if (srv.bannedIds.includes(botId)) return "bot está banido do servidor";
-          // cargo próprio do bot com as permissões definidas na criação
-          const botPerms = bot.botPerms ?? [];
-          const botRole = botPerms.length
-            ? { id: uid(), name: `BOT-${bot.displayName.slice(0, 12)}`, color: "#a78bfa", permissions: botPerms }
-            : null;
-          set((s) => ({
-            servers: s.servers.map((x) =>
-              x.id === serverId
-                ? {
-                    ...x,
-                    memberIds: [...x.memberIds, botId],
-                    roles: botRole ? [...x.roles, botRole] : x.roles,
-                    memberRoles: botRole
-                      ? { ...x.memberRoles, [botId]: [...(x.memberRoles[botId] ?? []), botRole.id] }
-                      : x.memberRoles,
-                  }
-                : x
-            ),
-          }));
-          audit(serverId, sessionId!, "BOT_ADD", `adicionou bot ${bot.displayName}`);
-          return null;
-        },
-
-        removeBotFromServer: (serverId, botId) => {
-          const { sessionId, users, servers } = get();
-          const srv = servers.find((s) => s.id === serverId);
-          const bot = users.find((u) => u.id === botId);
-          if (!srv) return "servidor não encontrado";
-          if (!srv.memberIds.includes(sessionId!) && srv.ownerId !== sessionId) return "sem permissão";
-          const isBotOwner = bot?.botOwnerId === sessionId;
-          if (!isBotOwner && !hasPerm(srv, sessionId, "manageServer")) return "sem permissão";
-          set((s) => ({
-            servers: s.servers.map((x) =>
-              x.id === serverId ? { ...x, memberIds: x.memberIds.filter((m) => m !== botId) } : x
-            ),
-          }));
-          audit(serverId, sessionId!, "BOT_REMOVE", `removeu bot ${bot?.displayName ?? botId}`);
-          return null;
         },
 
         kickMember: (serverId, userId) => {
@@ -1227,10 +1071,6 @@ export function coreCreator(set: any, get: any) {
           if (!srv.memberIds.includes(sessionId)) return "você não é membro";
           const me = users.find((u) => u.id === sessionId);
           if ((me?.impulse ?? 0) < BOOST_COST) return `impulse insuficiente (precisa de ${BOOST_COST})`;
-          // VIP ativo: limite de 2 servidores impulsionados
-          if (isVipActive(me) && (me?.boosts?.length ?? 0) >= 2) {
-            return "VIP permite impulsionar no máximo 2 servidores";
-          }
           const lvl = levelInfo(srv.level);
           if ((srv.level ?? 0) >= SERVER_LEVELS.length - 1 && (srv.impulse ?? 0) >= lvl.impulseMax) {
             return "servidor já está no nível máximo";
@@ -1267,138 +1107,7 @@ export function coreCreator(set: any, get: any) {
           if (srv.ownerId !== sessionId) return "apenas o dono define a tag";
           const clean = tag.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
           if (clean && (srv.level ?? 0) < 2) return "tag de clã desbloqueia no nível 2 (Clã)";
-          // tag é única globalmente — nenhum outro servidor pode usar a mesma
-          if (clean && get().servers.some((x) => x.id !== serverId && x.tag?.toUpperCase() === clean)) {
-            return `a tag [${clean}] já está em uso por outro servidor`;
-          }
           set((s) => ({ servers: s.servers.map((x) => (x.id === serverId ? { ...x, tag: clean || undefined } : x)) }));
-          return null;
-        },
-
-        /* emoji personalizado ao lado do nome do cargo — nível 3 (Império) */
-        setRoleEmoji: (serverId, roleId, emoji) => {
-          const { sessionId, servers } = get();
-          if (!sessionId) return "sessão inválida";
-          const srv = servers.find((s) => s.id === serverId);
-          if (!srv) return "servidor não encontrado";
-          if (!hasPerm(srv, sessionId, "manageRoles") && srv.ownerId !== sessionId) return "sem permissão";
-          if ((srv.level ?? 0) < 3) return "emoji de cargo desbloqueia no nível 3 (Império)";
-          const clean = emoji.trim().slice(0, 8);
-          set((s) => ({
-            servers: s.servers.map((x) =>
-              x.id !== serverId ? x : { ...x, roles: x.roles.map((r) => (r.id === roleId ? { ...r, emoji: clean || undefined } : r)) }
-            ),
-          }));
-          audit(serverId, sessionId, "ROLE_EMOJI", `definiu emoji do cargo`);
-          return null;
-        },
-
-        /* ---------- clutch coins / loja ---------- */
-        markChannelRead: (channelId) => {
-          const msgs = get().messages[channelId] ?? [];
-          const latest = msgs.length ? msgs[msgs.length - 1].ts : Date.now();
-          set((s) => ({ readStamp: { ...s.readStamp, [channelId]: latest } }));
-        },
-
-        claimDailyCoins: () => {
-          const { sessionId, users } = get();
-          if (!sessionId) return "Faça login";
-          const me = users.find((u) => u.id === sessionId);
-          if (!me) return "usuário não encontrado";
-          const now = Date.now();
-          if ((me.lastDailyTs ?? 0) + DAILY_COOLDOWN_MS > now) {
-            const waitH = Math.ceil(((me.lastDailyTs ?? 0) + DAILY_COOLDOWN_MS - now) / 3600000);
-            return `volte em ~${waitH}h para resgatar de novo`;
-          }
-          set((s) => ({
-            users: s.users.map((u) =>
-              u.id === sessionId ? { ...u, coins: (u.coins ?? 0) + DAILY_COINS, lastDailyTs: now } : u
-            ),
-          }));
-          return null;
-        },
-
-        // fidelidade de login — bônus de coins por dias consecutivos
-        recordLogin: () => {
-          const { sessionId, users } = get();
-          if (!sessionId) return;
-          const today = new Date().toDateString();
-          const yesterday = new Date(Date.now() - 86400000).toDateString();
-          set((s) => ({
-            users: s.users.map((u) => {
-              if (u.id !== sessionId || u.isBot) return u;
-              if (u.lastLoginDay === today) return u;
-              const streak = u.lastLoginDay === yesterday ? (u.loginStreak ?? 0) + 1 : 1;
-              const bonus = Math.min(50 + streak * 25, 300);
-              return {
-                ...u,
-                loginStreak: streak,
-                lastLoginDay: today,
-                coins: (u.coins ?? 0) + bonus,
-              };
-            }),
-          }));
-        },
-
-        buyItem: (itemId) => {
-          const { sessionId, users } = get();
-          if (!sessionId) return "Faça login";
-          const me = users.find((u) => u.id === sessionId);
-          if (!me) return "usuário não encontrado";
-          const item = SHOP_ITEMS.find((i) => i.id === itemId);
-          if (!item) return "item não encontrado";
-          if ((me.coins ?? 0) < item.cost) return `coins insuficientes (precisa de ${item.cost})`;
-          const now = Date.now();
-          if (item.kind === "vip") {
-            const base = Math.max(now, me.vipCoinsUntil ?? 0);
-            set((s) => ({
-              users: s.users.map((u) =>
-                u.id === sessionId
-                  ? { ...u, coins: (u.coins ?? 0) - item.cost, vipCoinsUntil: base + (item.vipDays ?? 1) * 86400000 }
-                  : u
-              ),
-            }));
-            return null;
-          }
-          if (item.kind === "decoration") {
-            set((s) => ({
-              users: s.users.map((u) =>
-                u.id === sessionId
-                  ? {
-                      ...u,
-                      coins: (u.coins ?? 0) - item.cost,
-                      decorations: [...new Set([...(u.decorations ?? []), item.id])],
-                      ...(item.frame ? { frame: item.id } : {}),
-                      ...(item.nameEffect ? { nameEffect: item.id } : {}),
-                    }
-                  : u
-              ),
-            }));
-            return null;
-          }
-          // template de servidor -> cria servidor pronto com cargos/canais
-          const tpl = item.templateId ? SERVER_TEMPLATES[item.templateId] : null;
-          if (!tpl) return "template inválido";
-          const serverId = uid();
-          const roleIds = tpl.roles.map(() => uid());
-          const channels: Channel[] = tpl.channels.map((c) => ({
-            id: uid(), serverId, name: c.name, type: c.type, topic: c.topic, createdAt: now,
-          }));
-          const server: Server = {
-            id: serverId, name: `${tpl.name} de ${me.displayName}`,
-            icon: pickIcon(), description: tpl.description, banner: pickBanner(),
-            ownerId: sessionId, memberIds: [sessionId], bannedIds: [],
-            channelIds: channels.map((c) => c.id),
-            roles: tpl.roles.map((r, i) => ({ id: roleIds[i], name: r.name, color: r.color, emoji: r.emoji, permissions: r.permissions })),
-            memberRoles: {}, invites: [], public: false, level: 0, impulse: 0,
-            events: [], audit: [], createdAt: now,
-          };
-          set((s) => ({
-            users: s.users.map((u) => (u.id === sessionId ? { ...u, coins: (u.coins ?? 0) - item.cost } : u)),
-            channels: [...s.channels, ...channels],
-            servers: [...s.servers, server],
-          }));
-          audit(serverId, sessionId, "BUY_TEMPLATE", `comprou o template ${tpl.name} (${item.cost} coins)`);
           return null;
         },
 

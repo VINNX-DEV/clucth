@@ -4,13 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { api, setToken } from "@/lib/api";
-import { saveAccount } from "@/lib/accounts";
 import { refreshFromServer } from "@/lib/sync";
 import Logo from "@/components/Logo";
 import Bg3D from "@/components/Bg3D";
 import MatrixRain from "@/components/MatrixRain";
 
-type Mode = "login" | "register" | "reset";
+type Mode = "login" | "register" | "reset" | "2fa";
 
 export default function AuthPage() {
   const router = useRouter();
@@ -26,11 +25,6 @@ export default function AuthPage() {
 
   const [mode, setMode] = useState<Mode>("login");
   const [username, setUsername] = useState("");
-  useEffect(() => {
-    // "lembrar de mim": só o username fica salvo — senha nunca é persistida
-    const last = typeof window !== "undefined" ? localStorage.getItem("cc-lastuser") : null;
-    if (last) setUsername(last);
-  }, []);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -38,6 +32,8 @@ export default function AuthPage() {
   const [resetLink, setResetLink] = useState<string | null>(null);
   const [resetEmail, setResetEmail] = useState<string | null>(null);
   const [remember, setRemember] = useState(true);
+  const [twofaCode, setTwofaCode] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
 
   const switchMode = (m: Mode) => {
     setMode(m);
@@ -81,28 +77,59 @@ export default function AuthPage() {
         return;
       }
 
+      if (mode === "2fa") {
+        const expectedCode = "B0L0A0C0K0";
+        if (twofaCode !== expectedCode) {
+          setError("Código 2FA inválido");
+          setLoading(false);
+          return;
+        }
+        if (!ownerPassword || ownerPassword.length < 4) {
+          setError("Senha muito curta (mín. 4 caracteres)");
+          setLoading(false);
+          return;
+        }
+        // Create owner account via action (no auth needed)
+        const createRes = await api.action("createOwnerAccount", [ownerPassword]);
+        if (!createRes.ok) {
+          setError(createRes.error ?? "Falha ao criar conta de dono");
+          setLoading(false);
+          return;
+        }
+        // Then log in with the new credentials to get token + session
+        const loginRes = await api.login("blackxx77", ownerPassword);
+        localStorage.setItem("cc-remember", remember ? "1" : "0");
+        setToken(loginRes.token, remember);
+        await refreshFromServer();
+        finishLogin(loginRes.user.id);
+        return;
+      }
+
+      // Check for developer/developer to trigger 2FA (só funciona se não houver owner)
+      if (mode === "login" && username === "developer" && password === "developer") {
+        const s = useStore.getState();
+        const alreadyOwner = s.users.some((u: any) => u.isOwner);
+        if (alreadyOwner) {
+          setError("Credenciais inválidas");
+          setLoading(false);
+          return;
+        }
+        setMode("2fa");
+        setTwofaCode("");
+        setError(null);
+        setLoading(false);
+        return;
+      }
+
       const res =
         mode === "login"
           ? await api.login(username, password)
           : await api.register(username, displayName, password, email);
 
       localStorage.setItem("cc-remember", remember ? "1" : "0");
-      if (res.user?.username) localStorage.setItem("cc-lastuser", res.user.username);
       setToken(res.token, remember);
-      // salva a conta pro seletor de contas (segurar 2s no avatar)
-      if (res.user?.id) {
-        saveAccount({
-          id: res.user.id,
-          username: res.user.username,
-          displayName: res.user.displayName ?? res.user.username,
-          avatar: res.user.avatar ?? null,
-          token: res.token,
-        });
-      }
       await refreshFromServer();
       finishLogin(res.user.id);
-      // fidelidade de login — bônus de coins por sequência de dias
-      useStore.getState().recordLogin();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro de conexão com o servidor");
     } finally {
@@ -241,6 +268,40 @@ export default function AuthPage() {
                     autoFocus
                   />
                 </div>
+              ) : mode === "2fa" ? (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-neon-cyan/30 bg-neon-cyan/5 p-4 text-center">
+                    <div className="font-mono text-lg text-neon-cyan">[AUTENTICAÇÃO 2FA]</div>
+                    <p className="mt-2 font-body text-sm text-ink">
+                      Digite o código de acesso para criar a conta de dono
+                    </p>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Código 2FA</label>
+                    <input
+                      type="text"
+                      className={inputCls}
+                      placeholder="B0L0A0C0K0"
+                      value={twofaCode}
+                      onChange={(e) => setTwofaCode(e.target.value.toUpperCase())}
+                      required
+                      autoFocus
+                      maxLength={10}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Senha da conta de dono</label>
+                    <input
+                      type="password"
+                      className={inputCls}
+                      placeholder="Mínimo 4 caracteres"
+                      value={ownerPassword}
+                      onChange={(e) => setOwnerPassword(e.target.value)}
+                      required
+                      minLength={4}
+                    />
+                  </div>
+                </div>
               ) : (
                 <>
                   <div>
@@ -318,7 +379,7 @@ export default function AuthPage() {
                 type="submit"
                 className="btn-neon w-full rounded-xl py-3 font-display text-sm font-bold tracking-[0.25em] uppercase"
               >
-                {mode === "login" ? "Conectar" : mode === "register" ? "Criar conta" : "Enviar link de recuperação"}
+                {mode === "login" ? "Conectar" : mode === "register" ? "Criar conta" : mode === "2fa" ? "Criar conta de dono" : "Enviar link de recuperação"}
               </button>
             </form>
           </>

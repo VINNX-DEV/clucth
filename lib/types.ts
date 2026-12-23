@@ -29,17 +29,6 @@ export type User = {
   boosts?: string[]; // serverIds que o usuário impulsionou
   isOwner?: boolean; // dono do site — acesso total
   isDev?: boolean; // desenvolvedor — painel limitado
-  isBot?: boolean; // bot da API — age via token, sem senha
-  botOwnerId?: string; // usuário que criou o bot
-  botPerms?: string[]; // permissões do cargo próprio do bot (por servidor)
-  coins?: number; // clutch coins — moeda local da loja
-  lastDailyTs?: number; // último resgate diário de coins
-  vipCoinsUntil?: number; // VIP comprado com coins (timestamp)
-  decorations?: string[]; // ids de decorações compradas na loja
-  frame?: string; // moldura de perfil equipada
-  nameEffect?: string; // efeito de nome equipado
-  loginStreak?: number; // dias consecutivos de login
-  lastLoginDay?: string; // YYYY-MM-DD do último login
   createdAt: number;
 };
 
@@ -47,7 +36,6 @@ export type Role = {
   id: string;
   name: string;
   color: string;
-  emoji?: string; // emoji personalizado ao lado do nome (nível 3+)
   permissions: string[]; // ex: "kick", "ban", "manageChannels", "manageRoles", "manageServer", "mentionEveryone"
 };
 
@@ -111,7 +99,7 @@ export type Channel = {
   id: string;
   serverId: string;
   name: string;
-  type: "text" | "voice" | "forum" | "announcement" | "stage";
+  type: "text" | "voice" | "forum";
   topic: string;
   createdAt: number;
 };
@@ -148,8 +136,6 @@ export type Message = {
   attachments: Attachment[];
   pinned?: boolean;
   system?: boolean;
-  mentions?: string[]; // userIds mencionados com @nome
-  everyone?: boolean; // mencionou @everyone / @all
 };
 
 export type FriendRequest = {
@@ -168,6 +154,4 @@ export type UserSettings = {
   noiseSuppression: boolean;
   echoCancellation: boolean;
   autoGainControl: boolean;
-  devMode?: boolean; // portal do desenvolvedor desbloqueado
-  layout?: "pc" | "ios" | "android"; // layout escolhido pós-login
 };

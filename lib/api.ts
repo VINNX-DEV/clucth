@@ -80,24 +80,4 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ name, args }),
     }),
-
-  /* ---------- bots ---------- */
-  createBot: (name: string, opts?: { bio?: string; avatar?: string | null; permissions?: string[] }) =>
-    req<{ bot: any; token: string }>("/api/bots", {
-      method: "POST",
-      body: JSON.stringify({ name, ...(opts ?? {}) }),
-    }),
-  listBots: () =>
-    req<{ bots: any[] }>("/api/bots"),
-  regenBotToken: (botId: string) =>
-    req<{ token: string }>(`/api/bots/${botId}/token`, { method: "POST", body: "{}" }),
-  addBotToServer: (botId: string, serverId: string) =>
-    req<{ ok: boolean }>(`/api/bots/${botId}/servers`, {
-      method: "POST",
-      body: JSON.stringify({ serverId }),
-    }),
-  removeBotFromServer: (botId: string, serverId: string) =>
-    req<{ ok: boolean }>(`/api/bots/${botId}/servers/${serverId}`, { method: "DELETE" }),
-  deleteBot: (botId: string) =>
-    req<{ ok: boolean }>(`/api/bots/${botId}`, { method: "DELETE" }),
 };
