@@ -16,15 +16,21 @@ function Icon({ src, size = 20, className = "" }: { src: string; size?: number; 
   );
 }
 
+interface VoicePanelProps {
+  channel: Channel;
+  server: Server;
+  onLeave: () => void;
+  mini?: boolean; // barra flutuante quando o usuário navega para outro canal
+  onJump?: () => void; // volta para o canal de voz
+}
+
 export default function VoicePanel({
   channel,
   server,
   onLeave,
-}: {
-  channel: Channel;
-  server: Server;
-  onLeave: () => void;
-}) {
+  mini = false,
+  onJump,
+}: VoicePanelProps) {
   const sessionId = useStore((s) => s.sessionId);
   const users = useStore((s) => s.users);
   const settings = useStore((s) => s.settings);

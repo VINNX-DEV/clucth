@@ -50,7 +50,23 @@ async function req<T = any>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export const api = {
+interface ApiClient {
+  health: () => Promise<{ ok: boolean }>;
+  register: (username: string, displayName: string, password: string, email: string) => Promise<{ token: string; user: any }>;
+  login: (username: string, password: string) => Promise<{ token: string; user: any }>;
+  logout: () => Promise<void>;
+  state: () => Promise<Record<string, any>>;
+  inviteInfo: (code: string) => Promise<{ code: string; server: { name: string; description: string; banner: string; logo: string | null; memberCount: number; onlineCount: number } }>;
+  action: (name: string, args: any[]) => Promise<{ ok: boolean; error?: string; result?: any }>;
+  createBot: (name: string) => Promise<{ bot: any; token: string }>;
+  listBots: () => Promise<{ bots: any[] }>;
+  regenBotToken: (botId: string) => Promise<{ token: string }>;
+  addBotToServer: (botId: string, serverId: string) => Promise<{ ok: boolean }>;
+  removeBotFromServer: (botId: string, serverId: string) => Promise<{ ok: boolean }>;
+  deleteBot: (botId: string) => Promise<{ ok: boolean }>;
+}
+
+export const api: ApiClient = {
   health: () => req<{ ok: boolean }>("/api/health"),
 
   register: (username: string, displayName: string, password: string, email: string) =>
@@ -80,4 +96,24 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ name, args }),
     }),
+
+  /* ---------- bots ---------- */
+  createBot: (name: string) =>
+    req<{ bot: any; token: string }>("/api/bots", {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+  listBots: () =>
+    req<{ bots: any[] }>("/api/bots"),
+  regenBotToken: (botId: string) =>
+    req<{ token: string }>(`/api/bots/${botId}/token`, { method: "POST", body: "{}" }),
+  addBotToServer: (botId: string, serverId: string) =>
+    req<{ ok: boolean }>(`/api/bots/${botId}/servers`, {
+      method: "POST",
+      body: JSON.stringify({ serverId }),
+    }),
+  removeBotFromServer: (botId: string, serverId: string) =>
+    req<{ ok: boolean }>(`/api/bots/${botId}/servers/${serverId}`, { method: "DELETE" }),
+  deleteBot: (botId: string) =>
+    req<{ ok: boolean }>(`/api/bots/${botId}`, { method: "DELETE" }),
 };

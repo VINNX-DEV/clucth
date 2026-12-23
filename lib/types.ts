@@ -165,5 +165,5 @@ export type UserSettings = {
   echoCancellation: boolean;
   autoGainControl: boolean;
   devMode?: boolean;
-  layout?: "default" | "compact";
+  layout?: "default" | "compact" | "pc" | "ios" | "android";
 };

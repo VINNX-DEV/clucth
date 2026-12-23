@@ -40,7 +40,7 @@ const TYPE_ICON: Record<string, typeof Hash> = {
   stage: Presentation,
   forum: LayoutList,
 };
-const isVoiceLike = (t: string) => t === "voice" || t === "stage";
+const isVoiceLike = (t: Channel["type"]): t is "voice" => t === "voice";
 
 export default function MobileChat({ variant }: { variant: "ios" | "android" }) {
   const users = useStore((s) => s.users);
@@ -383,7 +383,7 @@ export default function MobileChat({ variant }: { variant: "ios" | "android" }) 
                     </div>
                   </div>
                   <p className="text-center font-body text-sm text-ink-dim">
-                    {activeChannel.type === "stage" ? "Palco — entre para apresentar ou conversar." : "Canal de voz — entre para conversar."}
+                    {activeChannel.type === "voice" ? "Canal de voz — entre para conversar." : "Canal — entre para conversar."}
                   </p>
                   <button
                     onClick={() => setVoiceChannelId(activeChannel.id)}
