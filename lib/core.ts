@@ -18,7 +18,7 @@ import type {
   VipTier,
 } from "./types";
 import { SERVER_LEVELS, levelInfo } from "./levels.ts";
-import { GIFTS } from "./gifts.ts";
+import { giftMetaById } from "./giftMeta.ts";
 import { VIP_TIERS, canUseAnimatedGifts } from "./vip.ts";
 
 export const uid = () =>
@@ -833,11 +833,12 @@ export function coreCreator(set: any, get: any) {
           if (!target) return "Usuário não encontrado";
           if ((get().blockedIds[sessionId] ?? []).includes(toId)) return "Você bloqueou esse usuário";
           if (!(get().friends[sessionId] ?? []).includes(toId)) return "só é possível presentear amigos";
-          const gdef = GIFTS.find((g) => g.id === giftId) as { animated?: boolean; vipOnly?: boolean } | undefined;
-          if (gdef?.vipOnly && !canUseAnimatedGifts(users.find((u) => u.id === sessionId))) {
+          const gdef = giftMetaById(giftId);
+          if (!gdef) return "presente inválido";
+          if (gdef.vipOnly && !canUseAnimatedGifts(users.find((u) => u.id === sessionId))) {
             return "figurinhas animadas são exclusivas de VIP (Ouro+)";
           }
-          if (gdef?.animated && !canUseAnimatedGifts(users.find((u) => u.id === sessionId))) {
+          if (gdef.animated && !canUseAnimatedGifts(users.find((u) => u.id === sessionId))) {
             return "gifts animados são exclusivos de VIP (Ouro+)";
           }
           const gift: import("./types").GiftEntry = { id: uid(), giftId, fromId: sessionId, ts: Date.now() };
@@ -845,7 +846,7 @@ export function coreCreator(set: any, get: any) {
           const notif: AppNotification = {
             id: uid(), userId: toId, kind: "gift",
             title: "Você recebeu um presente",
-            body: `${sender?.displayName ?? "Alguém"} enviou ${gdef ? (gdef as any).name : giftId}`,
+            body: `${sender?.displayName ?? "Alguém"} enviou ${gdef.name}`,
             ts: Date.now(), read: false,
           };
           set((s) => ({
@@ -891,7 +892,10 @@ export function coreCreator(set: any, get: any) {
           const ch = st.channels.find((c) => c.id === channelId);
           const srv = ch ? st.servers.find((s) => s.id === ch.serverId) : undefined;
           const everyone = /@everyone\b/.test(content);
-          const mentioned = st.users.filter((u) => u.id !== sessionId && new RegExp(`@${u.username}\\b`, "i").test(content));
+          const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const mentioned = st.users.filter(
+            (u) => u.id !== sessionId && u.username && new RegExp(`@${esc(u.username)}\\b`, "i").test(content)
+          );
           const targets = new Set<string>(mentioned.map((u) => u.id));
           if (everyone && srv) srv.memberIds.forEach((id) => { if (id !== sessionId) targets.add(id); });
           const dm0 = st.dms.find((d) => d.id === channelId);
