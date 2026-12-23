@@ -124,6 +124,26 @@ for (const [file, keys] of Object.entries(FILES)) {
 }
 // garante seed (roda uma vez; setHydrated é idempotente via users.length)
 store.getState().setHydrated();
+
+// proteção permanente do owner: e-mails em OWNER_EMAILS SEMPRE têm isOwner/isDev/vip
+// — mesmo que as flags sejam removidas, o boot reimpõe (conta de dono nunca se perde)
+{
+  const ownerEmails = (process.env.OWNER_EMAILS ?? "")
+    .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (ownerEmails.length) {
+    const st = store.getState() as any;
+    let touched = false;
+    const users = st.users.map((u: any) => {
+      if (ownerEmails.includes(String(u.email ?? "").trim().toLowerCase()) && !(u.isOwner && u.isDev && u.vip)) {
+        touched = true;
+        return { ...u, isOwner: true, isDev: true, vip: true };
+      }
+      return u;
+    });
+    if (touched) store.setState({ users });
+  }
+}
+
 await saveAll().catch((e) => console.error("[persist inicial]", e));
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -227,7 +247,7 @@ const ACTIONS = new Set([
   "createRole", "deleteRole", "toggleMemberRole",
   "createEvent", "deleteEvent", "toggleEventGoing",
   "boostServer", "setServerTag", "setRoleEmoji",
-  "claimDailyCoins", "buyItem",
+  "claimDailyCoins", "buyItem", "recordLogin",
   // perfil/config
   "updateProfile", "updateSettings", "changePassword", "deleteAccount",
   "addEmoji", "deleteEmoji", "logAudit",
@@ -423,6 +443,7 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "deleteAccount":
     case "claimDailyCoins":
     case "buyItem":
+    case "recordLogin":
       return null;
 
     case "updateProfile":
@@ -436,7 +457,7 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
 /* ---------- express ---------- */
 
 const app = express();
-app.use(express.json({ limit: "8mb" }));
+app.use(express.json({ limit: "50mb" }));
 
 const tokenOf = (req: express.Request) => {
   const h = req.headers.authorization;
@@ -649,10 +670,18 @@ app.post("/api/action", (req, res) => {
     }
     const authErr = authorizeAction(name, actionArgs, uid);
     if (authErr) return res.status(403).json({ ok: false, error: authErr });
-    // bots só podem usar o conjunto restrito de ações
+    // bots só podem usar o conjunto restrito de ações — exceto se tiverem cargo
+    // com "administrator" em algum servidor (permissão total só naquele servidor)
     const actor = (store.getState() as any).users.find((u: any) => u.id === uid);
     if (actor?.isBot && !BOT_ACTIONS.has(name)) {
-      return res.status(403).json({ ok: false, error: "bots só podem enviar mensagens e reagir" });
+      const st = store.getState() as any;
+      const botAdmin = st.servers.some(
+        (srv: any) =>
+          (srv.ownerId === uid || srv.memberIds.includes(uid)) && hasPerm(srv, uid, "administrator")
+      );
+      if (!botAdmin) {
+        return res.status(403).json({ ok: false, error: "bots só podem enviar mensagens e reagir" });
+      }
     }
   } else {
     if (!rateOk(`pub:${ipOf(req)}`, 20, 60_000)) {

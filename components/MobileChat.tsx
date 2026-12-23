@@ -15,6 +15,7 @@ import ChatPanel from "./ChatPanel";
 import VoicePanel from "./VoicePanel";
 import ProfileModal from "./ProfileModal";
 import StoreModal from "./StoreModal";
+import { AccountSwitcher, useHoldPress } from "./AccountMenu";
 import { UserPreviewHost } from "./UserPreview";
 import {
   ChannelEditModal,
@@ -69,6 +70,8 @@ export default function MobileChat({ variant }: { variant: "ios" | "android" }) 
   const [editChannel, setEditChannel] = useState<Channel | null>(null);
   const [showProfile, setShowProfile] = useState(false);
   const [showStore, setShowStore] = useState(false);
+  const [acctOpen, setAcctOpen] = useState(false);
+  const { holdProps: acctHold, wasHold: acctWasHold } = useHoldPress(() => setAcctOpen(true));
 
   const activeServer = useMemo(
     () => servers.find((s) => s.id === activeServerId) ?? null,
@@ -186,7 +189,12 @@ export default function MobileChat({ variant }: { variant: "ios" | "android" }) 
                 </button>
               )}
               {me && (
-                <button onClick={() => setShowProfile(true)} className="rounded-full transition-transform hover:scale-105">
+                <button
+                  onClick={() => { if (!acctWasHold()) setShowProfile(true); }}
+                  {...acctHold}
+                  className="rounded-full transition-transform hover:scale-105"
+                  title="Perfil (segure para contas)"
+                >
                   <Avatar user={me} size={32} />
                 </button>
               )}
@@ -447,6 +455,7 @@ export default function MobileChat({ variant }: { variant: "ios" | "android" }) 
       {modal === "user" && <UserSettingsModal onClose={() => setModal(null)} />}
       {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
       {showStore && <StoreModal onClose={() => setShowStore(false)} />}
+      <AccountSwitcher open={acctOpen} onClose={() => setAcctOpen(false)} onAddAccount={handleLogout} />
       <UserPreviewHost />
     </main>
   );

@@ -385,3 +385,18 @@ nextjs-portal {
   background: linear-gradient(90deg, rgba(244, 114, 182, 0.16), rgba(244, 114, 182, 0.05) 70%, transparent);
   box-shadow: inset 2px 0 0 rgba(244, 114, 182, 0.8);
 }
+
+
+/* ---------- efeito de nome cromo (loja) ---------- */
+@keyframes chroma-slide {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+.name-chroma {
+  background: linear-gradient(90deg, #f87171, #facc15, #4ade80, #22d3ee, #a78bfa, #f472b6, #f87171);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  animation: chroma-slide 4s linear infinite;
+}

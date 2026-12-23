@@ -56,7 +56,7 @@ export default function MemberList({ server }: { server: Server }) {
           <div className="min-w-0">
             <div className="flex items-center gap-1">
               {roleEmoji && <span className="shrink-0 text-[11px] leading-none">{roleEmoji}</span>}
-              <p className="truncate font-body text-sm font-semibold" style={{ color: u.color }}>
+              <p className={`truncate font-body text-sm font-semibold ${u.nameEffect === "name-chroma" ? "name-chroma" : ""}`} style={u.nameEffect === "name-chroma" ? undefined : { color: u.color }}>
                 {u.displayName}
               </p>
               <ServerTag server={server} />

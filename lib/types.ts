@@ -34,6 +34,11 @@ export type User = {
   coins?: number; // clutch coins — moeda local da loja
   lastDailyTs?: number; // último resgate diário de coins
   vipCoinsUntil?: number; // VIP comprado com coins (timestamp)
+  decorations?: string[]; // ids de decorações compradas na loja
+  frame?: string; // moldura de perfil equipada
+  nameEffect?: string; // efeito de nome equipado
+  loginStreak?: number; // dias consecutivos de login
+  lastLoginDay?: string; // YYYY-MM-DD do último login
   createdAt: number;
 };
 

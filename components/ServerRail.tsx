@@ -49,7 +49,7 @@ export default function ServerRail({
     channels.some((c) => c.serverId === srv.id && (voicePresence[c.id]?.length ?? 0) > 0);
 
   return (
-    <nav className="flex w-[76px] shrink-0 flex-col items-center gap-2.5 overflow-y-auto border-r border-edge/60 bg-abyss/70 py-4 backdrop-blur">
+    <nav className="flex w-[60px] shrink-0 flex-col items-center gap-2 overflow-y-auto border-r border-edge/60 bg-abyss/70 py-3 backdrop-blur sm:w-[76px] sm:gap-2.5 sm:py-4">
       {/* DM + descoberta fixos no topo */}
       <button
         onClick={onOpenDm}

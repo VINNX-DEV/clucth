@@ -141,6 +141,7 @@ export type State = {
   setRoleEmoji: (serverId: string, roleId: string, emoji: string) => string | null;
   claimDailyCoins: () => string | null;
   buyItem: (itemId: string) => string | null;
+  recordLogin: () => void;
   markChannelRead: (channelId: string) => void;
   adminSetServerLevel: (serverId: string, level: number) => string | null;
   adminAdjustImpulse: (serverId: string, delta: number) => string | null;
@@ -164,7 +165,9 @@ export function hasPerm(server: Server | undefined, userId: string | null, perm:
   if (!server || !userId) return false;
   if (server.ownerId === userId) return true;
   const ids = memberRoleIds(server, userId);
-  return server.roles.some((r) => ids.includes(r.id) && r.permissions.includes(perm));
+  return server.roles.some(
+    (r) => ids.includes(r.id) && (r.permissions.includes(perm) || r.permissions.includes("administrator"))
+  );
 }
 
 export function canModerate(server: Server, userId: string): boolean {
@@ -172,7 +175,7 @@ export function canModerate(server: Server, userId: string): boolean {
 }
 
 const PERMISSION_PRESETS: Record<string, string[]> = {
-  ADMIN: ["kick", "ban", "manageChannels", "manageRoles", "manageServer", "mentionEveryone", "manageMessages"],
+  ADMIN: ["administrator", "kick", "ban", "manageChannels", "manageRoles", "manageServer", "mentionEveryone", "manageMessages"],
   MOD: ["kick", "manageMessages", "mentionEveryone"],
   MEMBRO: [],
 };
@@ -479,7 +482,7 @@ export function coreCreator(set: any, get: any) {
           if (!sessionId) return;
           // whitelist: impede escalação de privilégio (isOwner/isDev/impulse/etc.)
           const ALLOWED: (keyof User)[] = [
-            "displayName", "bio", "customStatus", "tags", "vip",
+            "displayName", "bio", "customStatus", "tags",
             "banner", "bannerUrl", "accent", "status", "avatar",
           ];
           const safe = Object.fromEntries(
@@ -1235,6 +1238,28 @@ export function coreCreator(set: any, get: any) {
           return null;
         },
 
+        // fidelidade de login — bônus de coins por dias consecutivos
+        recordLogin: () => {
+          const { sessionId, users } = get();
+          if (!sessionId) return;
+          const today = new Date().toDateString();
+          const yesterday = new Date(Date.now() - 86400000).toDateString();
+          set((s) => ({
+            users: s.users.map((u) => {
+              if (u.id !== sessionId || u.isBot) return u;
+              if (u.lastLoginDay === today) return u;
+              const streak = u.lastLoginDay === yesterday ? (u.loginStreak ?? 0) + 1 : 1;
+              const bonus = Math.min(50 + streak * 25, 300);
+              return {
+                ...u,
+                loginStreak: streak,
+                lastLoginDay: today,
+                coins: (u.coins ?? 0) + bonus,
+              };
+            }),
+          }));
+        },
+
         buyItem: (itemId) => {
           const { sessionId, users } = get();
           if (!sessionId) return "Faça login";
@@ -1250,6 +1275,22 @@ export function coreCreator(set: any, get: any) {
               users: s.users.map((u) =>
                 u.id === sessionId
                   ? { ...u, coins: (u.coins ?? 0) - item.cost, vipCoinsUntil: base + (item.vipDays ?? 1) * 86400000 }
+                  : u
+              ),
+            }));
+            return null;
+          }
+          if (item.kind === "decoration") {
+            set((s) => ({
+              users: s.users.map((u) =>
+                u.id === sessionId
+                  ? {
+                      ...u,
+                      coins: (u.coins ?? 0) - item.cost,
+                      decorations: [...new Set([...(u.decorations ?? []), item.id])],
+                      ...(item.frame ? { frame: item.id } : {}),
+                      ...(item.nameEffect ? { nameEffect: item.id } : {}),
+                    }
                   : u
               ),
             }));

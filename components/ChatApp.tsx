@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useStore, hasPerm } from "@/lib/store";
 import { api, setToken } from "@/lib/api";
 import { refreshFromServer } from "@/lib/sync";
-import { Compass, Plus, Volume2 } from "lucide-react";
+import { Compass, Menu, Plus, Volume2 } from "lucide-react";
 import ServerRail, { useSessionServers } from "./ServerRail";
 import ChannelSidebar from "./ChannelSidebar";
 import ConversationList from "./ConversationList";
@@ -28,7 +28,6 @@ import {
   UserSettingsModal,
 } from "./Modals";
 import { LogoFull } from "./Logo";
-import MobileChat from "./MobileChat";
 import type { Channel } from "@/lib/types";
 
 type ModalKind =
@@ -60,6 +59,7 @@ export default function ChatApp() {
   const [activeServerId, setActiveServerId] = useState<string | null>(null);
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
   const [activeDmId, setActiveDmId] = useState<string | null>(null);
+  const [chanOpen, setChanOpen] = useState(false);
   const [showMembers, setShowMembers] = useState(true);
   const [modal, setModal] = useState<ModalKind>(null);
   const [editChannel, setEditChannel] = useState<Channel | null>(null);
@@ -165,11 +165,6 @@ export default function ChatApp() {
     setActiveChannelId(null);
   };
 
-  // layouts mobile (ios/android) usam navegação por telas — depois de todos os hooks
-  if (layout === "ios" || layout === "android") {
-    return <MobileChat variant={layout} />;
-  }
-
   const userBar = (
     <UserBar
       onOpenProfile={() => setShowProfile(true)}
@@ -182,7 +177,7 @@ export default function ChatApp() {
   );
 
   return (
-    <main className="neon-bg animate-panel-in relative flex h-screen flex-col overflow-hidden">
+    <main data-layout={layout} className="neon-bg animate-panel-in relative flex h-screen flex-col overflow-hidden">
       <div className="neon-grid pointer-events-none absolute inset-0 opacity-60" />
       <MatrixRain opacity={0.05} />
       <div className="scanlines pointer-events-none absolute inset-0 opacity-60" />
@@ -190,6 +185,13 @@ export default function ChatApp() {
 
       {/* top bar */}
       <header className="relative z-10 flex h-12 shrink-0 items-center gap-3 border-b border-edge/60 bg-abyss/80 px-4 backdrop-blur">
+        <button
+          onClick={() => setChanOpen(true)}
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-edge/70 bg-panel/60 text-ink-dim transition-colors hover:text-ink md:hidden"
+          aria-label="Abrir canais"
+        >
+          <Menu size={18} />
+        </button>
         <LogoFull />
         <div className="mx-2 h-5 w-px bg-edge" />
         <span className="hidden font-body text-xs tracking-widest text-ink-dim uppercase md:block">
@@ -211,12 +213,15 @@ export default function ChatApp() {
 
         {view === "dm" ? (
           <>
-            <ConversationList activeId={activeDmId} onOpen={setActiveDmId} footer={userBar} />
+            <div className={activeDm ? "hidden md:contents" : "contents"}>
+              <ConversationList activeId={activeDmId} onOpen={setActiveDmId} footer={userBar} />
+            </div>
             {activeDm ? (
               <ChatPanel
                 key={activeDm.id}
                 channel={{ id: activeDm.id, name: activeDm.name ?? "dm" }}
                 dm={activeDm}
+                onBack={() => setActiveDmId(null)}
               />
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center gap-3">
@@ -231,11 +236,12 @@ export default function ChatApp() {
           </>
         ) : activeServer ? (
           <>
+            <div className="hidden md:contents">
             <ChannelSidebar
               server={activeServer}
               channels={serverChannels}
               activeChannelId={activeChannel?.id ?? null}
-              onSelect={setActiveChannelId}
+              onSelect={(id) => { setActiveChannelId(id); setChanOpen(false); }}
               onCreateChannel={() => setModal("channel")}
               onOpenMembers={() => setShowMembers((v) => !v)}
               onOpenSettings={() => setModal("settings")}
@@ -249,6 +255,32 @@ export default function ChatApp() {
               canManageEvents={canManageEvents}
               footer={userBar}
             />
+            </div>
+            {chanOpen && (
+              <div className="fixed inset-0 z-40 md:hidden">
+                <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setChanOpen(false)} />
+                <div className="absolute top-0 bottom-0 left-0 flex max-w-[85vw]">
+                  <ChannelSidebar
+                    server={activeServer}
+                    channels={serverChannels}
+                    activeChannelId={activeChannel?.id ?? null}
+                    onSelect={(id) => { setActiveChannelId(id); setChanOpen(false); }}
+                    onCreateChannel={() => { setChanOpen(false); setModal("channel"); }}
+                    onOpenMembers={() => { setChanOpen(false); setShowMembers((v) => !v); }}
+                    onOpenSettings={() => { setChanOpen(false); setModal("settings"); }}
+                    isOwner={!!isOwner}
+                    canManageChannels={canManageChannels}
+                    onEditChannel={(ch) => { setChanOpen(false); setEditChannel(ch); }}
+                    onDeleteChannel={(ch) => deleteChannel(ch.id)}
+                    onCreateEvent={() => { setChanOpen(false); setModal("event"); }}
+                    onToggleGoing={(eid) => toggleEventGoing(activeServer.id, eid)}
+                    onDeleteEvent={(eid) => deleteEvent(activeServer.id, eid)}
+                    canManageEvents={canManageEvents}
+                    footer={userBar}
+                  />
+                </div>
+              </div>
+            )}
             {activeChannel ? (
               voiceFull ? null : activeChannel.type === "voice" || activeChannel.type === "stage" ? (
                 <VoiceLobby channel={activeChannel} onJoin={joinVoice} />
@@ -258,6 +290,7 @@ export default function ChatApp() {
                   channel={activeChannel}
                   server={activeServer}
                   onToggleMembers={() => setShowMembers((v) => !v)}
+                  onBack={() => setChanOpen(true)}
                 />
               )
             ) : (
@@ -265,7 +298,7 @@ export default function ChatApp() {
                 selecione ou crie um canal
               </div>
             )}
-            {showMembers && !voiceFull && <MemberList server={activeServer} />}
+            {showMembers && !voiceFull && <div className="hidden lg:contents"><MemberList server={activeServer} /></div>}
           </>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-4">

@@ -1,11 +1,31 @@
 import type { User } from "@/lib/types";
+import { DECORATIONS } from "@/lib/shop";
 
 export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
+  const frame = user.frame ? DECORATIONS[user.frame] : null;
+  const inner = <AvatarInner user={user} size={size} />;
+  if (!frame || frame.kind !== "frame") return inner;
+  return (
+    <div
+      className="shrink-0 rounded-full p-[2.5px]"
+      style={{
+        width: size + 5,
+        height: size + 5,
+        background: frame.gradient,
+        boxShadow: `0 0 ${size * 0.35}px ${frame.glow}66`,
+      }}
+    >
+      {inner}
+    </div>
+  );
+}
+
+function AvatarInner({ user, size = 40 }: { user: User; size?: number }) {
   const ring = user.accent ?? user.color;
   const isVideo = !!user.avatar && user.avatar.startsWith("data:video");
   if (user.avatar && isVideo) {
     return (
-      <div className="relative shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size }}>
+      <div className="relative h-full w-full overflow-hidden rounded-full">
         <video
           src={user.avatar}
           autoPlay
@@ -21,7 +41,7 @@ export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
   }
   if (user.avatar) {
     return (
-      <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <div className="relative h-full w-full">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={user.avatar}
@@ -42,7 +62,7 @@ export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
     .toUpperCase();
 
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
+    <div className="relative h-full w-full">
       <div
         className="flex h-full w-full items-center justify-center rounded-full font-display font-bold"
         style={{

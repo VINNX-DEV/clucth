@@ -5,7 +5,7 @@ import { useStore, hasPerm, uid, isVipActive } from "@/lib/store";
 import type { Attachment, DmChannel, Message, Server } from "@/lib/types";
 import { Markdown } from "@/lib/markdown";
 import {
-  Gift, Paperclip, Pencil, Pin, Reply, Search, Smile, SmilePlus, Trash2,
+  ArrowLeft, Gift, Paperclip, Pencil, Pin, Reply, Search, Smile, SmilePlus, Trash2,
   Users, VolumeX, X, Zap,
 } from "lucide-react";
 import { BACKGROUNDS } from "@/lib/backgrounds";
@@ -47,11 +47,13 @@ export default function ChatPanel({
   server,
   dm,
   onToggleMembers,
+  onBack,
 }: {
   channel: { id: string; name: string; type?: string; topic?: string };
   server?: Server | null;
   dm?: DmChannel | null;
   onToggleMembers?: () => void;
+  onBack?: () => void;
 }) {
   const sessionId = useStore((s) => s.sessionId);
   const users = useStore((s) => s.users);
@@ -185,6 +187,15 @@ export default function ChatPanel({
     >
       {/* header */}
       <header className="flex items-center gap-3 border-b border-edge/60 bg-panel/60 px-5 py-3 backdrop-blur">
+        {onBack && (
+          <button
+            onClick={onBack}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-edge/70 bg-panel/60 text-ink-dim transition-colors hover:text-ink md:hidden"
+            aria-label="Voltar"
+          >
+            <ArrowLeft size={16} />
+          </button>
+        )}
         {dmInfo ? (
           <>
             {headerUser ? (
@@ -429,8 +440,8 @@ export default function ChatPanel({
                         {authorRoleEmoji && <span className="font-body text-[11px] leading-none">{authorRoleEmoji}</span>}
                         <button
                           onClick={() => openUserPreview(author.id, server?.id)}
-                          className="font-display text-sm font-bold transition-opacity hover:opacity-80"
-                          style={{ color: author.color, textShadow: `0 0 8px ${author.color}66` }}
+                          className={`font-display text-sm font-bold transition-opacity hover:opacity-80 ${author.nameEffect === "name-chroma" ? "name-chroma" : ""}`}
+                          style={author.nameEffect === "name-chroma" ? undefined : { color: author.color, textShadow: `0 0 8px ${author.color}66` }}
                         >
                           {author.displayName}
                         </button>

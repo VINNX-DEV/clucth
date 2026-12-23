@@ -11,15 +11,39 @@ export const ROLE_COLORS = [
   "#f87171", "#fb923c", "#facc15", "#4ade80", "#22d3ee", "#60a5fa", "#a78bfa", "#f472b6",
 ];
 
-export const PERM_OPTIONS = [
-  { id: "kick", label: "Expulsar" },
-  { id: "ban", label: "Banir" },
-  { id: "manageChannels", label: "Canais" },
-  { id: "manageRoles", label: "Cargos" },
-  { id: "manageServer", label: "Servidor" },
-  { id: "manageMessages", label: "Mensagens" },
-  { id: "mentionEveryone", label: "@everyone" },
+// permissões agrupadas estilo Discord — cada id é verificado no servidor
+export const PERM_GROUPS: { label: string; options: { id: string; label: string; hint?: string }[] }[] = [
+  {
+    label: "Geral",
+    options: [
+      { id: "administrator", label: "Administrador", hint: "Todas as permissões — só vale neste servidor" },
+    ],
+  },
+  {
+    label: "Membros",
+    options: [
+      { id: "kick", label: "Expulsar membros" },
+      { id: "ban", label: "Banir membros" },
+    ],
+  },
+  {
+    label: "Canais e mensagens",
+    options: [
+      { id: "manageChannels", label: "Gerenciar canais" },
+      { id: "manageMessages", label: "Gerenciar mensagens" },
+    ],
+  },
+  {
+    label: "Servidor",
+    options: [
+      { id: "manageRoles", label: "Gerenciar cargos" },
+      { id: "manageServer", label: "Gerenciar servidor" },
+      { id: "mentionEveryone", label: "Mencionar @everyone" },
+    ],
+  },
 ];
+
+export const PERM_OPTIONS = PERM_GROUPS.flatMap((g) => g.options);
 
 const PRESETS: Record<string, string[]> = {
   ADMIN: ["kick", "ban", "manageChannels", "manageRoles", "manageServer", "mentionEveryone", "manageMessages"],
@@ -42,7 +66,9 @@ export function RolesEditor({ server }: { server: Server }) {
 
   const isGod = users.find((u) => u.id === sessionId)?.isOwner === true;
   const isOwner = server.ownerId === sessionId || isGod;
-  const canManage = isOwner || server.roles.some((r) => (server.memberRoles[sessionId!] ?? []).includes(r.id) && r.permissions.includes("manageRoles"));
+  const myPerms = (server.memberRoles[sessionId!] ?? [])
+    .flatMap((rid) => server.roles.find((r) => r.id === rid)?.permissions ?? []);
+  const canManage = isOwner || myPerms.includes("manageRoles") || myPerms.includes("administrator");
 
   const members = server.memberIds
     .map((id) => users.find((u) => u.id === id))
@@ -84,17 +110,52 @@ export function RolesEditor({ server }: { server: Server }) {
                 />
               ))}
             </div>
-            <div className="mt-2 flex flex-wrap gap-1">
-              {PERM_OPTIONS.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => setPerms((ps) => ps.includes(p.id) ? ps.filter((x) => x !== p.id) : [...ps, p.id])}
-                  className={`rounded-full border px-2 py-0.5 font-body text-[10px] font-semibold transition-all ${
-                    perms.includes(p.id) ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim"
-                  }`}
-                >
-                  {p.label}
-                </button>
+            <div className="mt-3 space-y-3">
+              {PERM_GROUPS.map((g) => (
+                <div key={g.label}>
+                  <p className="mb-1 font-body text-[10px] font-bold tracking-widest text-ink-dim/70 uppercase">
+                    {g.label}
+                  </p>
+                  <div className="space-y-1">
+                    {g.options.map((p) => {
+                      const on = perms.includes(p.id);
+                      const isAdmin = p.id === "administrator";
+                      return (
+                        <button
+                          key={p.id}
+                          onClick={() =>
+                            setPerms((ps) => {
+                              if (isAdmin) return on ? ps.filter((x) => x !== p.id) : [p.id];
+                              const next = on ? ps.filter((x) => x !== p.id) : [...ps, p.id];
+                              return next.filter((x) => x !== "administrator" || !isAdmin);
+                            })
+                          }
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-all ${
+                            on
+                              ? isAdmin
+                                ? "border-neon-red/60 bg-neon-red/10"
+                                : "border-neon-cyan/50 bg-neon-cyan/10"
+                              : "border-edge/60 bg-panel/40 hover:border-edge"
+                          }`}
+                        >
+                          <span className="min-w-0">
+                            <span className={`block truncate font-body text-[11px] font-semibold ${on ? (isAdmin ? "text-neon-red" : "text-neon-cyan") : "text-ink-dim"}`}>
+                              {p.label}
+                            </span>
+                            {p.hint && <span className="block truncate font-body text-[9px] text-ink-dim/60">{p.hint}</span>}
+                          </span>
+                          <span
+                            className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${on ? (isAdmin ? "bg-neon-red" : "bg-neon-cyan") : "bg-edge"}`}
+                          >
+                            <span
+                              className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${on ? "left-3.5" : "left-0.5"}`}
+                            />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               ))}
             </div>
           </div>

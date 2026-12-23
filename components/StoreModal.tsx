@@ -2,19 +2,88 @@
 
 import { useState } from "react";
 import { useStore, isVipActive } from "@/lib/store";
-import { DAILY_COINS, SHOP_ITEMS } from "@/lib/shop";
+import { DAILY_COINS, DECORATIONS, LOGIN_STREAK_BONUS, SERVER_TEMPLATES, SHOP_ITEMS, type ShopItem } from "@/lib/shop";
+import type { ServerTemplate } from "@/lib/shop";
 import { Modal } from "./Modals";
-import { Coins, Crown, Gift, ShoppingBag, Timer } from "lucide-react";
+import { Avatar } from "./Avatar";
+import { Coins, Crown, Eye, Flame, Gift, Sparkles, Timer, TrendingUp, X, Zap } from "lucide-react";
+
+type Tab = "vip" | "decor" | "tpl";
+
+const TABS: { id: Tab; label: string; icon: typeof Crown }[] = [
+  { id: "vip", label: "VIP", icon: Crown },
+  { id: "decor", label: "Decorações", icon: Sparkles },
+  { id: "tpl", label: "Templates", icon: Gift },
+];
+
+const CHANNEL_ICON: Record<string, string> = {
+  text: "#", voice: "🔊", announcement: "📢", stage: "🎙️", forum: "📋",
+};
+
+function TemplatePreview({ tpl, onClose }: { tpl: ServerTemplate; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-edge bg-abyss shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-edge/60 px-4 py-3">
+          <div>
+            <p className="font-display text-sm font-bold tracking-wider text-ink uppercase">{tpl.name}</p>
+            <p className="font-body text-[10px] text-ink-dim">{tpl.description}</p>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-ink-dim hover:bg-panel-2 hover:text-ink">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="max-h-[55vh] space-y-4 overflow-y-auto p-4">
+          <div>
+            <p className="mb-1.5 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Cargos</p>
+            <div className="space-y-1">
+              {tpl.roles.map((r) => (
+                <div key={r.name} className="flex items-center gap-2 rounded-lg border border-edge/50 bg-panel/40 px-2.5 py-1.5">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ background: r.color, boxShadow: `0 0 6px ${r.color}` }}
+                  />
+                  <span className="font-body text-xs font-semibold text-ink">{r.emoji} {r.name}</span>
+                  <span className="ml-auto font-body text-[9px] text-ink-dim/60">
+                    {r.permissions.includes("administrator") ? "todas as permissões" : `${r.permissions.length} perms`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Canais</p>
+            <div className="space-y-1">
+              {tpl.channels.map((c) => (
+                <div key={c.name} className="flex items-center gap-2 rounded-lg border border-edge/50 bg-panel/40 px-2.5 py-1.5">
+                  <span className="w-4 text-center text-[11px]">{CHANNEL_ICON[c.type]}</span>
+                  <span className="font-body text-xs font-semibold text-ink">{c.name}</span>
+                  <span className="ml-auto truncate font-body text-[9px] text-ink-dim/60">{c.topic}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function StoreModal({ onClose }: { onClose: () => void }) {
   const me = useStore((s) => s.users.find((u) => u.id === s.sessionId));
   const claimDailyCoins = useStore((s) => s.claimDailyCoins);
   const buyItem = useStore((s) => s.buyItem);
   const [msg, setMsg] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("vip");
+  const [preview, setPreview] = useState<ServerTemplate | null>(null);
 
   if (!me) return null;
   const coins = me.coins ?? 0;
   const vip = isVipActive(me);
+  const streak = me.loginStreak ?? 0;
   const vipLeft = me.vipCoinsUntil && me.vipCoinsUntil > Date.now()
     ? Math.ceil((me.vipCoinsUntil - Date.now()) / 86400000)
     : 0;
@@ -25,24 +94,115 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
     setMsg(err ?? ok);
   };
 
+  const items = SHOP_ITEMS.filter((i) =>
+    tab === "vip" ? i.kind === "vip" : tab === "decor" ? i.kind === "decoration" : i.kind === "template"
+  );
+
+  const card = (item: ShopItem) => {
+    const afford = coins >= item.cost;
+    const owned = item.kind === "decoration" && (me.decorations ?? []).includes(item.id);
+    const equipped = item.kind === "decoration" && ((item.frame && me.frame === item.id) || (item.nameEffect && me.nameEffect === item.id));
+    const deco = item.kind === "decoration" ? DECORATIONS[item.id] : null;
+    return (
+      <div
+        key={item.id}
+        className={`relative flex flex-col overflow-hidden rounded-2xl border p-4 transition-all ${
+          equipped
+            ? "border-neon-lime/60 bg-neon-lime/5 shadow-[0_0_20px_rgba(74,222,128,0.12)]"
+            : "border-edge bg-panel/50 hover:border-neon-cyan/40"
+        }`}
+      >
+        {equipped && (
+          <span className="absolute top-2.5 right-2.5 rounded-full bg-neon-lime/15 px-2 py-0.5 font-display text-[8px] font-bold tracking-widest text-neon-lime uppercase">
+            equipado
+          </span>
+        )}
+        <div className="mb-3 flex items-center gap-3">
+          {item.kind === "decoration" && deco ? (
+            <span
+              className="flex h-11 w-11 items-center justify-center rounded-full text-lg"
+              style={{ background: `${deco.glow}22`, boxShadow: `0 0 14px ${deco.glow}44`, border: `2px solid ${deco.glow}` }}
+            >
+              {item.icon}
+            </span>
+          ) : (
+            <span className="text-2xl">{item.icon}</span>
+          )}
+          <div className="min-w-0">
+            <p className="truncate font-display text-xs font-bold tracking-wider text-ink uppercase">{item.name}</p>
+            <span className="flex items-center gap-1 font-display text-[10px] font-bold text-neon-amber">
+              <Coins size={10} /> {item.cost}
+            </span>
+          </div>
+        </div>
+        <p className="mb-3 flex-1 font-body text-[11px] leading-snug text-ink-dim">{item.desc}</p>
+        {item.kind === "decoration" && deco && (
+          <div className="mb-3 flex items-center gap-2 rounded-lg border border-edge/50 bg-abyss/60 px-2.5 py-2">
+            <Avatar user={{ ...me, frame: item.frame ? item.id : me.frame, nameEffect: item.nameEffect ? item.id : me.nameEffect }} size={26} />
+            <span
+              className={`font-body text-[11px] font-semibold ${item.nameEffect ? "name-chroma" : ""}`}
+              style={item.nameEffect ? undefined : { color: me.color }}
+            >
+              {me.displayName}
+            </span>
+            <span className="ml-auto font-body text-[9px] text-ink-dim/60">prévia</span>
+          </div>
+        )}
+        <div className="mt-auto flex gap-2">
+          {item.kind === "template" && (
+            <button
+              onClick={() => setPreview(SERVER_TEMPLATES[item.templateId!])}
+              className="flex items-center gap-1 rounded-lg border border-edge px-2.5 py-2 font-display text-[9px] font-bold tracking-widest text-ink-dim uppercase transition-colors hover:border-neon-cyan/50 hover:text-neon-cyan"
+            >
+              <Eye size={11} /> Ver
+            </button>
+          )}
+          <button
+            onClick={() => act(() => buyItem(item.id), owned ? "Já equipado!" : `"${item.name}" adquirido!`)}
+            disabled={!afford}
+            className="btn-neon flex-1 rounded-lg py-2 font-display text-[10px] font-bold tracking-widest uppercase disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {owned ? "Possuído" : "Comprar"}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <Modal title="Loja — Clutch Coins" onClose={onClose} xl>
-      <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
-        {/* saldo + resgate diário */}
-        <div className="flex items-center justify-between rounded-xl border border-neon-amber/30 bg-neon-amber/5 px-4 py-3">
-          <div className="flex items-center gap-2">
+      <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+        {/* saldo + fidelidade + resgate */}
+        <div className="grid gap-2 sm:grid-cols-3">
+          <div className="flex items-center gap-2.5 rounded-xl border border-neon-amber/30 bg-gradient-to-br from-neon-amber/10 to-transparent px-4 py-3">
             <Coins size={18} className="text-neon-amber" />
             <div>
-              <p className="font-display text-sm font-bold text-neon-amber">{coins} coins</p>
-              <p className="font-body text-[10px] text-ink-dim">saldo atual</p>
+              <p className="font-display text-sm font-bold text-neon-amber">{coins}</p>
+              <p className="font-body text-[9px] tracking-widest text-ink-dim uppercase">clutch coins</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 rounded-xl border border-neon-orange/30 bg-gradient-to-br from-neon-orange/10 to-transparent px-4 py-3">
+            <Flame size={18} className="text-neon-orange" />
+            <div>
+              <p className="font-display text-sm font-bold text-neon-orange">{streak} {streak === 1 ? "dia" : "dias"}</p>
+              <p className="font-body text-[9px] tracking-widest text-ink-dim uppercase">sequência de login</p>
             </div>
           </div>
           <button
             onClick={() => act(claimDailyCoins, "+" + DAILY_COINS + " coins resgatados!")}
             disabled={!canClaim}
-            className="flex items-center gap-1.5 rounded-lg border border-neon-lime/40 bg-neon-lime/10 px-3 py-1.5 font-display text-[10px] font-bold tracking-widest text-neon-lime uppercase transition-all hover:bg-neon-lime/20 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex items-center justify-between rounded-xl border border-neon-lime/40 bg-neon-lime/10 px-4 py-3 transition-all hover:bg-neon-lime/20 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Timer size={12} /> {canClaim ? `Resgatar +${DAILY_COINS}` : "Aguarde o cooldown"}
+            <div className="flex items-center gap-2">
+              <Timer size={16} className="text-neon-lime" />
+              <div className="text-left">
+                <p className="font-display text-[11px] font-bold tracking-wider text-neon-lime uppercase">Resgatar diário</p>
+                <p className="font-body text-[9px] text-ink-dim">+{DAILY_COINS} coins</p>
+              </div>
+            </div>
+            <span className={`font-body text-[9px] font-semibold ${canClaim ? "text-neon-lime" : "text-ink-dim/60"}`}>
+              {canClaim ? "pronto" : "cooldown"}
+            </span>
           </button>
         </div>
 
@@ -52,49 +212,46 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
             <p className="font-body text-xs font-semibold text-neon-amber">
               VIP ativo{vipLeft > 0 ? ` — ${vipLeft} dia(s) restantes` : ""}
             </p>
+            <Zap size={12} className="ml-auto text-neon-amber" />
           </div>
         )}
 
+        {/* abas */}
+        <div className="flex gap-1 rounded-xl border border-edge/60 bg-abyss/60 p-1">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 font-display text-[10px] font-bold tracking-widest uppercase transition-all ${
+                tab === t.id ? "bg-neon-cyan/15 text-neon-cyan shadow-[inset_0_0_0_1px_rgba(34,211,238,0.3)]" : "text-ink-dim hover:text-ink"
+              }`}
+            >
+              <t.icon size={12} /> {t.label}
+            </button>
+          ))}
+        </div>
+
         {msg && (
-          <p className={`rounded-lg border px-3 py-2 font-body text-xs ${msg.includes("!") || msg.includes("resgatados") ? "border-neon-lime/40 bg-neon-lime/10 text-neon-lime" : "border-neon-red/40 bg-neon-red/10 text-neon-red"}`}>
+          <p className={`rounded-lg border px-3 py-2 font-body text-xs ${msg.includes("!") || msg.includes("resgatados") || msg.includes("Possuído") ? "border-neon-lime/40 bg-neon-lime/10 text-neon-lime" : "border-neon-red/40 bg-neon-red/10 text-neon-red"}`}>
             {msg}
           </p>
         )}
 
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          {SHOP_ITEMS.map((item) => {
-            const afford = coins >= item.cost;
-            return (
-              <div
-                key={item.id}
-                className="flex flex-col rounded-xl border border-edge bg-abyss/50 p-3.5 transition-colors hover:border-neon-cyan/40"
-              >
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-2xl">{item.icon}</span>
-                  <span className="flex items-center gap-1 rounded-full bg-neon-amber/10 px-2 py-0.5 font-display text-[10px] font-bold text-neon-amber">
-                    <Coins size={10} /> {item.cost}
-                  </span>
-                </div>
-                <p className="font-display text-xs font-bold tracking-wider text-ink uppercase">{item.name}</p>
-                <p className="mt-1 flex-1 font-body text-[11px] leading-snug text-ink-dim">{item.desc}</p>
-                <button
-                  onClick={() => act(() => buyItem(item.id), `"${item.name}" adquirido!`)}
-                  disabled={!afford}
-                  className="btn-neon mt-3 rounded-lg py-2 font-display text-[10px] font-bold tracking-widest uppercase disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {item.kind === "template" ? <Gift size={11} className="mr-1 inline" /> : <ShoppingBag size={11} className="mr-1 inline" />}
-                  Comprar
-                </button>
-              </div>
-            );
-          })}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map(card)}
         </div>
 
-        <p className="font-body text-[10px] leading-relaxed text-ink-dim/60">
-          Clutch Coins são coletadas diariamente e gastas na loja. VIP comprado com coins dura o período pago
-          e permite até 2 impulsos de servidor.
-        </p>
+        {tab === "vip" && (
+          <div className="flex items-start gap-2 rounded-xl border border-neon-cyan/20 bg-neon-cyan/5 px-3.5 py-2.5">
+            <TrendingUp size={13} className="mt-0.5 shrink-0 text-neon-cyan" />
+            <p className="font-body text-[10px] leading-relaxed text-ink-dim">
+              {LOGIN_STREAK_BONUS}. VIP comprado acumula com VIP de admin e libera até 2 servidores impulsionados.
+            </p>
+          </div>
+        )}
       </div>
+
+      {preview && <TemplatePreview tpl={preview} onClose={() => setPreview(null)} />}
     </Modal>
   );
 }

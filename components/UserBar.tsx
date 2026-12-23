@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useStore, isVipActive } from "@/lib/store";
+import { AccountSwitcher, useHoldPress } from "./AccountMenu";
 import { Coins, Crown, LogOut, Settings, ShieldCheck, User, Zap } from "lucide-react";
 import { Avatar } from "./Avatar";
 
@@ -22,14 +24,17 @@ export default function UserBar({
 }) {
   const sessionId = useStore((s) => s.sessionId);
   const me = useStore((s) => s.users.find((u) => u.id === sessionId));
+  const [acctOpen, setAcctOpen] = useState(false);
+  const { holdProps, wasHold } = useHoldPress(() => setAcctOpen(true));
   if (!me) return null;
 
   return (
     <div className="flex items-center gap-2.5 border-t border-edge/60 bg-abyss/60 px-3 py-2.5 backdrop-blur">
       <button
-        onClick={onOpenProfile}
+        onClick={() => { if (!wasHold()) onOpenProfile(); }}
+        {...holdProps}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-1 text-left transition-colors hover:bg-panel-2/70"
-        title="Ver perfil"
+        title="Ver perfil (segure 2s para contas)"
       >
         <Avatar user={me} size={34} />
         <div className="min-w-0 leading-tight">
@@ -92,6 +97,7 @@ export default function UserBar({
           <LogOut size={15} />
         </button>
       </div>
+      <AccountSwitcher open={acctOpen} onClose={() => setAcctOpen(false)} onAddAccount={onLogout} />
     </div>
   );
 }

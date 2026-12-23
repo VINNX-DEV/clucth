@@ -104,6 +104,13 @@ function ResetForm() {
       <button type="submit" className="btn-neon w-full rounded-xl py-3 font-display text-sm font-bold tracking-[0.25em] uppercase">
         Redefinir senha
       </button>
+      <button
+        type="button"
+        onClick={() => router.replace("/auth")}
+        className="btn-ghost flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-[10px] font-bold tracking-widest uppercase"
+      >
+        ← Voltar para o login
+      </button>
     </form>
   );
 }

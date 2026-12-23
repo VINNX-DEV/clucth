@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { api, setToken } from "@/lib/api";
+import { saveAccount } from "@/lib/accounts";
 import { refreshFromServer } from "@/lib/sync";
 import Logo from "@/components/Logo";
 import Bg3D from "@/components/Bg3D";
@@ -82,8 +83,20 @@ export default function AuthPage() {
 
       localStorage.setItem("cc-remember", remember ? "1" : "0");
       setToken(res.token, remember);
+      // salva a conta pro seletor de contas (segurar 2s no avatar)
+      if (res.user?.id) {
+        saveAccount({
+          id: res.user.id,
+          username: res.user.username,
+          displayName: res.user.displayName ?? res.user.username,
+          avatar: res.user.avatar ?? null,
+          token: res.token,
+        });
+      }
       await refreshFromServer();
       finishLogin(res.user.id);
+      // fidelidade de login — bônus de coins por sequência de dias
+      useStore.getState().recordLogin();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro de conexão com o servidor");
     } finally {
