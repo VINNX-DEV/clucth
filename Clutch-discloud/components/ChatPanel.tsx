@@ -1,0 +1,659 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useStore, hasPerm } from "@/lib/store";
+import type { Attachment, DmChannel, Message, Server } from "@/lib/types";
+import { Markdown } from "@/lib/markdown";
+import {
+  Gift, Paperclip, Pencil, Pin, Reply, Search, Smile, SmilePlus, Trash2,
+  Users, VolumeX, X, Zap,
+} from "lucide-react";
+import { BACKGROUNDS } from "@/lib/backgrounds";
+import { GIFTS } from "@/lib/gifts";
+import { Avatar } from "./Avatar";
+import EmojiPicker, { EmojiText } from "./EmojiPicker";
+
+const fmt = (ts: number) =>
+  new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const fmtFull = (ts: number) =>
+  new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+const QUICK_REACT = ["❤️", "😂", "⚡", "🔥", "💯", "👀"];
+const EMPTY_IDS: string[] = [];
+
+function MessageBody({ content }: { content: string }) {
+  const customEmojis = useStore((s) => s.customEmojis);
+  const emojiRe = /(<:[\w-]+:[\w-]+>|:[\w-]+:)/g;
+  if (!customEmojis.length || !emojiRe.test(content)) return <Markdown text={content} />;
+  emojiRe.lastIndex = 0;
+  const parts = content.split(emojiRe);
+  const matches = content.match(emojiRe) ?? [];
+  return (
+    <div className="whitespace-pre-wrap break-words">
+      {parts.map((p, i) => (
+        <span key={i}>
+          {p && <Markdown text={p} />}
+          {matches[i] && <EmojiText text={matches[i]} />}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export default function ChatPanel({
+  channel,
+  server,
+  dm,
+  onToggleMembers,
+}: {
+  channel: { id: string; name: string; type?: string; topic?: string };
+  server?: Server | null;
+  dm?: DmChannel | null;
+  onToggleMembers?: () => void;
+}) {
+  const sessionId = useStore((s) => s.sessionId);
+  const users = useStore((s) => s.users);
+  const messages = useStore((s) => s.messages);
+  const sendMessage = useStore((s) => s.sendMessage);
+  const editMessage = useStore((s) => s.editMessage);
+  const deleteMessage = useStore((s) => s.deleteMessage);
+  const toggleReaction = useStore((s) => s.toggleReaction);
+  const togglePin = useStore((s) => s.togglePin);
+  const toggleMute = useStore((s) => s.toggleMute);
+  const mutedIds = useStore((s) => s.mutedIds);
+  const blockedIds = useStore((s) => s.blockedIds);
+  const myBlocked = blockedIds[sessionId ?? ""] ?? EMPTY_IDS;
+
+  const [draft, setDraft] = useState("");
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [showEmoji, setShowEmoji] = useState(false);
+  const [showPins, setShowPins] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const [search, setSearch] = useState("");
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [typingUser, setTypingUser] = useState<string | null>(null);
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [reactFor, setReactFor] = useState<string | null>(null);
+  const [showGifts, setShowGifts] = useState(false);
+  const [giftMsg, setGiftMsg] = useState<string | null>(null);
+  const sendGift = useStore((s) => s.sendGift);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const list = messages[channel.id] ?? [];
+  const me = users.find((u) => u.id === sessionId);
+  const isMuted = (mutedIds[sessionId ?? ""] ?? EMPTY_IDS).includes(channel.id);
+
+  // cabeçalho: DM 1:1 ou grupo
+  const dmInfo = useMemo(() => {
+    if (!dm) return null;
+    if (!dm.name) {
+      const other = users.find((u) => u.id === dm.memberIds.find((id) => id !== sessionId));
+      return { title: other?.displayName ?? "???", user: other ?? null, members: dm.memberIds };
+    }
+    return { title: dm.name, user: null, members: dm.memberIds };
+  }, [dm, users, sessionId]);
+
+  const canDeleteOthers = server ? hasPerm(server, sessionId, "manageMessages") : false;
+  const displayList = useMemo(() => {
+    if (!search.trim()) return list;
+    const q = search.toLowerCase();
+    return list.filter((msg) => msg.content.toLowerCase().includes(q) || msg.authorId.includes(q));
+  }, [list, search]);
+
+  const pinned = list.filter((m) => m.pinned);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [list.length, channel.id]);
+
+  // typing fake em canais de servidor
+  useEffect(() => {
+    if (!server) return;
+    const t = setInterval(() => {
+      if (Math.random() < 0.4) {
+        const others = server.memberIds.filter((id) => id !== sessionId && !myBlocked.includes(id));
+        if (!others.length) return;
+        const who = others[Math.floor(Math.random() * others.length)];
+        setTypingUser(who);
+        setTimeout(() => setTypingUser((w) => (w === who ? null : w)), 1800 + Math.random() * 2000);
+      }
+    }, 12000);
+    return () => clearInterval(t);
+  }, [server, sessionId, myBlocked]);
+
+  const scrollToMsg = (id: string) => {
+    const el = document.getElementById(`msg-${id}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.classList.add("glow-cyan");
+    setTimeout(() => el?.classList.remove("glow-cyan"), 1200);
+  };
+
+  const submit = () => {
+    if ((!draft.trim() && !attachments.length) || editingId) return;
+    if (replyTo) {
+      sendMessage(channel.id, draft, { replyTo: replyTo.id, attachments });
+      setReplyTo(null);
+    } else {
+      sendMessage(channel.id, draft, { attachments });
+    }
+    setDraft("");
+    setAttachments([]);
+  };
+
+  const onFiles = (files: FileList | null) => {
+    if (!files) return;
+    Array.from(files).slice(0, 4).forEach((f) => {
+      if (f.size > 3 * 1024 * 1024) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        setAttachments((a) => [
+          ...a,
+          { id: `${Date.now()}-${Math.random()}`, name: f.name, url: String(reader.result), mime: f.type, size: f.size },
+        ]);
+      };
+      reader.readAsDataURL(f);
+    });
+  };
+
+  const saveEdit = () => {
+    if (!editingId || !editDraft.trim()) return;
+    editMessage(editingId, editDraft);
+    setEditingId(null);
+    setEditDraft("");
+  };
+
+  const typingName = typingUser ? users.find((u) => u.id === typingUser) : null;
+  const headerUser = dmInfo?.user;
+
+  return (
+    <section
+      className="relative flex min-w-0 flex-1 flex-col bg-void/40"
+      style={server?.background && BACKGROUNDS[server.background]?.css ? { backgroundImage: BACKGROUNDS[server.background].css, backgroundColor: "#080808" } : undefined}
+    >
+      {/* header */}
+      <header className="flex items-center gap-3 border-b border-edge/60 bg-panel/60 px-5 py-3 backdrop-blur">
+        {dmInfo ? (
+          <>
+            {headerUser ? (
+              <Avatar user={headerUser} size={26} />
+            ) : (
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-neon-purple/20 text-neon-purple">
+                <Users size={14} />
+              </span>
+            )}
+            <div className="flex flex-col leading-tight">
+              <span className="font-display text-sm font-bold tracking-wider text-ink">
+                {dmInfo.title}
+                {dmInfo.user?.vip && <Zap size={11} className="ml-1 inline fill-neon-amber text-neon-amber" />}
+              </span>
+              {dmInfo.user && (
+                <span className="font-body text-[10px] text-ink-dim">
+                  {dmInfo.user.customStatus || `@${dmInfo.user.username}`}
+                </span>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="font-display text-sm font-bold tracking-wider text-neon-cyan uppercase">
+              #{channel.name}
+            </span>
+            {channel.topic && (
+              <>
+                <div className="mx-2 h-5 w-px bg-edge" />
+                <span className="hidden max-w-52 truncate font-body text-xs text-ink-dim sm:block">
+                  {channel.topic}
+                </span>
+              </>
+            )}
+          </>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          {dmInfo?.user && (
+            <div className="relative">
+              <button
+                onClick={() => { setShowGifts((v) => !v); setGiftMsg(null); }}
+                title="Enviar presente"
+                className={`rounded-lg border px-2.5 py-1 transition-all ${
+                  showGifts ? "border-neon-amber/60 text-neon-amber" : "border-edge text-ink-dim hover:text-neon-amber"
+                }`}
+              >
+                <Gift size={13} />
+              </button>
+              {showGifts && (
+                <div className="glass absolute top-9 right-0 z-30 w-52 rounded-xl p-2">
+                  <p className="mb-1.5 px-1 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">
+                    Presentear {dmInfo.user.displayName}
+                  </p>
+                  <div className="grid grid-cols-4 gap-1">
+                    {GIFTS.map((g) => {
+                      const Icon = g.icon;
+                      return (
+                        <button
+                          key={g.id}
+                          title={g.name}
+                          onClick={() => {
+                            const err = sendGift(dmInfo.user!.id, g.id);
+                            setGiftMsg(err ?? `Você enviou ${g.name}!`);
+                            if (!err) setTimeout(() => setShowGifts(false), 900);
+                          }}
+                          className="flex flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 transition-colors hover:bg-panel-2"
+                        >
+                          <Icon size={16} style={{ color: g.color }} />
+                          <span className="font-body text-[8px] text-ink-dim">{g.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {giftMsg && (
+                    <p className={`mt-1.5 px-1 font-body text-[10px] ${giftMsg.includes("enviou") ? "text-neon-lime" : "text-neon-red"}`}>
+                      {giftMsg}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {isMuted && (
+            <span className="inline-flex items-center gap-1 rounded bg-edge/60 px-2 py-0.5 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">
+              <VolumeX size={10} /> silenciado
+            </span>
+          )}
+          <button
+            onClick={() => setShowPins((v) => !v)}
+            title="Mensagens fixadas"
+            className={`rounded-lg border px-2.5 py-1 font-body text-xs transition-all ${
+              showPins || pinned.length
+                ? "border-neon-amber/50 text-neon-amber"
+                : "border-edge text-ink-dim hover:text-ink"
+            }`}
+          >
+            <Pin size={12} className={showPins || pinned.length ? "text-neon-amber" : "text-ink-dim"} />
+            {pinned.length > 0 && <span>{pinned.length}</span>}
+          </button>
+          <button
+            onClick={() => setShowSearch((v) => !v)}
+            title="Buscar mensagens"
+            className={`rounded-lg border px-2.5 py-1 font-body text-xs transition-all ${
+              showSearch ? "border-neon-cyan/50 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"
+            }`}
+          >
+            <Search size={13} className={showSearch ? "text-neon-cyan" : "text-ink-dim"} />
+          </button>
+          {onToggleMembers && (
+            <button
+              onClick={onToggleMembers}
+              className="rounded-lg border border-edge px-2.5 py-1 font-body text-xs font-semibold text-ink-dim transition-all hover:border-neon-pink/60 hover:text-neon-pink"
+            >
+              Membros
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* pins */}
+      {showPins && pinned.length > 0 && (
+        <div className="border-b border-neon-amber/20 bg-neon-amber/5 px-5 py-2">
+          {pinned.slice(0, 3).map((p) => {
+            const a = users.find((u) => u.id === p.authorId);
+            return (
+              <button
+                key={p.id}
+                onClick={() => scrollToMsg(p.id)}
+                className="flex w-full items-center gap-2 rounded px-2 py-1 text-left font-body text-xs text-ink-dim hover:bg-panel-2"
+              >
+                <Pin size={11} className="text-neon-amber" />
+                <span style={{ color: a?.color }}>{a?.displayName ?? "?"}</span>
+                <span className="truncate">{p.content}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* busca */}
+      {showSearch && (
+        <div className="flex items-center gap-2 border-b border-edge/40 bg-panel/40 px-5 py-1.5">
+          <input
+            autoFocus
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar mensagens…"
+            className="w-full bg-transparent font-body text-xs text-ink placeholder:text-ink-dim/50 focus:outline-none"
+          />
+          {search && (
+            <button onClick={() => setSearch("")} className="font-body text-[10px] text-neon-pink">
+              limpar ({displayList.length})
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* mensagens */}
+      <div ref={listRef} className="flex-1 overflow-y-auto px-5 py-4">
+        {displayList.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center text-center">
+            <div className="font-display text-4xl text-neon-cyan/40">#</div>
+            <h3 className="mt-3 font-display text-lg font-bold tracking-widest text-ink uppercase">
+              {dmInfo ? `Conversa com ${dmInfo.title}` : `Bem-vindo ao #${channel.name}`}
+            </h3>
+            <p className="mt-1 max-w-sm font-body text-sm text-ink-dim">
+              Este é o começo da transmissão. Envie uma mensagem para acordar a rede.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {displayList.map((msg, i) => {
+              const author = msg.system ? null : users.find((u) => u.id === msg.authorId);
+              const prev = displayList[i - 1];
+              const grouped =
+                prev && !msg.system && !prev.system && prev.authorId === msg.authorId && msg.ts - prev.ts < 300000;
+              const replyMsg = msg.replyTo ? list.find((x) => x.id === msg.replyTo) : null;
+              const replyAuthor = replyMsg ? users.find((u) => u.id === replyMsg.authorId) : null;
+              const mine = msg.authorId === sessionId;
+              const canDelete = mine || (canDeleteOthers && !msg.system);
+
+              if (msg.system) {
+                return (
+                  <div key={msg.id} id={`msg-${msg.id}`} className="msg-in py-1 text-center">
+                    <span className="rounded-full border border-edge bg-panel-2/60 px-3 py-1 font-body text-xs text-ink-dim">
+                      {msg.content}
+                    </span>
+                  </div>
+                );
+              }
+              if (!author) return null;
+
+              return (
+                <div
+                  key={msg.id}
+                  id={`msg-${msg.id}`}
+                  onMouseEnter={() => setHoverId(msg.id)}
+                  onMouseLeave={() => setHoverId(null)}
+                  className={`msg-in msg-term group relative flex gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-panel-2/60 ${grouped ? "" : "mt-3"}`}
+                >
+                  {grouped ? (
+                    <span className="w-9 shrink-0 pt-0.5 text-right font-body text-[10px] text-ink-dim/0 transition-colors group-hover:text-ink-dim/60">
+                      {fmt(msg.ts)}
+                    </span>
+                  ) : (
+                    <Avatar user={author} size={36} />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    {replyMsg && (
+                      <button
+                        onClick={() => scrollToMsg(replyMsg.id)}
+                        className="mb-0.5 flex items-center gap-1.5 rounded px-1 font-body text-[11px] text-ink-dim hover:bg-panel-2"
+                      >
+                        <Reply size={11} className="text-neon-cyan" />
+                        <span style={{ color: replyAuthor?.color }}>{replyAuthor?.displayName}</span>
+                        <span className="truncate">{replyMsg.content || "anexo"}</span>
+                      </button>
+                    )}
+                    {!grouped && (
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span
+                          className="font-display text-sm font-bold"
+                          style={{ color: author.color, textShadow: `0 0 8px ${author.color}66` }}
+                        >
+                          {author.displayName}
+                        </span>
+                        {server?.tag && (
+                          <span className="rounded border border-neon-amber/40 bg-neon-amber/10 px-1 font-mono text-[9px] font-bold text-neon-amber">
+                            {server.tag}
+                          </span>
+                        )}
+                        {author.vip && <Zap size={10} className="fill-neon-amber text-neon-amber" />}
+                        <span className="font-body text-[11px] text-ink-dim/70">{fmt(msg.ts)}</span>
+                        {msg.edited && <span className="font-body text-[10px] text-ink-dim/50">(editada)</span>}
+                      </div>
+                    )}
+
+                    {editingId === msg.id ? (
+                      <div className="mt-1 flex gap-2">
+                        <input
+                          autoFocus
+                          value={editDraft}
+                          onChange={(e) => setEditDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") saveEdit();
+                            if (e.key === "Escape") setEditingId(null);
+                          }}
+                          className="neon-input flex-1 rounded-lg px-3 py-1.5 font-body text-[15px] text-ink"
+                        />
+                        <button onClick={saveEdit} className="btn-neon rounded-lg px-3 font-display text-[10px] font-bold uppercase">OK</button>
+                      </div>
+                    ) : (
+                      msg.content && <MessageBody content={msg.content} />
+                    )}
+
+                    {/* anexos */}
+                    {msg.attachments.length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-2">
+                        {msg.attachments.map((a) =>
+                          a.mime.startsWith("image/") ? (
+                            <a key={a.id} href={a.url} target="_blank" rel="noreferrer">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={a.url}
+                                alt={a.name}
+                                className="max-h-48 max-w-xs rounded-lg border border-edge object-cover transition-transform hover:scale-[1.02]"
+                              />
+                            </a>
+                          ) : (
+                            <a
+                              key={a.id}
+                              href={a.url}
+                              download={a.name}
+                              className="flex items-center gap-2 rounded-lg border border-edge bg-panel-2/70 px-3 py-2 font-body text-xs text-neon-cyan hover:border-neon-cyan/50"
+                            >
+                              <Paperclip size={12} className="text-neon-cyan" /> {a.name} <span className="text-ink-dim">({(a.size / 1024).toFixed(0)}KB)</span>
+                            </a>
+                          )
+                        )}
+                      </div>
+                    )}
+
+                    {/* reações */}
+                    {msg.reactions.length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {msg.reactions.map((r) => {
+                          const mineReact = r.userIds.includes(sessionId ?? "");
+                          return (
+                            <button
+                              key={r.emoji}
+                              onClick={() => toggleReaction(msg.id, r.emoji)}
+                              className={`flex items-center gap-1 rounded-full border px-2 py-0.5 font-body text-xs transition-all ${
+                                mineReact
+                                  ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan"
+                                  : "border-edge bg-panel-2/60 text-ink-dim hover:border-neon-cyan/40"
+                              }`}
+                            >
+                              <EmojiText text={r.emoji} />
+                              <span>{r.userIds.length}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ações hover */}
+                  {hoverId === msg.id && editingId !== msg.id && (
+                    <div className="absolute -top-3 right-4 z-10 flex items-center gap-0.5 rounded-lg border border-edge bg-panel-2 p-1 shadow-lg">
+                      {QUICK_REACT.map((e) => (
+                        <button
+                          key={e}
+                          onClick={() => toggleReaction(msg.id, e)}
+                          className="rounded p-1 text-sm transition-transform hover:scale-125 hover:bg-panel"
+                        >
+                          {e}
+                        </button>
+                      ))}
+                      <button
+                        onClick={() => setReactFor(reactFor === msg.id ? null : msg.id)}
+                        className="rounded p-1 text-ink-dim hover:bg-panel hover:text-ink"
+                        title="Mais emojis"
+                      >
+                        <SmilePlus size={14} />
+                      </button>
+                      <span className="mx-0.5 h-4 w-px bg-edge" />
+                      <button
+                        onClick={() => { setReplyTo(msg); setDraft(""); }}
+                        className="rounded p-1 text-ink-dim hover:bg-panel hover:text-neon-cyan"
+                        title="Responder"
+                      >
+                        <Reply size={14} />
+                      </button>
+                      {mine && (
+                        <button
+                          onClick={() => { setEditingId(msg.id); setEditDraft(msg.content); }}
+                          className="rounded p-1 text-ink-dim hover:bg-panel hover:text-neon-lime"
+                          title="Editar"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => togglePin(msg.id)}
+                        className={`rounded p-1 transition-colors ${msg.pinned ? "text-neon-amber" : "text-ink-dim hover:bg-panel hover:text-neon-amber"}`}
+                        title={msg.pinned ? "Desafixar" : "Fixar"}
+                      >
+                        <Pin size={14} />
+                      </button>
+                      {canDelete && (
+                        <button
+                          onClick={() => deleteMessage(msg.id)}
+                          className="rounded p-1 text-ink-dim hover:bg-panel hover:text-neon-red"
+                          title="Excluir"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            <div ref={bottomRef} />
+          </div>
+        )}
+      </div>
+
+      {/* typing */}
+      {typingName && (
+        <div className="px-5 pb-1 font-body text-xs text-ink-dim">
+          <span className="text-neon-cyan">{typingName.displayName}</span> está digitando
+          <span className="ml-1 inline-flex gap-0.5">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="h-1 w-1 animate-bounce rounded-full bg-neon-cyan" style={{ animationDelay: `${i * 150}ms` }} />
+            ))}
+          </span>
+        </div>
+      )}
+
+      {/* reply bar */}
+      {replyTo && (
+        <div className="mx-4 mb-1 flex items-center gap-2 rounded-lg border border-neon-cyan/30 bg-neon-cyan/5 px-3 py-1.5">
+          <Reply size={13} className="text-neon-cyan" />
+          <span className="font-body text-xs text-ink-dim">
+            respondendo a <span className="text-neon-cyan">{users.find((u) => u.id === replyTo.authorId)?.displayName}</span>
+          </span>
+          <button onClick={() => setReplyTo(null)} className="ml-auto rounded p-0.5 text-ink-dim hover:text-neon-red"><X size={12} /></button>
+        </div>
+      )}
+
+      {/* anexos pendentes */}
+      {attachments.length > 0 && (
+        <div className="mx-4 mb-1 flex flex-wrap gap-2">
+          {attachments.map((a) => (
+            <span key={a.id} className="flex items-center gap-1.5 rounded-lg border border-edge bg-panel-2 px-2 py-1 font-body text-[11px] text-ink-dim">
+              <Paperclip size={11} className="text-neon-cyan" /> {a.name}
+              <button onClick={() => setAttachments((x) => x.filter((y) => y.id !== a.id))} className="rounded p-0.5 text-neon-pink hover:bg-panel"><X size={10} /></button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* input */}
+      <div className="border-t border-edge/60 bg-panel/60 px-4 py-3 backdrop-blur">
+        <div className="relative flex items-center gap-3 rounded-xl border border-edge bg-abyss/70 px-4 py-2 transition-all focus-within:border-neon-cyan/60 focus-within:shadow-[0_0_16px_rgba(0,240,255,0.2)]">
+          <span className="font-display text-lg text-neon-cyan">›</span>
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), submit())}
+            placeholder={dmInfo ? `Mensagem para ${dmInfo.title}` : `Mensagem para #${channel.name}`}
+            className="w-full bg-transparent font-body text-[15px] text-ink placeholder:text-ink-dim/50 focus:outline-none"
+          />
+          <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => onFiles(e.target.files)} />
+          <button
+            onClick={() => setShowEmoji((v) => !v)}
+            className={`rounded-lg p-1.5 transition-colors ${showEmoji ? "bg-neon-cyan/15 text-neon-cyan" : "text-ink-dim hover:bg-panel-2 hover:text-ink"}`}
+            title="Emojis"
+          >
+            <Smile size={17} />
+          </button>
+          <button
+            onClick={() => fileRef.current?.click()}
+            className="rounded-lg p-1.5 text-ink-dim transition-colors hover:bg-panel-2 hover:text-ink"
+            title="Anexar arquivo"
+          >
+            <Paperclip size={17} />
+          </button>
+          <button
+            onClick={submit}
+            disabled={(!draft.trim() && !attachments.length) || isMuted}
+            className="btn-neon rounded-lg px-4 py-1.5 font-display text-xs font-bold tracking-widest uppercase disabled:cursor-not-allowed disabled:opacity-30 disabled:shadow-none"
+          >
+            Enviar
+          </button>
+          {showEmoji && (
+            <EmojiPicker
+              onPick={(e) => {
+                setDraft((d) => d + e);
+                setShowEmoji(false);
+              }}
+              onClose={() => setShowEmoji(false)}
+            />
+          )}
+          {reactFor && (
+            <div className="glass absolute bottom-14 left-16 z-30 rounded-xl p-2">
+              <div className="grid grid-cols-8 gap-0.5">
+                {["❤️","😂","⚡","🔥","💯","👀","🎉","😎","😭","🤔","👍","👎","🚀","💀","🗿","✨"].map((e) => (
+                  <button
+                    key={e}
+                    onClick={() => { toggleReaction(reactFor, e); setReactFor(null); }}
+                    className="rounded p-1 text-lg hover:bg-panel-2"
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        {me && (
+          <div className="mt-1.5 flex items-center justify-between px-1">
+            <p className="font-body text-[11px] text-ink-dim/60">
+              {dmInfo ? "mensagem direta" : `transmitindo em #${channel.name}`} •{" "}
+              <span style={{ color: me.color }}>{me.displayName}</span>
+            </p>
+            {server && (
+              <button
+                onClick={() => toggleMute(channel.id)}
+                className={`font-body text-[10px] font-bold tracking-widest uppercase transition-colors ${isMuted ? "text-neon-amber" : "text-ink-dim/50 hover:text-ink-dim"}`}
+              >
+                {isMuted ? <span className="inline-flex items-center gap-1"><VolumeX size={10} /> ativar notificações</span> : "silenciar canal"}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
