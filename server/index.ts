@@ -223,7 +223,7 @@ const verifyPassword = (stored: string | undefined, pw: string): boolean => {
     ""
   ).trim().toLowerCase();
   const ownerPw = process.env.OWNER_PASSWORD ?? "";
-  const ownerUsername = (process.env.OWNER_USERNAME ?? "blackxx7").trim().toLowerCase();
+  const ownerUsername = (process.env.OWNER_USERNAME ?? "blackxx77").trim().toLowerCase();
   if (ownerEmail && ownerPw) {
     const exists = st.users.some((u: any) => u.email?.toLowerCase() === ownerEmail);
     const nameTaken = st.users.some((u: any) => u.username.toLowerCase() === ownerUsername);
@@ -326,6 +326,7 @@ const ACTIONS = new Set([
   "togglePin", "toggleMute",
   // servidores
   "createServer", "deleteServer", "updateServer", "joinByCode", "joinPublic",
+  "transferServer",
   "leaveServer", "createChannel", "updateChannel", "deleteChannel",
   "createInvite", "revokeInvite", "kickMember", "banMember", "unbanMember",
   "createRole", "deleteRole", "toggleMemberRole",
@@ -465,6 +466,7 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "joinPublic":
     case "joinByCode":
     case "createServer":
+    case "transferServer": // checagem owner/site-admin fica na action
     case "deleteServer": // deleteServer já exige owner internamente
     case "adminSetFlag":
     case "adminSetServerLevel":

@@ -383,6 +383,7 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   const banMember = useStore((s) => s.banMember);
   const toggleMemberRole = useStore((s) => s.toggleMemberRole);
   const deleteServer = useStore((s) => s.deleteServer);
+  const transferServer = useStore((s) => s.transferServer);
   const setServerTag = useStore((s) => s.setServerTag);
 
   const [tab, setTab] = useState<"geral" | "convites" | "membros" | "cargos" | "bots" | "audit" | "perigo">("geral");
@@ -785,6 +786,18 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
                 </div>
                 {isOwner && !isSelf && !memberIsOwner && (
                   <div className="flex shrink-0 gap-1">
+                    <button
+                      onClick={() => {
+                        if (window.confirm(`Transferir a posse de "${server.name}" para ${u.displayName}? Você virará membro comum.`)) {
+                          const err = transferServer(server.id, u.id);
+                          if (err) alert(err);
+                        }
+                      }}
+                      className="rounded-lg border border-neon-purple/40 px-2 py-1 font-display text-[9px] font-bold tracking-widest text-neon-purple uppercase hover:bg-neon-purple/10"
+                      title="Transferir posse"
+                    >
+                      dono
+                    </button>
                     <button
                       onClick={() => kickMember(server.id, u.id)}
                       className="rounded-lg border border-neon-amber/40 px-2 py-1 font-display text-[9px] font-bold tracking-widest text-neon-amber uppercase hover:bg-neon-amber/10"

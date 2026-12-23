@@ -136,6 +136,7 @@ export type State = {
   // servidores
   createServer: (name: string, opts?: { public?: boolean; banner?: string; background?: string; description?: string; logo?: string | null }) => string;
   deleteServer: (id: string) => void;
+  transferServer: (id: string, newOwnerId: string) => string | null;
   updateServer: (id: string, patch: Partial<Server>) => void;
   joinByCode: (code: string) => string | null;
   joinPublic: (id: string) => void;
@@ -849,6 +850,36 @@ export function coreCreator(set: any, get: any) {
             channels: s.channels.filter((c) => c.serverId !== id),
             messages: Object.fromEntries(Object.entries(s.messages).filter(([k]) => !chIds.has(k))),
           }));
+        },
+
+        /* transfere posse — dono do servidor OU owner/dev do site */
+        transferServer: (id, newOwnerId) => {
+          const { sessionId, users, servers } = get();
+          if (!sessionId) return "sessão inválida";
+          const srv = servers.find((s) => s.id === id);
+          if (!srv) return "servidor não encontrado";
+          const me = users.find((u) => u.id === sessionId);
+          const isSiteAdmin = !!me?.isOwner || !!me?.isDev;
+          if (srv.ownerId !== sessionId && !isSiteAdmin) return "sem permissão";
+          if (!srv.memberIds.includes(newOwnerId)) return "novo dono precisa ser membro";
+          if (newOwnerId === srv.ownerId) return "já é o dono";
+          set((s) => ({
+            servers: s.servers.map((x) =>
+              x.id === id
+                ? {
+                    ...x,
+                    ownerId: newOwnerId,
+                    memberRoles: {
+                      ...x.memberRoles,
+                      // garante cargo ADMIN pro novo dono e pro antigo (se era outro)
+                      [newOwnerId]: [...new Set([...(x.memberRoles[newOwnerId] ?? []), x.roles.find((r) => r.name === "ADMIN")?.id ?? ""])].filter(Boolean),
+                    },
+                  }
+                : x
+            ),
+          }));
+          audit(id, sessionId, "TRANSFER", `transferiu posse para ${users.find((u) => u.id === newOwnerId)?.displayName ?? newOwnerId}`);
+          return null;
         },
 
         updateServer: (id, patch) => {

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore, hasPerm } from "@/lib/store";
 import { api, setToken } from "@/lib/api";
 import { refreshFromServer } from "@/lib/sync";
 import { Compass, Menu, Plus, Volume2 } from "lucide-react";
+import BoostEffects from "./BoostEffects";
 import ServerRail, { useSessionServers } from "./ServerRail";
 import ChannelSidebar from "./ChannelSidebar";
 import ConversationList from "./ConversationList";
@@ -60,6 +61,9 @@ export default function ChatApp() {
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
   const [activeDmId, setActiveDmId] = useState<string | null>(null);
   const [chanOpen, setChanOpen] = useState(false);
+  const [boostFx, setBoostFx] = useState<{ id: string; name: string; prev: number; lvl: number } | null>(null);
+  const lastBoostSeen = useRef<Record<string, { level: number; impulse: number }>>({});
+  const allUsers = useStore((s) => s.users);
   const [showMembers, setShowMembers] = useState(true);
   const [modal, setModal] = useState<ModalKind>(null);
   const [editChannel, setEditChannel] = useState<Channel | null>(null);
@@ -93,6 +97,21 @@ export default function ChatApp() {
   const voiceCh = voiceChannelId ? channels.find((c) => c.id === voiceChannelId) ?? null : null;
   const voiceSrv = voiceCh ? servers.find((s) => s.id === voiceCh.serverId) ?? null : null;
   const voiceFull = !!(voiceCh && view === "server" && activeChannel?.id === voiceCh.id);
+
+  // detecta boost/level-up do servidor ativo → dispara efeito full-screen
+  useEffect(() => {
+    if (!activeServer) return;
+    const cur = { level: activeServer.level ?? 0, impulse: activeServer.impulse ?? 0 };
+    const prev = lastBoostSeen.current[activeServer.id];
+    lastBoostSeen.current[activeServer.id] = cur;
+    if (!prev) return;
+    const grew = cur.level > prev.level || (cur.level === prev.level && cur.impulse > prev.impulse);
+    if (!grew || boostFx) return;
+    const lastBoost = [...(activeServer.audit ?? [])].reverse().find((a) => a.action === "BOOST");
+    const name = allUsers.find((u) => u.id === lastBoost?.actorId)?.displayName ?? "alguém";
+    setBoostFx({ id: `${activeServer.id}-${Date.now()}`, name, prev: prev.level, lvl: cur.level });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeServer?.level, activeServer?.impulse, activeServer?.id]);
 
   useEffect(() => {
     if (activeServer && !serverChannels.some((c) => c.id === activeChannelId)) {
@@ -341,6 +360,18 @@ export default function ChatApp() {
           />
         )}
       </div>
+
+      {/* efeito de boost / level-up */}
+      {boostFx && activeServer && (
+        <BoostEffects
+          eventId={boostFx.id}
+          username={boostFx.name}
+          serverName={activeServer.name}
+          previousLevel={boostFx.prev}
+          newLevel={boostFx.lvl}
+          onDone={() => setBoostFx(null)}
+        />
+      )}
 
       {/* modais */}
       {modal === "server" && (

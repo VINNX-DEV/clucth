@@ -1,0 +1,81 @@
+﻿.boost-notification {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 24px;
+  min-width: 300px;
+  max-width: calc(100vw - 48px);
+  color: white;
+  background: rgba(20, 22, 30, 0.96);
+  border: 1px solid rgba(130, 110, 255, 0.5);
+  border-radius: 14px;
+  box-shadow: 0 0 35px rgba(115, 85, 255, 0.2);
+  animation: boostEnter 0.55s ease-out;
+}
+.boost-icon { font-size: 34px; color: #a78bfa; text-shadow: 0 0 18px #8b5cf6; }
+.boost-content strong { font-size: 12px; letter-spacing: 1.5px; color: #b9a5ff; }
+.boost-content p { margin: 6px 0; font-size: 13px; }
+.boost-content span { font-size: 12px; color: #a78bfa; }
+.boost-particle { margin-left: auto; font-size: 24px; color: #c4b5fd; }
+
+.level-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(9px);
+  animation: overlayEnter 0.4s ease;
+}
+.level-card {
+  position: relative;
+  overflow: hidden;
+  width: min(420px, calc(100% - 32px));
+  padding: 48px 24px;
+  text-align: center;
+  color: white;
+  background: linear-gradient(145deg, #19152c, #090a12);
+  border: 1px solid rgba(167, 139, 250, 0.6);
+  border-radius: 22px;
+  box-shadow: 0 0 70px rgba(139, 92, 246, 0.3);
+  animation: levelEnter 0.75s cubic-bezier(.2,.9,.3,1.2);
+}
+.level-glow {
+  position: absolute;
+  width: 220px; height: 220px;
+  top: -130px; left: calc(50% - 110px);
+  background: #8b5cf6;
+  filter: blur(90px);
+  opacity: 0.7;
+}
+.level-caption { position: relative; font-size: 11px; letter-spacing: 4px; color: #c4b5fd; }
+.level-number {
+  position: relative;
+  margin: 18px 0;
+  font-size: 110px; line-height: 1; font-weight: 900;
+  color: white;
+  text-shadow: 0 0 35px #8b5cf6;
+  animation: levelPulse 1.5s infinite alternate;
+}
+.level-card h2 { position: relative; margin: 12px 0; font-size: 23px; letter-spacing: 2px; }
+.level-card p { position: relative; color: #b9b5c9; font-size: 14px; }
+.level-boosts {
+  position: relative;
+  display: inline-block;
+  margin-top: 15px;
+  padding: 8px 16px;
+  border: 1px solid #8b5cf6;
+  border-radius: 30px;
+  color: #c4b5fd;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+@keyframes boostEnter { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes overlayEnter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes levelEnter { from { opacity: 0; transform: scale(0.65) translateY(30px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes levelPulse { from { transform: scale(1); } to { transform: scale(1.08); } }

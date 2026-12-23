@@ -1,70 +1,166 @@
-# Clutch Bot API v1
+# Clutch Bot API — v1
 
-API REST para bots do Clutch. Todo tráfego é JSON sobre HTTPS.
+Guia completo para criar e programar bots no Clutch. Qualquer linguagem que faça
+requisições HTTP serve (Python, JavaScript, C#, Go, etc.).
 
-## Autenticação
+---
 
-Dois tipos de token (header `Authorization: Bearer <token>`):
+## 1. O que é um bot?
 
-- **Token de usuário** — vem do login (`POST /api/login`). Gerencia bots e usa todas as actions.
-- **Token de bot** — criado via `POST /api/bots`. Bots só podem usar um conjunto restrito de actions.
+Um bot é uma conta especial (`isBot`) que **não faz login pela tela** — ela age
+via API usando um **token único**. O bot aparece como membro real dos servidores,
+pode ter cargo próprio com permissões e mandar mensagens.
 
-## Gerenciamento de bots (token de usuário)
+## 2. Passo a passo — criar seu primeiro bot
+
+### Passo 1 — Crie o bot
+
+No Clutch, abra **Configurações do servidor → aba Bots** (visível para quem tem
+`manageServer`) ou o **Portal do Desenvolvedor → Bots**:
+
+1. Digite o nome do bot (ex: `Moderador`)
+2. Opcional: bio e avatar
+3. Opcional: marque as **permissões** que o bot terá — elas viram um cargo
+   `BOT-<nome>` criado automaticamente em cada servidor onde ele entrar
+4. Clique em **Criar**
+
+A tela mostra o **token** uma única vez. Guarde — se perder, regenere na lista.
+
+### Passo 2 — Adicione o bot a um servidor
+
+Na mesma aba Bots, em "Meus bots — adicionar", clique em **adicionar** no bot.
+Ele entra como membro com o cargo de permissões configurado.
+
+### Passo 3 — Autentique suas requisições
+
+Toda chamada leva o header:
+
+```
+Authorization: Bearer <TOKEN_DO_BOT>
+Content-Type: application/json
+```
+
+Base URL de produção:
+
+```
+https://clucth.onrender.com
+```
+
+### Passo 4 — Mande a primeira mensagem
+
+```
+POST /api/action
+{ "name": "sendMessage", "args": ["<ID_DO_CANAL>", "Olá, mundo! 🤖"] }
+```
+
+Pronto — o bot postou no canal.
+
+## 3. Endpoints REST
+
+### Bots (sessão de usuário)
 
 | Método | Rota | Descrição |
 |---|---|---|
-| `POST` | `/api/bots` | Cria um bot. Body: `{ "name": "MeuBot" }`. Retorna `{ bot, token }` — **o token só aparece aqui**. |
-| `GET` | `/api/bots` | Lista os bots que você criou, com os servidores de cada um. |
-| `POST` | `/api/bots/:id/token` | Revoga tokens antigos e gera um novo. |
-| `POST` | `/api/bots/:id/servers` | Adiciona o bot a um servidor. Body: `{ "serverId": "..." }`. Você precisa ser membro do servidor (ou ter `manageServer`). |
-| `DELETE` | `/api/bots/:id/servers/:serverId` | Remove o bot do servidor. |
-| `DELETE` | `/api/bots/:id` | Exclui o bot permanentemente. |
+| `POST` | `/api/bots` | Cria bot. Body: `{ name, bio?, avatar?, permissions? }` → retorna `{ bot, token }` |
+| `GET` | `/api/bots` | Lista seus bots + servidores onde estão |
+| `POST` | `/api/bots/:id/token` | Regenera o token (o antigo morre) |
+| `POST` | `/api/bots/:id/servers` | Adiciona a servidor. Body: `{ serverId }` |
+| `DELETE` | `/api/bots/:id/servers/:serverId` | Remove do servidor |
+| `DELETE` | `/api/bots/:id` | Exclui o bot permanentemente |
 
-## Adicionando o bot pela interface
+### Actions (token do bot)
 
-Configurações do servidor → aba **Bots** (quem tem `manageServer`): criar bot, copiar token, adicionar/remover do servidor.
-
-## Ações do bot (token de bot)
-
-`POST /api/action` com `{ "name": "...", "args": [...] }`. Bots só podem:
+`POST /api/action` — body `{ name, args }`. Autenticação pelo token do bot.
 
 | Action | Args | Descrição |
 |---|---|---|
-| `sendMessage` | `[channelId, content, opts?]` | Envia mensagem no canal (bot precisa ser membro do servidor). `opts`: `{ replyTo, attachments }`. |
-| `toggleReaction` | `[messageId, emoji]` | Reage/remove reação em mensagem. |
-| `editMessage` | `[messageId, content]` | Edita mensagem própria. |
-| `deleteMessage` | `[messageId]` | Apaga mensagem própria. |
+| `sendMessage` | `[channelId, content, opts?]` | Envia mensagem. `opts`: `{ replyTo?, attachments?, id? }` |
+| `editMessage` | `[messageId, content]` | Edita mensagem do próprio bot |
+| `deleteMessage` | `[messageId]` | Apaga mensagem do próprio bot |
+| `toggleReaction` | `[messageId, emoji]` | Reage com emoji |
 
-Qualquer outra action retorna `403`.
+**Bloqueado para bots** (retorna 403): tudo que não está na tabela — incluindo
+`kickMember`, `banMember`, `createServer`, `deleteServer`, `updateServer`,
+`createChannel`, `manageRoles` etc. **Exceção:** se o bot tiver cargo com
+`administrator` no servidor, ele pode executar qualquer ação *naquele servidor*
+(a autorização continua valendo — ele só age onde é membro e não banido).
 
-## Ler dados
+Menções funcionam normal: `@usuario`, `@everyone` (se o cargo tiver
+`mentionEveryone`), replies via `opts.replyTo`.
 
-`GET /api/state` com o token do bot retorna o estado completo (usuários sem senha, canais, mensagens, servidores). Use para descobrir `channelId`s e `serverId`s.
+## 4. Exemplos de código
 
-## Exemplo
+### JavaScript / Node (fetch nativo)
 
-```bash
-# 1. criar bot
-curl -X POST https://SEU-DOMINIO/api/bots \
-  -H "Authorization: Bearer TOKEN_USUARIO" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"BoasVindas"}'
+```js
+const API = "https://clucth.onrender.com";
+const TOKEN = "TOKEN_DO_BOT";
+const CHANNEL_ID = "ID_DO_CANAL";
 
-# 2. adicionar ao servidor
-curl -X POST https://SEU-DOMINIO/api/bots/BOT_ID/servers \
-  -H "Authorization: Bearer TOKEN_USUARIO" \
-  -H "Content-Type: application/json" \
-  -d '{"serverId":"srv_..."}'
+async function send(content) {
+  const res = await fetch(`${API}/api/action`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${TOKEN}`,
+    },
+    body: JSON.stringify({ name: "sendMessage", args: [CHANNEL_ID, content] }),
+  });
+  return res.json(); // { ok: true } ou { ok: false, error: "..." }
+}
 
-# 3. bot manda mensagem
-curl -X POST https://SEU-DOMINIO/api/action \
-  -H "Authorization: Bearer TOKEN_DO_BOT" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"sendMessage","args":["canal_id","Olá! Eu sou um bot 🤖"]}'
+await send("Bot online! ✅");
 ```
 
-## Rate limits
+### Python (requests)
 
-- `/api/action`: 120 ações/min por usuário/bot
-- `POST /api/bots`: 10 criações/min por usuário
-- Login/register têm limites próprios por IP
+```python
+import requests
+
+API = "https://clucth.onrender.com"
+TOKEN = "TOKEN_DO_BOT"
+CHANNEL_ID = "ID_DO_CANAL"
+
+def send(content):
+    r = requests.post(
+        f"{API}/api/action",
+        headers={"Authorization": f"Bearer {TOKEN}"},
+        json={"name": "sendMessage", "args": [CHANNEL_ID, content]},
+    )
+    return r.json()
+
+send("Bot online! ✅")
+```
+
+### curl
+
+```bash
+curl -X POST https://clucth.onrender.com/api/action \
+  -H "Authorization: Bearer TOKEN_DO_BOT" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"sendMessage","args":["ID_DO_CANAL","Olá do curl!"]}'
+```
+
+## 5. Como descobrir IDs
+
+- **Channel ID / Server ID / User ID**: abra as ferramentas do desenvolvedor
+  do navegador ou consulte o estado — os IDs aparecem em `id` dos objetos
+  (canais têm `id` tipo `xxxx-yyyy`, servidores idem).
+- **Seu user ID**: Perfil → Portal do Desenvolvedor → Minha conta.
+
+## 6. Erros comuns
+
+| HTTP | Erro | Causa |
+|---|---|---|
+| 401 | `não autenticado` | Token errado/expirado — regere em Bots → token |
+| 403 | `sem permissão para essa ação` | Bot não é membro do servidor ou ação não autorizada |
+| 403 | `bots só podem enviar mensagens e reagir` | Ação fora do conjunto de bot sem cargo admin |
+| 429 | `muitas ações` | Rate limit: 120 ações/min por conta |
+
+## 7. Boas práticas
+
+- **Nunca commite o token** em repositório público — use variáveis de ambiente.
+- Mensagens longas: divida ou use `replyTo` para respostas em thread visual.
+- Para bots que ficam online 24/7, prefira uma máquina sempre ligada ou
+  serverless com cron — o Clutch não executa seu código, só recebe as chamadas.
+- Reações são baratas e não poluem o chat — use para confirmações.
