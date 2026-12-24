@@ -1,6 +1,6 @@
 "use client";
 
-import { Compass, Globe, MessageCircle, Phone, Plus } from "lucide-react";
+import { Compass, Globe, MessageCircle, Phone, Plus, ShoppingBag } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { Server } from "@/lib/types";
 
@@ -12,6 +12,7 @@ export default function ServerRail({
   onCreate,
   onOpenDm,
   onOpenDiscover,
+  onOpenStore,
 }: {
   servers: Server[];
   activeId: string | null;
@@ -20,6 +21,7 @@ export default function ServerRail({
   onCreate: () => void;
   onOpenDm: () => void;
   onOpenDiscover: () => void;
+  onOpenStore?: () => void;
 }) {
   const voicePresence = useStore((s) => s.voicePresence ?? {});
   const channels = useStore((s) => s.channels);
@@ -44,6 +46,15 @@ export default function ServerRail({
       >
         <Compass size={22} strokeWidth={2.2} />
       </button>
+      {onOpenStore && (
+        <button
+          onClick={onOpenStore}
+          title="Loja — Clutch Coins"
+          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-panel-2 text-ink-dim border border-edge transition-all hover:border-neon-amber/60 hover:text-neon-amber"
+        >
+          <ShoppingBag size={22} strokeWidth={2.2} />
+        </button>
+      )}
 
       <div className="my-1 h-px w-8 bg-edge" />
 

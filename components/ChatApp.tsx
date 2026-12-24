@@ -232,6 +232,7 @@ export default function ChatApp() {
           onCreate={() => setModal("server")}
           onOpenDm={openDmView}
           onOpenDiscover={() => setModal("discover")}
+          onOpenStore={() => setShowStore(true)}
         />
 
         {view === "dm" ? (

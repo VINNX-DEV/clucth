@@ -840,7 +840,9 @@ export function coreCreator(set: any, get: any) {
           const target = users.find((u) => u.id === toId);
           if (!target) return "Usuário não encontrado";
           if ((get().blockedIds[sessionId] ?? []).includes(toId)) return "Você bloqueou esse usuário";
-          if (!(get().friends[sessionId] ?? []).includes(toId)) return "só é possível presentear amigos";
+          const isFriend = (get().friends[sessionId] ?? []).includes(toId);
+          const hasDm = get().dms.some((d) => !d.name && d.memberIds.includes(sessionId) && d.memberIds.includes(toId));
+          if (!isFriend && !hasDm) return "só é possível presentear amigos ou contatos em DM";
           const gdef = giftMetaById(giftId);
           if (!gdef) return "presente inválido";
           if (gdef.vipOnly && !canUseAnimatedGifts(users.find((u) => u.id === sessionId))) {
