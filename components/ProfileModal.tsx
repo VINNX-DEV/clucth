@@ -39,7 +39,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const bannerRef = useRef<HTMLInputElement>(null);
 
   const onMediaFile = (file: File | undefined, cb: (dataUrl: string) => void) => {
-    if (!file || file.size > 8 * 1024 * 1024) return;
+    if (!file || file.size > 5 * 1024 * 1024) return;
     const reader = new FileReader();
     reader.onload = () => cb(String(reader.result));
     reader.readAsDataURL(file);
@@ -48,8 +48,8 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const onAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    // vídeo: usa direto como avatar animado
-    if (file.type.startsWith("video/")) {
+    // vídeo ou GIF: usa direto como avatar animado (canvas perderia a animação)
+    if (file.type.startsWith("video/") || file.type === "image/gif") {
       onMediaFile(file, setAvatar);
       return;
     }

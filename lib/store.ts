@@ -13,10 +13,18 @@ export const isVipActive = (user: State["users"][0]) => {
   return user.vip === true;
 };
 
+// storage seguro: vídeos/GIFs grandes podem estourar a cota do localStorage
+const safeStorage = {
+  getItem: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  setItem: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* cota cheia — estado segue em memória e sincroniza pelo servidor */ } },
+  removeItem: (k: string) => { try { localStorage.removeItem(k); } catch {} },
+};
+
 export const useStore = create<State>()(
   persist(coreCreator as any, {
       name: "clutch-store-v17",
       version: 2,
+      storage: safeStorage as any,
       migrate: (persisted: any) => {
         // v1 -> v2: friends/blockedIds eram arrays globais, agora são por usuário
         if (persisted && Array.isArray(persisted.friends)) persisted.friends = {};

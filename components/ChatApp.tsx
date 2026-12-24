@@ -17,6 +17,7 @@ import ProfileModal from "./ProfileModal";
 import UserBar from "./UserBar";
 import StoreModal from "./StoreModal";
 import BoostEffects from "./BoostEffects";
+import { UserPreviewHost } from "./UserPreview";
 import { wsUrl } from "@/lib/voice";
 import { OwnerPanelModal, DevPanelModal } from "./AdminPanels";
 import { Bell } from "lucide-react";
@@ -348,8 +349,11 @@ export default function ChatApp() {
       {editChannel && (
         <ChannelEditModal
           channel={editChannel}
+          roles={activeServer?.roles ?? []}
           onClose={() => setEditChannel(null)}
-          onSave={(name, topic) => updateChannel(editChannel.id, { name, topic })}
+          onSave={(name, topic, priv, allowedRoleIds) =>
+            updateChannel(editChannel.id, { name, topic, private: priv, allowedRoleIds })
+          }
           onDelete={() => deleteChannel(editChannel.id)}
         />
       )}
@@ -406,6 +410,7 @@ export default function ChatApp() {
         )}
       </div>
 
+      <UserPreviewHost />
       {boostFx && (
         <BoostEffects
           eventId={boostFx.id}

@@ -137,6 +137,8 @@ export type Channel = {
   type: "text" | "voice" | "forum";
   topic: string;
   createdAt: number;
+  private?: boolean; // canal privado — só cargos permitidos (ou dono) veem
+  allowedRoleIds?: string[]; // cargos com acesso quando private = true
 };
 
 export type DmChannel = {

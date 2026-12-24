@@ -234,24 +234,30 @@ export function CreateChannelModal({
 
 export function ChannelEditModal({
   channel,
+  roles = [],
   onClose,
   onSave,
   onDelete,
 }: {
   channel: Channel;
+  roles?: { id: string; name: string; color: string }[];
   onClose: () => void;
-  onSave: (name: string, topic: string) => void;
+  onSave: (name: string, topic: string, priv: boolean, allowedRoleIds: string[]) => void;
   onDelete: () => void;
 }) {
   const [name, setName] = useState(channel.name);
   const [topic, setTopic] = useState(channel.topic);
+  const [priv, setPriv] = useState(!!channel.private);
+  const [allowed, setAllowed] = useState<string[]>(channel.allowedRoleIds ?? []);
+  const toggleRole = (id: string) =>
+    setAllowed((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
   return (
     <Modal title={`Editar #${channel.name}`} onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (!name.trim()) return;
-          onSave(name.trim().toLowerCase().replace(/\s+/g, "-"), topic.trim());
+          onSave(name.trim().toLowerCase().replace(/\s+/g, "-"), topic.trim(), priv, allowed);
           onClose();
         }}
         className="space-y-4"
@@ -263,6 +269,36 @@ export function ChannelEditModal({
         <div>
           <label className={labelCls}>Tópico</label>
           <input className={inputCls} placeholder="sobre o que é esse canal" value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={100} />
+        </div>
+        <div className="rounded-xl border border-edge bg-abyss/40 p-3">
+          <label className="flex cursor-pointer items-center gap-2 font-body text-xs text-ink">
+            <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} className="accent-neon-cyan" />
+            Canal privado — só cargos permitidos (e o dono) veem
+          </label>
+          {priv && (
+            <div className="mt-2 space-y-1">
+              <p className="font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Cargos com acesso</p>
+              {roles.length === 0 ? (
+                <p className="font-body text-[11px] text-ink-dim/60">nenhum cargo criado ainda</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {roles.map((r) => (
+                    <button
+                      type="button"
+                      key={r.id}
+                      onClick={() => toggleRole(r.id)}
+                      className={`rounded-md border px-2 py-1 font-display text-[9px] font-bold tracking-widest uppercase transition-all ${
+                        allowed.includes(r.id) ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"
+                      }`}
+                      style={allowed.includes(r.id) ? { borderColor: r.color, color: r.color, background: `${r.color}22` } : undefined}
+                    >
+                      {r.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <button type="submit" className={btnCls}>Salvar</button>
         <button

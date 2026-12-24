@@ -270,7 +270,13 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     const ch = s.channels.find((c: any) => c.id === cid);
     if (ch) {
       const srv = srvById(ch.serverId);
-      return isMember(srv) && !srv.bannedIds.includes(uid) ? "ok" : "deny";
+      if (!isMember(srv) || srv.bannedIds.includes(uid)) return "deny";
+      if (ch.private && srv.ownerId !== uid) {
+        const myRoles = srv.memberRoles?.[uid] ?? [];
+        const allowed = (ch.allowedRoleIds ?? []).some((rid: string) => myRoles.includes(rid));
+        if (!allowed) return "deny";
+      }
+      return "ok";
     }
     const dm = s.dms.find((d: any) => d.id === cid);
     if (dm) return dm.memberIds.includes(uid) ? "ok" : "deny";
@@ -421,7 +427,7 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
 /* ---------- express ---------- */
 
 const app = express();
-app.use(express.json({ limit: "8mb" }));
+app.use(express.json({ limit: "25mb" }));
 
 const tokenOf = (req: express.Request) => {
   const h = req.headers.authorization;

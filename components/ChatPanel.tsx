@@ -11,6 +11,7 @@ import {
 import { BACKGROUNDS } from "@/lib/backgrounds";
 import { GIFTS } from "@/lib/gifts";
 import { Avatar } from "./Avatar";
+import { openUserPreview } from "./UserPreview";
 import EmojiPicker, { EmojiText } from "./EmojiPicker";
 
 const fmt = (ts: number) =>
@@ -416,7 +417,9 @@ export default function ChatPanel({
                       {fmt(msg.ts)}
                     </span>
                   ) : (
-                    <Avatar user={author} size={36} />
+                    <button onClick={() => openUserPreview(author.id, server?.id)} className="shrink-0" title={`Ver perfil de ${author.displayName}`}>
+                      <Avatar user={author} size={36} />
+                    </button>
                   )}
                   <div className="min-w-0 flex-1">
                     {replyMsg && (
@@ -436,13 +439,14 @@ export default function ChatPanel({
                           const nameColor = topRole?.color ?? author.color;
                           const roleEmoji = (server?.level ?? 0) >= 3 ? topRole?.emoji : undefined;
                           return (
-                            <span
-                              className="font-display text-sm font-bold"
+                            <button
+                              onClick={() => openUserPreview(author.id, server?.id)}
+                              className="font-display text-sm font-bold hover:underline"
                               style={{ color: nameColor, textShadow: `0 0 8px ${nameColor}66` }}
                             >
                               {author.displayName}
                               {roleEmoji && <span className="ml-1 text-sm">{roleEmoji}</span>}
-                            </span>
+                            </button>
                           );
                         })()}
                         {(() => {

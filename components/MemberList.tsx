@@ -3,6 +3,7 @@
 import { Gavel, LogOut, Zap } from "lucide-react";
 import { useStore, canModerate } from "@/lib/store";
 import { Avatar } from "./Avatar";
+import { openUserPreview } from "./UserPreview";
 import { RoleBadge } from "./RolesModal";
 import type { Server } from "@/lib/types";
 
@@ -42,9 +43,9 @@ export default function MemberList({ server }: { server: Server }) {
         className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-panel-2/70"
       >
         <button
-          onClick={() => sessionId && !isSelf && openDm(u.id)}
+          onClick={() => openUserPreview(u.id, server.id)}
           className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-          title={isSelf ? undefined : "Abrir DM"}
+          title="Ver perfil"
         >
           <Avatar user={u} size={30} />
           <div className="min-w-0">

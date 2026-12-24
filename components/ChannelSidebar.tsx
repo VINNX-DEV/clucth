@@ -61,8 +61,15 @@ export default function ChannelSidebar({
   const maxed = (server.level ?? 0) >= 3 && (server.impulse ?? 0) >= lvl.impulseMax;
   const canBoost = !maxed && (me?.impulse ?? 0) >= BOOST_COST;
 
+  // canal privado: só dono ou quem tem um dos cargos permitidos vê
+  const canSee = (c: Channel) => {
+    if (!c.private) return true;
+    if (server.ownerId === sessionId) return true;
+    const myRoles = server.memberRoles[sessionId ?? ""] ?? [];
+    return (c.allowedRoleIds ?? []).some((rid) => myRoles.includes(rid));
+  };
   const groups: { type: string; list: Channel[] }[] = (["text", "voice", "forum"] as const)
-    .map((t) => ({ type: t, list: channels.filter((c) => c.type === t) }))
+    .map((t) => ({ type: t, list: channels.filter((c) => c.type === t && canSee(c)) }))
     .filter((g) => g.list.length > 0);
 
   const fmtDate = (iso: string) =>
