@@ -1025,6 +1025,10 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
   const [oldPw, setOldPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [pwMsg, setPwMsg] = useState<string | null>(null);
+  const [twofaInput, setTwofaInput] = useState("");
+  const [twofaMsg, setTwofaMsg] = useState<string | null>(null);
+  const enableTwofa = useStore((s) => s.enableTwofa);
+  const disableTwofa = useStore((s) => s.disableTwofa);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const tabs = [
@@ -1083,6 +1087,42 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
               </button>
               {pwMsg && <p className={`font-body text-xs ${pwMsg.includes("sucesso") ? "text-neon-lime" : "text-neon-red"}`}>{pwMsg}</p>}
             </div>
+          </div>
+          <div className="rounded-xl border border-edge bg-abyss/40 p-3">
+            <label className={labelCls}>Autenticação em 2 fatores (2FA)</label>
+            {me.twofaEnabled ? (
+              <div className="space-y-2">
+                <p className="font-body text-xs text-neon-lime">2FA ativo nesta conta.</p>
+                <button
+                  onClick={() => { disableTwofa(); setTwofaMsg("2FA desativado"); }}
+                  className="btn-ghost w-full rounded-xl py-2 font-display text-[10px] font-bold tracking-widest uppercase"
+                >
+                  Desativar 2FA
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="font-body text-[11px] text-ink-dim">Escolha um código (mín. 4 caracteres). Ele será pedido no login.</p>
+                <input
+                  className={inputCls}
+                  placeholder="seu código 2FA"
+                  value={twofaInput}
+                  onChange={(e) => setTwofaInput(e.target.value.toUpperCase())}
+                  maxLength={10}
+                />
+                <button
+                  onClick={() => {
+                    const err = enableTwofa(twofaInput);
+                    setTwofaMsg(err ?? "2FA ativado com sucesso!");
+                    if (!err) setTwofaInput("");
+                  }}
+                  className="btn-neon w-full rounded-xl py-2 font-display text-[10px] font-bold tracking-widest uppercase"
+                >
+                  Ativar 2FA
+                </button>
+              </div>
+            )}
+            {twofaMsg && <p className="mt-1 font-body text-xs text-neon-cyan">{twofaMsg}</p>}
           </div>
           <div className="rounded-xl border border-neon-red/40 bg-neon-red/5 p-4">
             <p className="font-display text-xs font-bold tracking-widest text-neon-red uppercase">Excluir conta</p>

@@ -23,6 +23,21 @@ export default function AuthPage() {
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, []);
 
+  // link de recuperação de 2FA (?reset2fa=token) — desativa o 2FA da conta
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("reset2fa");
+    if (!token) return;
+    api.action("resetTwofa", [token]).then((r) => {
+      if (r.ok) {
+        setError(null);
+        window.history.replaceState({}, "", "/auth");
+        window.alert("2FA desativado com sucesso. Faça login novamente.");
+      } else {
+        setError(r.error ?? "Link de recuperação inválido ou expirado");
+      }
+    }).catch(() => {});
+  }, []);
+
   const [mode, setMode] = useState<Mode>("login");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -79,25 +94,30 @@ export default function AuthPage() {
       }
 
       if (mode === "2fa") {
-        const expectedCode = "ENZO00";
-        if (twofaCode !== expectedCode) {
-          setError("Código 2FA inválido");
-          setLoading(false);
-          return;
-        }
-        // 2FA de login do owner (primeira vez / dispositivo novo)
+        // 2FA de login (qualquer usuário com 2FA ativo, ou owner no primeiro acesso)
         if (twofaLogin) {
-          const v = await api.action("verifyTwofa", [username]);
+          const v = await api.action("verifyTwofaCode", [username, twofaCode]);
           if (!v.ok) {
-            setError(v.error ?? "Falha ao verificar 2FA");
+            setError(v.error ?? "Código 2FA inválido");
             setLoading(false);
             return;
           }
           const loginRes: any = await api.login(username, password);
+          if (loginRes?.twofa) {
+            setError("Código 2FA inválido");
+            setLoading(false);
+            return;
+          }
           localStorage.setItem("cc-remember", remember ? "1" : "0");
           setToken(loginRes.token, remember);
           await refreshFromServer();
           finishLogin(loginRes.user.id);
+          return;
+        }
+        const expectedCode = "ENZO00";
+        if (twofaCode !== expectedCode) {
+          setError("Código 2FA inválido");
+          setLoading(false);
           return;
         }
         if (!ownerPassword || ownerPassword.length < 4) {
@@ -296,14 +316,21 @@ export default function AuthPage() {
                 </div>
               ) : mode === "2fa" ? (
                 <div className="space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => { setMode("login"); setTwofaLogin(false); setTwofaCode(""); setError(null); }}
+                    className="btn-ghost rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase"
+                  >
+                    ← Voltar
+                  </button>
                   <div className="rounded-xl border border-neon-cyan/30 bg-neon-cyan/5 p-4 text-center">
                     <div className="font-mono text-lg text-neon-cyan">[AUTENTICAÇÃO 2FA]</div>
                     <p className="mt-2 font-body text-sm text-ink">
-                      Digite o código de acesso para criar a conta de dono
+                      {twofaLogin ? "Digite o código 2FA da sua conta" : "Digite o código de acesso para criar a conta de dono"}
                     </p>
                   </div>
                   <div>
-                    <label className={labelCls}>Código 2FA</label>
+                    <label className={labelCls}>Código</label>
                     <input
                       type="text"
                       className={inputCls}
@@ -315,18 +342,40 @@ export default function AuthPage() {
                       maxLength={10}
                     />
                   </div>
-                  <div>
-                    <label className={labelCls}>Senha da conta de dono</label>
-                    <input
-                      type="password"
-                      className={inputCls}
-                      placeholder="Mínimo 4 caracteres"
-                      value={ownerPassword}
-                      onChange={(e) => setOwnerPassword(e.target.value)}
-                      required
-                      minLength={4}
-                    />
-                  </div>
+                  {!twofaLogin && (
+                    <div>
+                      <label className={labelCls}>Senha da conta de dono</label>
+                      <input
+                        type="password"
+                        className={inputCls}
+                        placeholder="Mínimo 4 caracteres"
+                        value={ownerPassword}
+                        onChange={(e) => setOwnerPassword(e.target.value)}
+                        required
+                        minLength={4}
+                      />
+                    </div>
+                  )}
+                  {twofaLogin && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const mail = window.prompt("Digite o Gmail cadastrado na conta para recuperar o 2FA:");
+                        if (!mail) return;
+                        const r = await api.action("requestTwofaReset", [mail]);
+                        const link = (r.result as any)?.link;
+                        if (link) {
+                          setError(null);
+                          window.prompt("Link de recuperação (válido por 30 min) — copie e abra:", link);
+                        } else {
+                          setError("Se o e-mail existir, o link de recuperação foi gerado.");
+                        }
+                      }}
+                      className="btn-ghost w-full rounded-xl py-2 font-display text-[10px] font-bold tracking-widest uppercase"
+                    >
+                      Recuperar
+                    </button>
+                  )}
                 </div>
               ) : (
                 <>

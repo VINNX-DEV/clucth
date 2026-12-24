@@ -65,6 +65,8 @@ export type User = {
   clutchPassUntil?: number | null; // Clutch Pass ativo até
   profileFont?: string | null; // fonte especial do perfil (VIP Ouro+)
   twofaVerified?: boolean; // 2FA do owner confirmado
+  twofaEnabled?: boolean; // 2FA ativo na conta
+  twofaCode?: string | null; // código 2FA do usuário
   activeTag?: string | null; // serverId da tag de clã equipada (global — aparece em qualquer servidor)
 };
 

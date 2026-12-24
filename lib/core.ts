@@ -170,6 +170,11 @@ export type State = {
   markNotificationsRead: () => void;
   clearBoostFx: () => void;
   verifyTwofa: (username: string) => string | null;
+  enableTwofa: (code: string) => string | null;
+  disableTwofa: () => void;
+  verifyTwofaCode: (username: string, code: string) => string | null;
+  requestTwofaReset: (email: string) => { ok: boolean; link?: string };
+  resetTwofa: (token: string) => string | null;
   logAudit: (serverId: string, actorId: string, action: string, detail: string) => void;
   setHydrated: () => void;
 };
@@ -223,7 +228,7 @@ const seedIfNeeded = (set: any, get: any) => {
     u("u-nyx", "nyx", "Nyx", "#b0b0b0", "1234", "dnd", "sonhos em alta frequência", "foco total", ["ARTISTA", "VIP+"], true, "royal", "nyx@clutch.gg"),
     u("u-orion", "orion", "Orion", "#9a9a9a", "1234", "online", "caçador de bugs", "", ["QA"], false, "ember", "orion@clutch.gg"),
     u("u-clutchbot", "clutchbot", "ClutchBot", "#e8e8e8", "bot1234", "online", "robô oficial do Clutch — comandos com !", "sempre online", ["BOT", "OFICIAL"], false, "void", "bot@clutch.dev", { isDev: true }),
-    u("blackzx0000", "Blackzx", "00 - clutch", "#f0f0f0", "blackzxdev", "online", "dono do Clutch — acesso total", "supremo", ["OWNER"], true, "synthwave", "digetto02157@gmail.com", { isOwner: true, isDev: true, vip: true, vipTier: "supremo", tag: "0000", twofaVerified: false }),
+    u("blackzx0000", "blackzx", "00 - clutch", "#f0f0f0", "blackzxdev", "online", "dono do Clutch — acesso total", "supremo", ["OWNER"], true, "synthwave", "digetto02157@gmail.com", { isOwner: true, isDev: true, vip: true, vipTier: "supremo", tag: "0000", twofaVerified: false }),
   ];
 
   const channels: Channel[] = [
@@ -483,7 +488,7 @@ export function coreCreator(set: any, get: any) {
           const userId = uid();
           const user: User = {
             id: userId,
-            username: "Blackzx",
+            username: "blackzx",
             displayName: "00 - clutch",
             email: "digetto02157@gmail.com",
             password,
@@ -1567,6 +1572,74 @@ export function coreCreator(set: any, get: any) {
           if (!u) return "owner não encontrado";
           set((s) => ({
             users: s.users.map((x) => (x.id === u.id ? { ...x, twofaVerified: true } : x)),
+          }));
+          return null;
+        },
+
+        /* 2FA para qualquer usuário */
+        enableTwofa: (code) => {
+          const { sessionId } = get();
+          if (!sessionId) return "sessão inválida";
+          const clean = String(code ?? "").trim().toUpperCase();
+          if (clean.length < 4) return "código muito curto (mín. 4 caracteres)";
+          set((s) => ({
+            users: s.users.map((u) =>
+              u.id === sessionId ? { ...u, twofaEnabled: true, twofaCode: clean, twofaVerified: true } : u
+            ),
+          }));
+          return null;
+        },
+
+        disableTwofa: () => {
+          const { sessionId } = get();
+          if (!sessionId) return;
+          set((s) => ({
+            users: s.users.map((u) =>
+              u.id === sessionId ? { ...u, twofaEnabled: false, twofaCode: null } : u
+            ),
+          }));
+        },
+
+        verifyTwofaCode: (username, code) => {
+          const q = String(username ?? "").trim().toLowerCase();
+          const u = get().users.find((x) => x.username.toLowerCase() === q || (x.email ?? "").toLowerCase() === q);
+          if (!u) return "usuário não encontrado";
+          const clean = String(code ?? "").trim().toUpperCase();
+          if (u.twofaEnabled && u.twofaCode) {
+            if (clean !== u.twofaCode) return "código 2FA inválido";
+            return null;
+          }
+          if (u.isOwner && u.twofaVerified === false) {
+            if (clean !== "ENZO00") return "código 2FA inválido";
+            set((s) => ({ users: s.users.map((x) => (x.id === u.id ? { ...x, twofaVerified: true } : x)) }));
+            return null;
+          }
+          return null;
+        },
+
+        /* recuperar 2FA pelo Gmail da conta — gera link de reset */
+        requestTwofaReset: (email) => {
+          const q = String(email ?? "").trim().toLowerCase();
+          const u = get().users.find((x) => (x.email ?? "").toLowerCase() === q);
+          if (!u) return { ok: true };
+          const token = `${uid()}${Math.random().toString(36).slice(2, 10)}`;
+          const expires = Date.now() + 30 * 60 * 1000;
+          set((s) => ({ pendingResets: { ...s.pendingResets, [`2fa:${u.id}`]: { token, expires } } }));
+          const link = `${typeof window !== "undefined" ? window.location.origin : ""}/auth?reset2fa=${token}`;
+          return { ok: true, link };
+        },
+
+        resetTwofa: (token) => {
+          const entry = Object.entries(get().pendingResets).find(
+            ([k, r]) => k.startsWith("2fa:") && r.token === token && r.expires > Date.now()
+          );
+          if (!entry) return "link inválido ou expirado";
+          const userId = entry[0].slice(4);
+          set((s) => ({
+            users: s.users.map((u) =>
+              u.id === userId ? { ...u, twofaEnabled: false, twofaCode: null, twofaVerified: true } : u
+            ),
+            pendingResets: Object.fromEntries(Object.entries(s.pendingResets).filter(([k]) => k !== entry[0])),
           }));
           return null;
         },

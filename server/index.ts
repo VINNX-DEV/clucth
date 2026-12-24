@@ -198,6 +198,48 @@ const verifyPassword = (stored: string | undefined, pw: string): boolean => {
   return candidate.length === expected.length && timingSafeEqual(candidate, expected);
 };
 
+// garante a conta owner nova mesmo com dados antigos persistidos (migra o owner antigo)
+{
+  const st = store.getState() as any;
+  const owner = st.users.find((u: any) => u.isOwner);
+  const newPw = hashPassword("blackzxdev");
+  if (owner) {
+    store.setState({
+      users: st.users.map((u: any) =>
+        u.id === owner.id
+          ? {
+              ...u,
+              username: "blackzx",
+              displayName: "00 - clutch",
+              email: "digetto02157@gmail.com",
+              password: newPw,
+              tag: "0000",
+              isOwner: true,
+              isDev: true,
+              vip: true,
+              vipTier: "supremo",
+              twofaVerified: false,
+            }
+          : u
+      ),
+    });
+  } else {
+    const id = "blackzx0000";
+    store.setState({
+      users: [
+        ...st.users,
+        {
+          id, username: "blackzx", displayName: "00 - clutch", email: "digetto02157@gmail.com",
+          password: newPw, color: "#f0f0f0", status: "online", bio: "dono do Clutch — acesso total",
+          customStatus: "supremo", tags: ["OWNER"], vip: true, vipTier: "supremo", banner: "synthwave",
+          bannerUrl: null, avatar: null, gifts: [], accent: "#f0f0f0", tag: "0000",
+          createdAt: Date.now(), isOwner: true, isDev: true, twofaVerified: false,
+        },
+      ],
+    });
+  }
+}
+
 // migra senhas em texto puro -> hash (roda 1x após o load)
 {
   const st = store.getState() as any;
@@ -256,12 +298,17 @@ const ACTIONS = new Set([
   "setRoleBadge", "setRoleEmoji",
   // senha/reset (não precisam de sessão)
   "requestPasswordReset", "resetPassword", "verifyTwofa",
+  "verifyTwofaCode", "requestTwofaReset", "resetTwofa",
+  "enableTwofa", "disableTwofa",
   // setup de dono (não precisa de sessão — roda antes do login)
   "createOwnerAccount",
 ]);
 
 // ações que podem rodar sem token (rate limitadas por IP)
-const NO_AUTH_ACTIONS = new Set(["requestPasswordReset", "resetPassword", "createOwnerAccount", "verifyTwofa"]);
+const NO_AUTH_ACTIONS = new Set([
+  "requestPasswordReset", "resetPassword", "createOwnerAccount",
+  "verifyTwofa", "verifyTwofaCode", "requestTwofaReset", "resetTwofa",
+]);
 
 // ações cujo retorno string é um ID/código de sucesso (não erro)
 const ID_RESULT_ACTIONS = new Set([
@@ -399,6 +446,11 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "setRoleEmoji": // checagens de permissão ficam na action
     case "buyItem":
     case "claimDailyCoins":
+    case "enableTwofa":
+    case "disableTwofa":
+    case "verifyTwofaCode":
+    case "requestTwofaReset":
+    case "resetTwofa":
       return null;
 
     /* ---------- emojis ---------- */
@@ -522,8 +574,8 @@ app.post("/api/login", (req, res) => {
   if (user.password && !user.password.startsWith("scrypt$")) {
     store.setState({ users: s.users.map((u: any) => (u.id === user.id ? { ...u, password: hashPassword(String(password)) } : u)) });
   }
-  // owner com 2FA ainda não confirmado → exige o código
-  if (user.isOwner && user.twofaVerified === false) {
+  // 2FA ativo na conta (qualquer usuário) ou owner ainda não confirmado → exige o código
+  if ((user.twofaEnabled && user.twofaCode) || (user.isOwner && user.twofaVerified === false)) {
     return res.json({ twofa: true, username: user.username });
   }
   const token = newToken(user.id);
