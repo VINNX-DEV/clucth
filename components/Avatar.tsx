@@ -4,7 +4,8 @@ import "./effects.css";
 export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
   const ring = user.accent ?? user.color;
   const isVideo = !!user.avatar && user.avatar.startsWith("data:video");
-  const frameCls = user.frame ? `av-frame av-frame-${user.frame}` : "";
+  const KNOWN_FRAMES = ["neon", "fogo", "glitch", "ouro", "arcoiris"];
+  const frameCls = user.frame && KNOWN_FRAMES.includes(user.frame) ? `av-frame av-frame-${user.frame}` : "";
   if (user.avatar && isVideo) {
     return (
       <div className="relative shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size }}>

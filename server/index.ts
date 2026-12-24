@@ -505,7 +505,7 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
 /* ---------- express ---------- */
 
 const app = express();
-app.use(express.json({ limit: "25mb" }));
+app.use(express.json({ limit: "50mb" }));
 
 const tokenOf = (req: express.Request) => {
   const h = req.headers.authorization;
