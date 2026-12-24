@@ -504,6 +504,7 @@ export function coreCreator(set: any, get: any) {
             createdAt,
             isOwner: true,
             isDev: true,
+            twofaVerified: true,
           };
           set({ users: [...users, user], sessionId: userId });
 

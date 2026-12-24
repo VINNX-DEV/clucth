@@ -113,7 +113,7 @@ export default function AuthPage() {
           return;
         }
         // Then log in with the new credentials to get token + session
-        const loginRes = await api.login("blackxx77", ownerPassword);
+        const loginRes: any = await api.login("Blackzx", ownerPassword);
         localStorage.setItem("cc-remember", remember ? "1" : "0");
         setToken(loginRes.token, remember);
         await refreshFromServer();
