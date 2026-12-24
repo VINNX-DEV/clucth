@@ -19,7 +19,7 @@ import StoreModal from "./StoreModal";
 import BoostEffects from "./BoostEffects";
 import { UserPreviewHost } from "./UserPreview";
 import { wsUrl } from "@/lib/voice";
-import { applyTheme, getTheme } from "@/lib/themes";
+import { applyTheme, getTheme, applyDensity, getDensity } from "@/lib/themes";
 import { OwnerPanelModal, DevPanelModal } from "./AdminPanels";
 import { Bell } from "lucide-react";
 import {
@@ -80,8 +80,8 @@ export default function ChatApp() {
   const unreadNotifs = myNotifs.filter((n) => !n.read).length;
   const setVoicePresenceAll = useStore((s) => s.setVoicePresenceAll);
 
-  // aplica o tema salvo ao abrir
-  useEffect(() => { applyTheme(getTheme()); }, []);
+  // aplica o tema e a densidade salvos ao abrir
+  useEffect(() => { applyTheme(getTheme()); applyDensity(getDensity()); }, []);
 
   // presença de voz global via WS (quem está em call / transmitindo tela)
   useEffect(() => {

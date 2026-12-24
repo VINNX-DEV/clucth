@@ -9,66 +9,31 @@
   box-shadow: 0 0 60px rgba(244, 114, 182, 0.15);
 }
 
-/* ---------- temas de UI (data-theme no <html>) ---------- */
-html[data-theme="mangekyou"] {
-  --color-void: #0a0010;
-  --color-abyss: #12001c;
-  --color-panel: #1a0a26;
-  --color-panel-2: #241034;
-  --color-edge: #3b1d52;
-  --color-neon-cyan: #ff1e3c;
-  --color-neon-pink: #8b5cf6;
-  --color-neon-purple: #c084fc;
-  --color-neon-lime: #ff4d6d;
-  --color-neon-amber: #f472b6;
+/* ---------- temas de UI: paleta aplicada via CSS vars inline (lib/themes.ts) ---------- */
+html[data-theme] .neon-bg {
+  background: var(--clutch-bg, #000);
 }
-html[data-theme="mangekyou"] .neon-bg {
-  background: radial-gradient(circle at 50% 40%, #2a0a3a 0%, #0a0010 70%);
+
+/* ---------- densidade da interface ---------- */
+html[data-density="compact"] {
+  --density-gap: 0.25rem;
+  --density-pad: 0.5rem;
+  --density-text: 0.9em;
 }
-html[data-theme="naruto"] {
-  --color-void: #0b1220;
-  --color-abyss: #101a2e;
-  --color-panel: #16223b;
-  --color-panel-2: #1e2f50;
-  --color-edge: #2f4670;
-  --color-neon-cyan: #3b82f6;
-  --color-neon-pink: #ff7a00;
-  --color-neon-purple: #fb923c;
-  --color-neon-lime: #60a5fa;
-  --color-neon-amber: #ffb347;
+html[data-density="comfortable"] {
+  --density-gap: 0.5rem;
+  --density-pad: 0.75rem;
+  --density-text: 1em;
 }
-html[data-theme="naruto"] .neon-bg {
-  background: linear-gradient(160deg, #0b1220 0%, #1a2740 60%, #3a2410 100%);
+html[data-density="expanded"] {
+  --density-gap: 0.75rem;
+  --density-pad: 1rem;
+  --density-text: 1.08em;
 }
-html[data-theme="cyberpunk"] {
-  --color-void: #0a0014;
-  --color-abyss: #12001e;
-  --color-panel: #1a0a2a;
-  --color-panel-2: #241038;
-  --color-edge: #43206b;
-  --color-neon-cyan: #00e5ff;
-  --color-neon-pink: #ff2bd6;
-  --color-neon-purple: #b967ff;
-  --color-neon-lime: #7df9ff;
-  --color-neon-amber: #ffd166;
-}
-html[data-theme="cyberpunk"] .neon-bg {
-  background: radial-gradient(circle at 20% 20%, #2a0a3a 0%, #0a0014 60%), radial-gradient(circle at 80% 80%, #0a2a3a 0%, transparent 60%);
-}
-html[data-theme="matrix"] {
-  --color-void: #000a00;
-  --color-abyss: #001200;
-  --color-panel: #001a00;
-  --color-panel-2: #002400;
-  --color-edge: #0b3b0b;
-  --color-neon-cyan: #22c55e;
-  --color-neon-pink: #86efac;
-  --color-neon-purple: #4ade80;
-  --color-neon-lime: #22c55e;
-  --color-neon-amber: #86efac;
-}
-html[data-theme="matrix"] .neon-bg {
-  background: linear-gradient(180deg, #000a00 0%, #001a00 100%);
+html[data-density] .msg-in {
+  padding-top: var(--density-gap);
+  padding-bottom: var(--density-gap);
+  font-size: var(--density-text);
 }
 
 @theme {

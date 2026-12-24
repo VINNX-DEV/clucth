@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useStore, publicId } from "@/lib/store";
 import { levelInfo } from "@/lib/levels";
 import { BANNERS } from "@/lib/banners";
-import { THEMES, applyTheme, getTheme, canUseTheme } from "@/lib/themes";
+import {
+  THEMES, applyTheme, getTheme, canUseTheme, allThemes, themeById,
+  getCustomThemes, saveCustomThemes, applyDensity, getDensity,
+} from "@/lib/themes";
 import { activeVipTier } from "@/lib/vip";
 import { BACKGROUNDS } from "@/lib/backgrounds";
 import { Globe, ImagePlus, VolumeX, X } from "lucide-react";
@@ -1034,6 +1037,7 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
   const disableTwofa = useStore((s) => s.disableTwofa);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [theme, setTheme] = useState(getTheme());
+  const [density, setDensity] = useState(getDensity());
 
   const tabs = [
     { id: "conta", label: "Conta" },
@@ -1178,31 +1182,109 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
           <div className="rounded-xl border border-edge bg-abyss/40 p-4">
             <p className="mb-2 font-body text-sm font-semibold text-ink">Tema</p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {THEMES.map((t) => {
+              {allThemes().map((t) => {
                 const tier = activeVipTier(me)?.id ?? null;
                 const locked = !canUseTheme(t.id, tier);
+                const p = t.palette;
                 return (
                 <button
                   key={t.id}
                   disabled={locked}
                   title={locked ? `🔒 Exclusivo VIP ${t.minTier}+` : t.desc}
                   onClick={() => { if (!locked) { applyTheme(t.id); setTheme(t.id); } }}
-                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-all ${
-                    locked ? "cursor-not-allowed border-neon-amber/40 bg-neon-amber/5 opacity-70" : theme === t.id ? "border-neon-cyan bg-neon-cyan/10" : "border-edge hover:border-neon-cyan/40"
+                  className={`group relative overflow-hidden rounded-xl border p-2 text-left transition-all ${
+                    locked ? "cursor-not-allowed border-neon-amber/40 opacity-70" : theme === t.id ? "border-neon-cyan ring-1 ring-neon-cyan/40" : "border-edge hover:border-neon-cyan/40"
                   }`}
                 >
-                  {locked && <span className="text-neon-amber">🔒</span>}
-                  <span className="flex gap-0.5">
-                    {t.swatch.map((c) => (
-                      <span key={c} className="h-4 w-4 rounded-full border border-white/10" style={{ background: c }} />
-                    ))}
+                  {/* preview do tema */}
+                  <span className="mb-2 flex h-14 w-full overflow-hidden rounded-lg" style={{ background: p.bg }}>
+                    <span className="flex w-1/4 flex-col gap-1 p-1" style={{ background: p.abyss }}>
+                      <span className="h-1.5 w-full rounded" style={{ background: p.cyan }} />
+                      <span className="h-1.5 w-3/4 rounded" style={{ background: p.edge }} />
+                      <span className="h-1.5 w-2/3 rounded" style={{ background: p.edge }} />
+                    </span>
+                    <span className="flex flex-1 flex-col gap-1 p-1.5" style={{ background: p.panel }}>
+                      <span className="h-1.5 w-1/2 rounded" style={{ background: p.pink }} />
+                      <span className="h-1.5 w-4/5 rounded" style={{ background: p.inkDim }} />
+                      <span className="h-1.5 w-3/5 rounded" style={{ background: p.inkDim }} />
+                      <span className="mt-auto h-2 w-1/3 rounded" style={{ background: p.purple }} />
+                    </span>
                   </span>
-                  <span className="min-w-0">
-                    <span className="block truncate font-body text-xs font-semibold text-ink">{t.label}</span>
-                    <span className="block truncate font-body text-[10px] text-ink-dim">{t.desc}</span>
+                  <span className="flex items-center gap-1.5">
+                    {locked && <span className="text-neon-amber">🔒</span>}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-body text-xs font-semibold text-ink">{t.label}</span>
+                      <span className="block truncate font-body text-[10px] text-ink-dim">{t.desc}</span>
+                    </span>
+                    {theme === t.id && <span className="font-display text-[9px] font-bold text-neon-cyan uppercase">ativo</span>}
                   </span>
                 </button>
               ); })}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                onClick={() => {
+                  const base = themeById(theme)?.palette ?? THEMES[0].palette;
+                  const id = `custom-${Date.now().toString(36)}`;
+                  const t = { id, label: "Tema personalizado", desc: "Criado por você", palette: { ...base }, custom: true };
+                  saveCustomThemes([...getCustomThemes(), t]);
+                  applyTheme(id);
+                  setTheme(id);
+                }}
+                className="btn-ghost rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase"
+              >
+                + Duplicar tema atual
+              </button>
+              <button
+                onClick={() => {
+                  const data = JSON.stringify(getCustomThemes(), null, 2);
+                  const blob = new Blob([data], { type: "application/json" });
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(blob);
+                  a.download = "clutch-temas.json";
+                  a.click();
+                  URL.revokeObjectURL(a.href);
+                }}
+                className="btn-ghost rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase"
+              >
+                Exportar temas
+              </button>
+              <label className="btn-ghost cursor-pointer rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase">
+                Importar temas
+                <input
+                  type="file"
+                  accept="application/json"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const r = new FileReader();
+                    r.onload = () => {
+                      try {
+                        const arr = JSON.parse(String(r.result));
+                        if (Array.isArray(arr)) saveCustomThemes([...getCustomThemes(), ...arr]);
+                      } catch {}
+                    };
+                    r.readAsText(f);
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+          <div className="rounded-xl border border-edge bg-abyss/40 p-4">
+            <p className="mb-2 font-body text-sm font-semibold text-ink">Densidade da interface</p>
+            <div className="grid grid-cols-3 gap-2">
+              {(["compact", "comfortable", "expanded"] as const).map((d) => (
+                <button
+                  key={d}
+                  onClick={() => { applyDensity(d); setDensity(d); }}
+                  className={`rounded-lg border px-2 py-2 font-display text-[10px] font-bold tracking-widest uppercase transition-all ${
+                    density === d ? "border-neon-cyan bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:border-neon-cyan/40 hover:text-ink"
+                  }`}
+                >
+                  {d === "compact" ? "Compacto" : d === "comfortable" ? "Confortável" : "Expandido"}
+                </button>
+              ))}
             </div>
           </div>
           <div className="rounded-xl border border-edge bg-abyss/40 p-4">
