@@ -59,6 +59,8 @@ export type User = {
   vipUntil?: number | null;
   entranceEffect?: string | null; // efeito de entrada (loja)
   profileStyle?: string | null; // estilo de perfil (loja)
+  iconEffect?: string | null; // efeito do ícone/avatar (glow, pulse, spin, rainbow)
+  blurColor?: string | null; // cor do blur/brilho do perfil
   activeTag?: string | null; // serverId da tag de clã equipada (global — aparece em qualquer servidor)
 };
 

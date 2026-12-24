@@ -32,6 +32,9 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const [bannerUrl, setBannerUrl] = useState<string | null>(me?.bannerUrl ?? null);
   const [accent, setAccent] = useState(me?.accent ?? me?.color ?? "#e8e8e8");
   const [status, setStatus] = useState(me?.status ?? "online");
+  const [entranceEffect, setEntranceEffect] = useState<string | null>(me?.entranceEffect ?? null);
+  const [iconEffect, setIconEffect] = useState<string | null>(me?.iconEffect ?? null);
+  const [blurColor, setBlurColor] = useState<string>(me?.blurColor ?? "#22d3ee");
   const [avatar, setAvatar] = useState<string | null>(me?.avatar ?? null);
   const [tagInfo, setTagInfo] = useState<string | null>(null); // serverId do popover de tag
   const [copied, setCopied] = useState(false);
@@ -102,6 +105,9 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
       accent,
       status,
       avatar,
+      entranceEffect,
+      iconEffect,
+      blurColor,
     });
     onClose();
   };
@@ -110,8 +116,13 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const bannerIsMedia = !!bannerUrl;
 
   return (
-    <Modal title="Seu perfil" onClose={onClose}>
-      <div className="-mx-6 -mt-6 relative mb-5 h-28 overflow-hidden rounded-t-2xl">
+    <Modal title="Seu perfil" onClose={onClose} wide>
+      <div className="-mx-6 -mt-6 relative mb-5 h-40 overflow-hidden rounded-t-2xl">
+        {/* brilho/blur do perfil na cor escolhida */}
+        <div
+          className="pointer-events-none absolute inset-0 z-10 opacity-60"
+          style={{ background: `radial-gradient(ellipse at 50% 100%, ${blurColor}55, transparent 70%)` }}
+        />
         {bannerIsMedia ? (
           bannerIsVideo ? (
             <video src={bannerUrl!} autoPlay muted loop playsInline className="h-full w-full object-cover" />
@@ -138,9 +149,21 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
           onChange={(e) => { onMediaFile(e.target.files?.[0], setBannerUrl); e.target.value = ""; }}
         />
       </div>
-      <div className="-mt-10 mb-4 flex flex-col items-center gap-2">
-        <div className="rounded-full border-4 border-panel bg-void p-1">
-          <Avatar user={{ ...me, displayName, color: me.color, status, avatar }} size={72} />
+      <div className="-mt-14 mb-4 flex flex-col items-center gap-2">
+        <div
+          className={`rounded-full border-4 border-panel bg-void p-1 ${
+            iconEffect === "pulse" ? "animate-pulse" : iconEffect === "spin" ? "animate-spin" : ""
+          }`}
+          style={{
+            boxShadow:
+              iconEffect === "glow" || iconEffect === "pulse" || iconEffect === "spin"
+                ? `0 0 24px ${blurColor}, 0 0 48px ${blurColor}66`
+                : iconEffect === "rainbow"
+                  ? "0 0 24px #f472b6, 0 0 48px #22d3ee"
+                  : undefined,
+          }}
+        >
+          <Avatar user={{ ...me, displayName, color: me.color, status, avatar }} size={96} />
         </div>
         <div className="flex items-center gap-2">
           <label className="btn-ghost cursor-pointer rounded-lg px-3 py-1 font-display text-[10px] font-bold tracking-widest uppercase">
@@ -409,6 +432,70 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
                 title={c}
               />
             ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-edge bg-abyss/40 p-3">
+          <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Decoração do perfil</p>
+          <div className="space-y-3">
+            <div>
+              <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Efeito de entrada</label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: null, label: "Nenhum" },
+                  { id: "neon", label: "✨ Neon" },
+                  { id: "fogo", label: "🔥 Fogo" },
+                  { id: "gelo", label: "❄️ Gelo" },
+                  { id: "trovao", label: "⚡ Trovão" },
+                ].map((e) => (
+                  <button
+                    key={e.label}
+                    type="button"
+                    onClick={() => setEntranceEffect(e.id)}
+                    className={`rounded-lg border px-2.5 py-1 font-body text-[11px] transition-all ${
+                      entranceEffect === e.id ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"
+                    }`}
+                  >
+                    {e.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Efeito de ícone</label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: null, label: "Nenhum" },
+                  { id: "glow", label: "Brilho" },
+                  { id: "pulse", label: "Pulso" },
+                  { id: "spin", label: "Giro" },
+                  { id: "rainbow", label: "Arco-íris" },
+                ].map((e) => (
+                  <button
+                    key={e.label}
+                    type="button"
+                    onClick={() => setIconEffect(e.id)}
+                    className={`rounded-lg border px-2.5 py-1 font-body text-[11px] transition-all ${
+                      iconEffect === e.id ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"
+                    }`}
+                  >
+                    {e.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Cor do blur do perfil</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={blurColor}
+                  onChange={(e) => setBlurColor(e.target.value)}
+                  className="h-8 w-12 cursor-pointer rounded-lg border border-edge bg-abyss/60"
+                />
+                <span className="font-mono text-[11px] text-ink-dim">{blurColor}</span>
+              </div>
+            </div>
           </div>
         </div>
 

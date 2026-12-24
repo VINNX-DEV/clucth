@@ -87,6 +87,12 @@ function PreviewCard({ userId, serverId, onClose }: { userId: string; serverId?:
           {u.bannerUrl?.startsWith("data:video") && (
             <video src={u.bannerUrl} autoPlay muted loop playsInline className="h-full w-full object-cover" />
           )}
+          {u.blurColor && (
+            <div
+              className="pointer-events-none absolute inset-0 opacity-60"
+              style={{ background: `radial-gradient(ellipse at 50% 100%, ${u.blurColor}55, transparent 70%)` }}
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-panel via-transparent to-transparent" />
           <button
             onClick={onClose}
@@ -99,7 +105,19 @@ function PreviewCard({ userId, serverId, onClose }: { userId: string; serverId?:
         <div className="relative px-5 pb-5">
           {/* avatar + status */}
           <div className="-mt-9 mb-2 flex items-end justify-between">
-            <div className="rounded-full border-4 border-panel bg-void p-0.5">
+            <div
+              className={`rounded-full border-4 border-panel bg-void p-0.5 ${
+                u.iconEffect === "pulse" ? "animate-pulse" : u.iconEffect === "spin" ? "animate-spin" : ""
+              }`}
+              style={{
+                boxShadow:
+                  u.iconEffect === "glow" || u.iconEffect === "pulse" || u.iconEffect === "spin"
+                    ? `0 0 20px ${u.blurColor ?? "#22d3ee"}, 0 0 40px ${u.blurColor ?? "#22d3ee"}66`
+                    : u.iconEffect === "rainbow"
+                      ? "0 0 20px #f472b6, 0 0 40px #22d3ee"
+                      : undefined,
+              }}
+            >
               <Avatar user={u} size={72} />
             </div>
             <span className="mb-1 flex items-center gap-1.5 rounded-full border border-edge bg-abyss/70 px-2.5 py-1 font-body text-[10px] font-bold tracking-widest uppercase backdrop-blur" style={{ color: st.color }}>
