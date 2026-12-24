@@ -17,6 +17,7 @@ import type {
   UnreadInfo,
   VipTier,
   Category,
+  Punishment,
 } from "./types";
 import { SERVER_LEVELS, levelInfo } from "./levels.ts";
 import { giftMetaById } from "./giftMeta.ts";
@@ -178,6 +179,13 @@ export type State = {
   adminGiveImpulse: (targetId: string, amount: number) => string | null;
   markRead: (channelId: string) => void;
   markMessagesRead: (channelId: string) => void;
+  createPoll: (channelId: string, question: string, options: string[]) => string | null;
+  votePoll: (messageId: string, optionId: string) => void;
+  forwardMessage: (messageId: string, targetChannelId: string) => string | null;
+  timeoutMember: (serverId: string, userId: string, minutes: number, reason: string) => string | null;
+  warnMember: (serverId: string, userId: string, reason: string) => string | null;
+  clearMessages: (channelId: string, count: number) => string | null;
+  setModeration: (serverId: string, patch: Partial<NonNullable<Server["moderation"]>>) => string | null;
   markNotificationsRead: () => void;
   clearBoostFx: () => void;
   verifyTwofa: (username: string) => string | null;
@@ -952,11 +960,20 @@ export function coreCreator(set: any, get: any) {
             slowModeLast.set(key, nowTs);
           }
           // canal trancado: só quem gerencia canais pode escrever
-          if (chObj?.locked) {
-            const srv = get().servers.find((s) => s.id === chObj.serverId);
-            const isOwner = srv?.ownerId === sessionId;
-            const canManage = isOwner || (srv ? hasPerm(srv, sessionId, "manageChannels") : false);
-            if (!canManage) return;
+          const srvObj = chObj ? get().servers.find((s) => s.id === chObj.serverId) : undefined;
+          const isOwnerSrv = srvObj?.ownerId === sessionId;
+          const canManage = isOwnerSrv || (srvObj ? hasPerm(srvObj, sessionId, "manageChannels") : false);
+          if (chObj?.locked && !canManage) return;
+          // moderação: timeout, palavras proibidas e bloqueio de links
+          if (srvObj && !canManage) {
+            const until = srvObj.timeouts?.[sessionId] ?? 0;
+            if (until > nowTs) return; // silenciado (timeout)
+            const mod = srvObj.moderation;
+            if (mod?.bannedWords?.length) {
+              const low = content.toLowerCase();
+              if (mod.bannedWords.some((w) => w && low.includes(w))) return;
+            }
+            if (mod?.blockLinks && /https?:\/\/|www\./i.test(content)) return;
           }
           const msg: Message = {
             id: uid(), channelId, authorId: sessionId,
@@ -1669,6 +1686,149 @@ export function coreCreator(set: any, get: any) {
             if (mine[channelId]) delete mine[channelId];
             return { unread: { ...s.unread, [sessionId]: mine } };
           });
+        },
+
+        /* ---------- Fase 4: enquetes e encaminhamento ---------- */
+        createPoll: (channelId, question, options) => {
+          const { sessionId } = get();
+          if (!sessionId) return "sessão inválida";
+          const q = String(question ?? "").trim().slice(0, 200);
+          const opts = (options ?? []).map((o) => String(o ?? "").trim().slice(0, 80)).filter(Boolean).slice(0, 10);
+          if (!q) return "pergunta vazia";
+          if (opts.length < 2) return "mínimo 2 opções";
+          const msg: Message = {
+            id: uid(), channelId, authorId: sessionId, content: q, ts: Date.now(),
+            reactions: [], attachments: [],
+            poll: { question: q, options: opts.map((text) => ({ id: uid(), text, votes: [] })) },
+          };
+          set((s) => ({
+            messages: { ...s.messages, [channelId]: [...(s.messages[channelId] ?? []), msg].slice(-500) },
+          }));
+          return null;
+        },
+
+        votePoll: (messageId, optionId) => {
+          const { sessionId } = get();
+          if (!sessionId) return;
+          set((s) => {
+            const next: typeof s.messages = {};
+            for (const [cid, list] of Object.entries(s.messages)) {
+              next[cid] = list.map((m) => {
+                if (m.id !== messageId || !m.poll) return m;
+                return {
+                  ...m,
+                  poll: {
+                    ...m.poll,
+                    options: m.poll.options.map((o) => ({
+                      ...o,
+                      votes: o.id === optionId
+                        ? (o.votes.includes(sessionId) ? o.votes.filter((v) => v !== sessionId) : [...o.votes, sessionId])
+                        : o.votes.filter((v) => v !== sessionId),
+                    })),
+                  },
+                };
+              });
+            }
+            return { messages: next };
+          });
+        },
+
+        forwardMessage: (messageId, targetChannelId) => {
+          const { sessionId, messages } = get();
+          if (!sessionId) return "sessão inválida";
+          const src = Object.values(messages).flat().find((m) => m.id === messageId);
+          if (!src) return "mensagem não encontrada";
+          if (!messages[targetChannelId]) return "canal inválido";
+          const copy: Message = {
+            ...src, id: uid(), channelId: targetChannelId, ts: Date.now(),
+            forwardedFrom: src.id, readBy: [], pinned: false,
+          };
+          set((s) => ({
+            messages: { ...s.messages, [targetChannelId]: [...(s.messages[targetChannelId] ?? []), copy].slice(-500) },
+          }));
+          return null;
+        },
+
+        /* ---------- Fase 5: moderação ---------- */
+        timeoutMember: (serverId, userId, minutes, reason) => {
+          const { sessionId, servers } = get();
+          if (!sessionId) return "sessão inválida";
+          const srv = servers.find((s) => s.id === serverId);
+          if (!srv) return "servidor não encontrado";
+          if (srv.ownerId !== sessionId && !hasPerm(srv, sessionId, "kick")) return "sem permissão";
+          if (userId === srv.ownerId) return "não é possível punir o dono";
+          const mins = Math.max(1, Math.min(10080, Math.floor(Number(minutes) || 0)));
+          const expiresAt = Date.now() + mins * 60000;
+          const entry: Punishment = {
+            id: uid(), userId, modId: sessionId, type: "timeout",
+            reason: String(reason ?? "").slice(0, 200), ts: Date.now(),
+            durationMs: mins * 60000, expiresAt,
+          };
+          set((s) => ({
+            servers: s.servers.map((x) =>
+              x.id === serverId
+                ? {
+                    ...x,
+                    timeouts: { ...(x.timeouts ?? {}), [userId]: expiresAt },
+                    punishments: [entry, ...(x.punishments ?? [])].slice(0, 300),
+                  }
+                : x
+            ),
+          }));
+          audit(serverId, sessionId, "TIMEOUT", `silenciou um membro por ${mins} min: ${reason}`);
+          return null;
+        },
+
+        warnMember: (serverId, userId, reason) => {
+          const { sessionId, servers } = get();
+          if (!sessionId) return "sessão inválida";
+          const srv = servers.find((s) => s.id === serverId);
+          if (!srv) return "servidor não encontrado";
+          if (srv.ownerId !== sessionId && !hasPerm(srv, sessionId, "kick")) return "sem permissão";
+          const entry: Punishment = {
+            id: uid(), userId, modId: sessionId, type: "warn",
+            reason: String(reason ?? "").slice(0, 200), ts: Date.now(),
+          };
+          set((s) => ({
+            servers: s.servers.map((x) =>
+              x.id === serverId ? { ...x, punishments: [entry, ...(x.punishments ?? [])].slice(0, 300) } : x
+            ),
+          }));
+          audit(serverId, sessionId, "WARN", `advertiu um membro: ${reason}`);
+          return null;
+        },
+
+        clearMessages: (channelId, count) => {
+          const { sessionId } = get();
+          if (!sessionId) return "sessão inválida";
+          const ch = get().channels.find((c) => c.id === channelId);
+          const srv = ch ? get().servers.find((s) => s.id === ch.serverId) : undefined;
+          if (srv && srv.ownerId !== sessionId && !hasPerm(srv, sessionId, "manageMessages")) return "sem permissão";
+          const n = Math.max(1, Math.min(500, Math.floor(Number(count) || 0)));
+          set((s) => ({
+            messages: { ...s.messages, [channelId]: (s.messages[channelId] ?? []).slice(0, Math.max(0, (s.messages[channelId] ?? []).length - n)) },
+          }));
+          return null;
+        },
+
+        setModeration: (serverId, patch) => {
+          const { sessionId, servers } = get();
+          if (!sessionId) return "sessão inválida";
+          const srv = servers.find((s) => s.id === serverId);
+          if (!srv) return "servidor não encontrado";
+          if (srv.ownerId !== sessionId && !hasPerm(srv, sessionId, "manageServer")) return "sem permissão";
+          const clean = {
+            bannedWords: Array.isArray(patch.bannedWords)
+              ? patch.bannedWords.map((w) => String(w).trim().toLowerCase()).filter(Boolean).slice(0, 200)
+              : srv.moderation?.bannedWords ?? [],
+            blockLinks: patch.blockLinks ?? srv.moderation?.blockLinks ?? false,
+            antiSpam: patch.antiSpam ?? srv.moderation?.antiSpam ?? true,
+            antiMentionSpam: patch.antiMentionSpam ?? srv.moderation?.antiMentionSpam ?? true,
+          };
+          set((s) => ({
+            servers: s.servers.map((x) => (x.id === serverId ? { ...x, moderation: clean } : x)),
+          }));
+          return null;
         },
 
         markMessagesRead: (channelId) => {

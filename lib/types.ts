@@ -142,6 +142,9 @@ export type Server = {
   categories?: Category[]; // categorias de canais
   welcomeMessage?: string; // mensagem de boas-vindas
   rules?: string; // regras da comunidade
+  moderation?: { bannedWords?: string[]; blockLinks?: boolean; antiSpam?: boolean; antiMentionSpam?: boolean };
+  timeouts?: Record<string, number>; // userId -> expiresAt
+  punishments?: Punishment[]; // histórico de punições
   events: ServerEvent[];
   audit: AuditEntry[];
   createdAt: number;
@@ -191,6 +194,11 @@ export type Reaction = {
   userIds: string[];
 };
 
+export type Poll = {
+  question: string;
+  options: { id: string; text: string; votes: string[] }[];
+};
+
 export type Message = {
   id: string;
   channelId: string; // channel.id ou dm.id
@@ -204,6 +212,19 @@ export type Message = {
   pinned?: boolean;
   system?: boolean;
   readBy?: string[]; // ids de quem já leu (read receipts)
+  poll?: Poll; // enquete
+  forwardedFrom?: string; // id da mensagem original encaminhada
+};
+
+export type Punishment = {
+  id: string;
+  userId: string;
+  modId: string;
+  type: "warn" | "timeout" | "kick" | "ban";
+  reason: string;
+  ts: number;
+  durationMs?: number;
+  expiresAt?: number;
 };
 
 export type FriendRequest = {

@@ -493,6 +493,154 @@ export function DiscoverModal({ onClose }: { onClose: () => void }) {
 
 /* ---------------- settings do servidor ---------------- */
 
+/* ---------------- painel de moderação ---------------- */
+
+function ModerationPanel({ server, canManage }: { server: Server; canManage: boolean }) {
+  const users = useStore((s) => s.users);
+  const timeoutMember = useStore((s) => s.timeoutMember);
+  const warnMember = useStore((s) => s.warnMember);
+  const clearMessages = useStore((s) => s.clearMessages);
+  const setModeration = useStore((s) => s.setModeration);
+  const channels = useStore((s) => s.channels);
+  const [words, setWords] = useState((server.moderation?.bannedWords ?? []).join(", "));
+  const [msg, setMsg] = useState<string | null>(null);
+  const mod = server.moderation ?? {};
+
+  const saveWords = () => {
+    const err = setModeration(server.id, { bannedWords: words.split(",").map((w) => w.trim()).filter(Boolean) });
+    setMsg(err ?? "Filtro de palavras salvo");
+  };
+
+  const members = server.memberIds
+    .filter((id) => id !== server.ownerId)
+    .map((id) => users.find((u) => u.id === id))
+    .filter((u): u is NonNullable<typeof u> => !!u);
+
+  return (
+    <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
+      {msg && <p className="font-body text-[11px] text-neon-cyan">{msg}</p>}
+
+      <div className="rounded-xl border border-edge bg-abyss/40 p-3">
+        <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Auto-moderação</p>
+        <label className="mb-1 block font-body text-[10px] text-ink-dim">Palavras proibidas (separadas por vírgula)</label>
+        <div className="flex gap-2">
+          <input className={inputCls} value={words} disabled={!canManage} onChange={(e) => setWords(e.target.value)} placeholder="palavra1, palavra2" />
+          <button type="button" onClick={saveWords} disabled={!canManage} className="btn-ghost shrink-0 rounded-lg px-3 font-display text-[10px] font-bold tracking-widest uppercase disabled:opacity-40">Salvar</button>
+        </div>
+        <div className="mt-3 space-y-1.5">
+          {([
+            ["blockLinks", "Bloquear links de membros comuns"],
+            ["antiSpam", "Anti-spam (6 msgs/5s)"],
+            ["antiMentionSpam", "Proteção contra menções em massa"],
+          ] as const).map(([key, label]) => (
+            <label key={key} className="flex cursor-pointer items-center gap-2 font-body text-xs text-ink">
+              <input
+                type="checkbox"
+                disabled={!canManage}
+                checked={!!mod[key]}
+                onChange={(e) => {
+                  const err = setModeration(server.id, { [key]: e.target.checked });
+                  setMsg(err ?? "Moderação atualizada");
+                }}
+                className="accent-neon-cyan"
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-edge bg-abyss/40 p-3">
+        <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Membros</p>
+        <div className="space-y-1.5">
+          {members.map((u) => {
+            const until = server.timeouts?.[u.id] ?? 0;
+            const timed = until > Date.now();
+            return (
+              <div key={u.id} className="flex items-center gap-2 rounded-lg border border-edge/60 bg-panel-2/40 px-2 py-1.5">
+                <span className="min-w-0 flex-1 truncate font-body text-xs text-ink">{u.displayName}</span>
+                {timed && <span className="rounded bg-neon-amber/15 px-1.5 py-0.5 font-body text-[9px] text-neon-amber">timeout</span>}
+                {canManage && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const r = window.prompt("Motivo do aviso:");
+                        if (r === null) return;
+                        const err = warnMember(server.id, u.id, r);
+                        setMsg(err ?? `Aviso aplicado em ${u.displayName}`);
+                      }}
+                      className="rounded border border-edge px-2 py-0.5 font-body text-[10px] text-ink-dim hover:text-neon-amber"
+                    >
+                      Avisar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const m = window.prompt("Minutos de timeout:");
+                        if (!m) return;
+                        const r = window.prompt("Motivo do timeout:") ?? "";
+                        const err = timeoutMember(server.id, u.id, Number(m), r);
+                        setMsg(err ?? `${u.displayName} silenciado por ${m} min`);
+                      }}
+                      className="rounded border border-edge px-2 py-0.5 font-body text-[10px] text-ink-dim hover:text-neon-red"
+                    >
+                      Timeout
+                    </button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-edge bg-abyss/40 p-3">
+        <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Limpar mensagens</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {channels.filter((c) => c.serverId === server.id && (c.type === "text" || !c.type)).slice(0, 6).map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              disabled={!canManage}
+              onClick={() => {
+                const n = window.prompt(`Quantas mensagens limpar em #${c.name}?`, "50");
+                if (!n) return;
+                const err = clearMessages(c.id, Number(n));
+                setMsg(err ?? `Mensagens limpas em #${c.name}`);
+              }}
+              className="btn-ghost rounded-lg px-2 py-1 font-body text-[11px] disabled:opacity-40"
+            >
+              #{c.name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-edge bg-abyss/40 p-3">
+        <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Histórico de punições</p>
+        {(server.punishments ?? []).length === 0 ? (
+          <p className="font-body text-[11px] text-ink-dim/60">Nenhuma punição registrada.</p>
+        ) : (
+          <div className="space-y-1">
+            {(server.punishments ?? []).slice(0, 40).map((p) => {
+              const target = users.find((u) => u.id === p.userId);
+              const modu = users.find((u) => u.id === p.modId);
+              return (
+                <div key={p.id} className="rounded-lg border border-edge/60 bg-panel-2/40 px-2 py-1.5 font-body text-[11px] text-ink-dim">
+                  <span className="font-semibold text-ink">{p.type.toUpperCase()}</span> · {target?.displayName ?? "?"} · por {modu?.displayName ?? "?"}
+                  {p.reason ? ` — ${p.reason}` : ""}
+                  <span className="ml-1 text-ink-dim/50">{new Date(p.ts).toLocaleString("pt-BR")}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ServerSettingsModal({ server, onClose }: { server: Server; onClose: () => void }) {
   const sessionId = useStore((s) => s.sessionId);
   const users = useStore((s) => s.users);
@@ -506,7 +654,7 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   const deleteServer = useStore((s) => s.deleteServer);
   const setServerTag = useStore((s) => s.setServerTag);
 
-  const [tab, setTab] = useState<"geral" | "convites" | "membros" | "cargos" | "audit" | "perigo">("geral");
+  const [tab, setTab] = useState<"geral" | "convites" | "membros" | "cargos" | "moderacao" | "audit" | "perigo">("geral");
   const [name, setName] = useState(server.name);
   const [desc, setDesc] = useState(server.description);
   const [banner, setBanner] = useState(server.banner);
@@ -536,6 +684,7 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
     { id: "convites", label: `Convites (${server.invites.length})` },
     { id: "membros", label: `Membros (${server.memberIds.length})` },
     { id: "cargos", label: `Cargos (${server.roles.length})` },
+    { id: "moderacao", label: "Moderação" },
     { id: "audit", label: "Auditoria" },
     ...(isOwner ? [{ id: "perigo" as const, label: "Perigo" }] : []),
   ];
@@ -895,6 +1044,10 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
       )}
 
       {tab === "cargos" && <RolesEditor server={server} />}
+
+      {tab === "moderacao" && (
+        <ModerationPanel server={server} canManage={isOwner || server.roles.some((r) => (server.memberRoles[sessionId ?? ""] ?? []).includes(r.id) && r.permissions.includes("manageServer"))} />
+      )}
 
       {tab === "audit" && (
         <div className="space-y-1.5">

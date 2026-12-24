@@ -297,6 +297,8 @@ const ACTIONS = new Set([
   "createServer", "deleteServer", "updateServer", "joinByCode", "joinPublic",
   "leaveServer", "createChannel", "updateChannel", "deleteChannel",
   "createCategory", "updateCategory", "deleteCategory", "moveChannel",
+  "createPoll", "votePoll", "forwardMessage",
+  "timeoutMember", "warnMember", "clearMessages", "setModeration",
   "createInvite", "revokeInvite", "kickMember", "banMember", "unbanMember",
   "createRole", "deleteRole", "toggleMemberRole",
   "createEvent", "deleteEvent", "toggleEventGoing",
@@ -431,6 +433,24 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
       const ch = s.channels.find((c: any) => c.id === args[0]);
       const srv = ch ? srvById(ch.serverId) : undefined;
       return srv && hasPerm(srv, uid, "manageChannels") ? null : deny;
+    }
+    case "createPoll":
+    case "forwardMessage":
+      return channelAccess(args[0]) === "ok" ? null : deny;
+    case "votePoll":
+      return null;
+    case "timeoutMember":
+    case "warnMember": {
+      const srv = srvById(args[0]);
+      return srv && (srv.ownerId === uid || hasPerm(srv, uid, "kick")) ? null : deny;
+    }
+    case "clearMessages": {
+      const srv = serverOfChannel(args[0]);
+      return !srv || srv.ownerId === uid || hasPerm(srv, uid, "manageMessages") ? null : deny;
+    }
+    case "setModeration": {
+      const srv = srvById(args[0]);
+      return srv && (srv.ownerId === uid || hasPerm(srv, uid, "manageServer")) ? null : deny;
     }
     case "revokeInvite": {
       const srv = memberOf(args[0]);

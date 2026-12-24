@@ -57,6 +57,8 @@ export default function ChatPanel({
   const users = useStore((s) => s.users);
   const messages = useStore((s) => s.messages);
   const sendMessage = useStore((s) => s.sendMessage);
+  const votePoll = useStore((s) => s.votePoll);
+  const createPoll = useStore((s) => s.createPoll);
   const editMessage = useStore((s) => s.editMessage);
   const deleteMessage = useStore((s) => s.deleteMessage);
   const toggleReaction = useStore((s) => s.toggleReaction);
@@ -566,6 +568,39 @@ export default function ChatPanel({
                       </div>
                     )}
 
+                    {/* enquete */}
+                    {msg.poll && (() => {
+                      const total = msg.poll.options.reduce((n, o) => n + o.votes.length, 0) || 1;
+                      return (
+                        <div className="mt-2 max-w-md space-y-1.5 rounded-xl border border-neon-cyan/30 bg-abyss/50 p-3">
+                          <p className="font-display text-sm font-bold text-ink">{msg.poll.question}</p>
+                          {msg.poll.options.map((o) => {
+                            const pct = Math.round((o.votes.length / total) * 100);
+                            const voted = sessionId ? o.votes.includes(sessionId) : false;
+                            return (
+                              <button
+                                key={o.id}
+                                onClick={() => votePoll(msg.id, o.id)}
+                                className={`relative w-full overflow-hidden rounded-lg border px-3 py-1.5 text-left font-body text-xs transition-all ${
+                                  voted ? "border-neon-cyan/60 text-ink" : "border-edge text-ink-dim hover:border-neon-cyan/40"
+                                }`}
+                              >
+                                <span
+                                  className="absolute inset-y-0 left-0 bg-neon-cyan/15 transition-all"
+                                  style={{ width: `${pct}%` }}
+                                />
+                                <span className="relative flex justify-between">
+                                  <span>{voted ? "✓ " : ""}{o.text}</span>
+                                  <span>{pct}% ({o.votes.length})</span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                          <p className="font-body text-[10px] text-ink-dim/60">{total} voto(s)</p>
+                        </div>
+                      );
+                    })()}
+
                     {/* reações */}
                     {msg.reactions.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1">
@@ -757,6 +792,21 @@ export default function ChatPanel({
             title={recording ? "Parar gravação" : "Mensagem por voz"}
           >
             <Mic size={17} />
+          </button>
+          <button
+            onClick={() => {
+              const q = window.prompt("Pergunta da enquete:");
+              if (!q?.trim()) return;
+              const raw = window.prompt("Opções separadas por vírgula (mín. 2):");
+              if (!raw) return;
+              const opts = raw.split(",").map((s) => s.trim()).filter(Boolean);
+              const err = createPoll(channel.id, q.trim(), opts);
+              if (err) window.alert(err);
+            }}
+            className="rounded-lg p-1.5 text-ink-dim transition-colors hover:bg-panel-2 hover:text-ink"
+            title="Criar enquete"
+          >
+            📊
           </button>
           <button
             onClick={submit}
