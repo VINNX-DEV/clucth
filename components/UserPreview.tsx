@@ -80,7 +80,16 @@ function PreviewCard({ userId, serverId, onClose }: { userId: string; serverId?:
       onClick={onClose}
     >
       <div
-        className="glass w-full max-w-sm overflow-hidden rounded-2xl"
+        className={`glass w-full max-w-sm overflow-hidden rounded-2xl ${
+          u.cardStyle === "neon" ? "ring-1 ring-neon-cyan/60 shadow-[0_0_30px_#22d3ee44]"
+          : u.cardStyle === "premium" ? "ring-1 ring-neon-amber/60 shadow-[0_0_30px_#facc1544]"
+          : u.cardStyle === "minimal" ? "border border-edge/60"
+          : u.cardStyle === "cyber" ? "ring-1 ring-neon-pink/60 shadow-[0_0_30px_#ff2bd644]"
+          : u.cardStyle === "royal" ? "ring-1 ring-neon-purple/70 shadow-[0_0_30px_#a855f744]"
+          : u.cardStyle === "dark" ? "border border-black/80 shadow-2xl"
+          : u.cardStyle === "animated" ? "ring-1 ring-neon-pink/50 animate-pulse"
+          : ""
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* banner */}
