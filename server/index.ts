@@ -204,25 +204,29 @@ const verifyPassword = (stored: string | undefined, pw: string): boolean => {
   const owner = st.users.find((u: any) => u.isOwner);
   const newPw = hashPassword("blackzxdev");
   if (owner) {
-    store.setState({
-      users: st.users.map((u: any) =>
-        u.id === owner.id
-          ? {
-              ...u,
-              username: "blackzx",
-              displayName: "00 - clutch",
-              email: "digetto02157@gmail.com",
-              password: newPw,
-              tag: "0000",
-              isOwner: true,
-              isDev: true,
-              vip: true,
-              vipTier: "supremo",
-              twofaVerified: false,
-            }
-          : u
-      ),
-    });
+    // já migrado? não mexe (preserva 2FA confirmado e senha alterada pelo dono)
+    const already = owner.username === "blackzx" && owner.email === "digetto02157@gmail.com";
+    if (!already) {
+      store.setState({
+        users: st.users.map((u: any) =>
+          u.id === owner.id
+            ? {
+                ...u,
+                username: "blackzx",
+                displayName: "00 - clutch",
+                email: "digetto02157@gmail.com",
+                password: newPw,
+                tag: "0000",
+                isOwner: true,
+                isDev: true,
+                vip: true,
+                vipTier: "supremo",
+                twofaVerified: false,
+              }
+            : u
+        ),
+      });
+    }
   } else {
     const id = "blackzx0000";
     store.setState({
