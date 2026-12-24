@@ -1273,14 +1273,16 @@ export function coreCreator(set: any, get: any) {
             .filter((c) => c.serverId === ch.serverId && (c.categoryId ?? null) === (ch.categoryId ?? null))
             .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
           const idx = siblings.findIndex((c) => c.id === channelId);
-          const swap = siblings[idx + dir];
-          if (!swap) return;
-          const a = ch.position ?? idx;
-          const b = swap.position ?? idx + dir;
+          const target = idx + dir;
+          if (target < 0 || target >= siblings.length) return;
+          // normaliza posições (canais antigos podem ter position undefined) e troca os dois
+          const order = [...siblings];
+          const tmp = order[idx];
+          order[idx] = order[target];
+          order[target] = tmp;
+          const posOf = new Map(order.map((c, i) => [c.id, i]));
           set((s) => ({
-            channels: s.channels.map((c) =>
-              c.id === ch.id ? { ...c, position: b } : c.id === swap.id ? { ...c, position: a } : c
-            ),
+            channels: s.channels.map((c) => (posOf.has(c.id) ? { ...c, position: posOf.get(c.id)! } : c)),
           }));
         },
 

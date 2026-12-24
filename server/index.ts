@@ -325,7 +325,7 @@ const NO_AUTH_ACTIONS = new Set([
 
 // ações cujo retorno string é um ID/código de sucesso (não erro)
 const ID_RESULT_ACTIONS = new Set([
-  "createServer", "createChannel", "openDm", "createGroupDm", "createInvite",
+  "createServer", "createChannel", "openDm", "createGroupDm", "createInvite", "createCategory",
 ]);
 
 /* ---------- autorização ---------- */
