@@ -428,12 +428,23 @@ export class VoiceSession {
     if (this.shareTrack) await this.stopShare();
     const stream = await navigator.mediaDevices.getDisplayMedia({
       video: {
-        width: { ideal: q.w, max: q.w },
-        height: { ideal: q.h, max: q.h },
+        width: { ideal: q.w },
+        height: { ideal: q.h },
         frameRate: { ideal: q.fps, max: q.fps },
       },
       audio: true,
     });
+    // aplica a resolução/fps escolhidos no track real (o browser captura na resolução nativa)
+    const vt0 = stream.getVideoTracks()[0];
+    if (vt0) {
+      try {
+        await vt0.applyConstraints({
+          width: { ideal: q.w },
+          height: { ideal: q.h },
+          frameRate: { ideal: q.fps, max: q.fps },
+        } as any);
+      } catch { /* constraint não suportada — segue com a nativa */ }
+    }
     (stream as any).qualityKey = q.key;
     this.shareStream = stream;
     this.shareTrack = stream.getVideoTracks()[0] ?? null;

@@ -244,7 +244,7 @@ export default function VoicePanel({
             const mainUser = users.find((x) => x.id === mainId);
             return (
               <div className="mb-5 space-y-3">
-                <div className="relative overflow-hidden rounded-2xl border border-neon-pink/40 bg-black">
+                <div className="group relative overflow-hidden rounded-2xl border border-neon-pink/40 bg-black">
                   <video
                     ref={(el) => { screenRefs.current[mainId] = el; }}
                     autoPlay
@@ -255,6 +255,18 @@ export default function VoicePanel({
                     <Icon src="screen_share" size={12} className="opacity-80" />
                     <span className="font-body text-[11px] text-white/90">{mainUser?.displayName ?? "tela"}</span>
                   </div>
+                  <button
+                    onClick={() => {
+                      const el = screenRefs.current[mainId];
+                      if (!el) return;
+                      if (document.fullscreenElement) void document.exitFullscreen();
+                      else void el.requestFullscreen?.();
+                    }}
+                    className="absolute top-2 right-2 rounded-lg border border-white/20 bg-black/70 px-2.5 py-1.5 font-body text-[11px] font-semibold text-white/90 opacity-0 transition-opacity hover:bg-black/90 group-hover:opacity-100"
+                    title="Tela cheia"
+                  >
+                    ⛶ Tela cheia
+                  </button>
                 </div>
                 {screenIds.length > 1 && (
                   <div className="flex gap-2 overflow-x-auto pb-1">

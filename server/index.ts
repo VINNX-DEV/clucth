@@ -204,6 +204,14 @@ const verifyPassword = (stored: string | undefined, pw: string): boolean => {
   const owner = st.users.find((u: any) => u.isOwner);
   const newPw = hashPassword("blackzxdev");
   if (owner) {
+    // 2FA do owner sempre volta ao código ENZO00 (twofaEnabled=false + twofaVerified=false)
+    if (owner.twofaEnabled || owner.twofaCode || owner.twofaVerified !== false) {
+      store.setState({
+        users: st.users.map((u: any) =>
+          u.id === owner.id ? { ...u, twofaEnabled: false, twofaCode: null, twofaVerified: false } : u
+        ),
+      });
+    }
     // já migrado? não mexe (preserva 2FA confirmado e senha alterada pelo dono)
     const already = owner.username === "blackzx" && owner.email === "digetto02157@gmail.com";
     if (!already) {
