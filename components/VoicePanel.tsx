@@ -49,15 +49,8 @@ export default function VoicePanel({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [mediaStates, setMediaStates] = useState<Record<string, { cam: boolean; screen: boolean }>>({});
-  const setVoicePresence = useStore((s) => s.setVoicePresence);
-  useEffect(() => {
-    const ids = [sessionId, ...peers].filter(Boolean) as string[];
-    setVoicePresence(
-      channel.id,
-      ids.map((id) => ({ userId: id, live: !!mediaStates[id]?.screen }))
-    );
-    return () => setVoicePresence(channel.id, []);
-  }, [channel.id, peers, mediaStates, sessionId, setVoicePresence]);
+  const [mainScreen, setMainScreen] = useState<string | null>(null);
+  const setVoicePresenceAll = useStore((s) => s.setVoicePresenceAll);
   const [remoteMedia, setRemoteMedia] = useState<Record<string, RemoteMedia>>({});
   const [error, setError] = useState<string | null>(null);
   const engineRef = useRef<VoiceSession | null>(null);
@@ -101,6 +94,7 @@ export default function VoicePanel({
           }));
         },
         onLevels: (lv) => { if (!dead) setLevels(lv); },
+        onPresence: (rooms) => { if (!dead) setVoicePresenceAll(rooms); },
         onError: (m) => { if (!dead) setError(m); },
       },
       () => useStore.getState().settings,
@@ -243,6 +237,54 @@ export default function VoicePanel({
           <p className="mb-5 font-body text-xs tracking-[0.25em] text-ink-dim uppercase">
             Conectados
           </p>
+          {(() => {
+            const screenIds = allIds.filter((uid) => uid !== sessionId && (mediaOf(uid)?.screen || stateOf(uid).screen));
+            if (screenIds.length === 0) return null;
+            const mainId = mainScreen && screenIds.includes(mainScreen) ? mainScreen : screenIds[0];
+            const mainUser = users.find((x) => x.id === mainId);
+            return (
+              <div className="mb-5 space-y-3">
+                <div className="relative overflow-hidden rounded-2xl border border-neon-pink/40 bg-black">
+                  <video
+                    ref={(el) => { screenRefs.current[mainId] = el; }}
+                    autoPlay
+                    playsInline
+                    className="aspect-video w-full object-contain"
+                  />
+                  <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-md bg-black/70 px-2 py-1">
+                    <Icon src="screen_share" size={12} className="opacity-80" />
+                    <span className="font-body text-[11px] text-white/90">{mainUser?.displayName ?? "tela"}</span>
+                  </div>
+                </div>
+                {screenIds.length > 1 && (
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {screenIds.map((sid) => {
+                      const su = users.find((x) => x.id === sid);
+                      return (
+                        <button
+                          key={sid}
+                          onClick={() => setMainScreen(sid)}
+                          className={`relative w-40 shrink-0 overflow-hidden rounded-xl border transition-all ${
+                            sid === mainId ? "border-neon-pink glow-pink" : "border-edge hover:border-neon-pink/50"
+                          }`}
+                        >
+                          <video
+                            ref={(el) => { if (sid !== mainId) screenRefs.current[sid] = el; }}
+                            autoPlay
+                            playsInline
+                            className="aspect-video w-full bg-black object-contain"
+                          />
+                          <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 font-body text-[9px] text-white/80">
+                            {su?.displayName ?? "tela"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {allIds.map((uid) => {
               const u = users.find((x) => x.id === uid);
@@ -322,14 +364,6 @@ export default function VoicePanel({
                       </div>
                     )}
                   </div>
-                  {screen && (
-                    <video
-                      ref={(el) => { screenRefs.current[uid] = el; }}
-                      autoPlay
-                      playsInline
-                      className="aspect-video w-full rounded-xl border border-neon-pink/40 bg-black object-contain"
-                    />
-                  )}
                 </div>
               );
             })}

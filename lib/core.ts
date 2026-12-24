@@ -84,6 +84,7 @@ export type State = {
   boostFx: { id: string; username: string; serverName: string; previousLevel: number; newLevel: number } | null;
   voicePresence: Record<string, { userId: string; live: boolean }[]>; // channelId -> membros na call
   setVoicePresence: (channelId: string, members: { userId: string; live: boolean }[]) => void;
+  setVoicePresenceAll: (rooms: Record<string, { userId: string; live: boolean }[]>) => void;
 
   // auth
   register: (username: string, displayName: string, password: string, email: string) => string | null;
@@ -148,6 +149,8 @@ export type State = {
   createRole: (serverId: string, name: string, color: string, permissions?: string[]) => void;
   deleteRole: (serverId: string, roleId: string) => void;
   toggleMemberRole: (serverId: string, userId: string, roleId: string) => void;
+  setRoleBadge: (serverId: string, roleId: string, badgeImage: string | null) => string | null;
+  setRoleEmoji: (serverId: string, roleId: string, emoji: string) => string | null;
   createEvent: (serverId: string, ev: Omit<ServerEvent, "id" | "going">) => void;
   deleteEvent: (serverId: string, eventId: string) => void;
   toggleEventGoing: (serverId: string, eventId: string) => void;
@@ -371,6 +374,7 @@ export function coreCreator(set: any, get: any) {
         customEmojis: [], mutedIds: {}, pendingResets: {},
         notifications: [], unread: {}, boostFx: null, voicePresence: {},
         setVoicePresence: (channelId, members) => set((s) => ({ voicePresence: { ...s.voicePresence, [channelId]: members } })),
+        setVoicePresenceAll: (rooms) => set({ voicePresence: rooms }),
         settings: { compact: false, notifications: true, sounds: true, spellcheck: true, micSensitivity: 1, noiseSuppression: true, echoCancellation: true, autoGainControl: true },
 
         setHydrated: () => {
@@ -1248,6 +1252,43 @@ export function coreCreator(set: any, get: any) {
               return { ...srv, memberRoles: { ...srv.memberRoles, [userId]: next } };
             }),
           }));
+        },
+
+        /* insígnia com imagem do cargo (dataURL) */
+        setRoleBadge: (serverId, roleId, badgeImage) => {
+          const { sessionId, servers } = get();
+          if (!sessionId) return "sessão inválida";
+          const srv = servers.find((s) => s.id === serverId);
+          if (!srv) return "servidor não encontrado";
+          if (srv.ownerId !== sessionId && !hasPerm(srv, sessionId, "manageRoles")) return "sem permissão";
+          if (badgeImage && badgeImage.length > 400_000) return "imagem muito grande (máx ~300KB)";
+          set((s) => ({
+            servers: s.servers.map((x) =>
+              x.id === serverId
+                ? { ...x, roles: x.roles.map((r) => (r.id === roleId ? { ...r, badgeImage: badgeImage ?? undefined } : r)) }
+                : x
+            ),
+          }));
+          return null;
+        },
+
+        /* figurinha do cargo — desbloqueia no nível 3 do servidor */
+        setRoleEmoji: (serverId, roleId, emoji) => {
+          const { sessionId, servers } = get();
+          if (!sessionId) return "sessão inválida";
+          const srv = servers.find((s) => s.id === serverId);
+          if (!srv) return "servidor não encontrado";
+          if (srv.ownerId !== sessionId && !hasPerm(srv, sessionId, "manageRoles")) return "sem permissão";
+          const clean = (emoji ?? "").trim().slice(0, 4);
+          if (clean && (srv.level ?? 0) < 3) return "figurinha no cargo desbloqueia no nível 3 (Império)";
+          set((s) => ({
+            servers: s.servers.map((x) =>
+              x.id === serverId
+                ? { ...x, roles: x.roles.map((r) => (r.id === roleId ? { ...r, emoji: clean || undefined } : r)) }
+                : x
+            ),
+          }));
+          return null;
         },
 
         createEvent: (serverId, ev) => {

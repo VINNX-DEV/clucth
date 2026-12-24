@@ -59,6 +59,7 @@ type Callbacks = {
   onRemoteMedia: (userId: string, media: RemoteMedia | null) => void;
   onMediaState: (userId: string, kind: "cam" | "screen", on: boolean) => void;
   onLevels: (levels: Record<string, number>) => void;
+  onPresence?: (rooms: Record<string, { userId: string; live: boolean }[]>) => void;
   onError?: (msg: string) => void;
 };
 
@@ -199,6 +200,8 @@ export class VoiceSession {
         this.mediaState.set(msg.user, st);
         this.cb.onMediaState(msg.user, kind, !!msg.on);
       }
+    } else if (msg.t === "presence") {
+      this.cb.onPresence?.(msg.rooms ?? {});
     } else if (msg.t === "error") {
       this.cb.onError?.(msg.error ?? "erro de sinalização");
     } else if (msg.t === "sig" && msg.from) {

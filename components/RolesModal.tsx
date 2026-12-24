@@ -33,6 +33,21 @@ export function RolesEditor({ server }: { server: Server }) {
   const createRole = useStore((s) => s.createRole);
   const deleteRole = useStore((s) => s.deleteRole);
   const toggleMemberRole = useStore((s) => s.toggleMemberRole);
+  const setRoleBadge = useStore((s) => s.setRoleBadge);
+  const setRoleEmoji = useStore((s) => s.setRoleEmoji);
+  const [roleMsg, setRoleMsg] = useState<string | null>(null);
+
+  const uploadBadge = (roleId: string, f?: File) => {
+    if (!f) return;
+    if (!/^image\/(png|jpe?g|webp|gif)$/.test(f.type)) return setRoleMsg("use PNG, JPG, WEBP ou GIF");
+    if (f.size > 300 * 1024) return setRoleMsg("imagem muito grande (máx 300KB)");
+    const reader = new FileReader();
+    reader.onload = () => {
+      const err = setRoleBadge(server.id, roleId, String(reader.result));
+      setRoleMsg(err ?? "insígnia atualizada");
+    };
+    reader.readAsDataURL(f);
+  };
 
   const [name, setName] = useState("");
   const [color, setColor] = useState(ROLE_COLORS[0]);
@@ -98,18 +113,48 @@ export function RolesEditor({ server }: { server: Server }) {
           </div>
         )}
 
+        {roleMsg && <p className="font-body text-[11px] text-neon-cyan">{roleMsg}</p>}
         {server.roles.length > 0 && (
           <div className="space-y-1.5">
             {server.roles.map((r) => (
               <div key={r.id} className="flex items-center justify-between rounded-lg border border-edge bg-abyss/40 px-3 py-2">
                 <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: r.color, boxShadow: `0 0 6px ${r.color}` }} />
+                  {r.badgeImage ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={r.badgeImage} alt={r.name} className="h-5 w-5 rounded object-cover" />
+                  ) : (
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: r.color, boxShadow: `0 0 6px ${r.color}` }} />
+                  )}
                   <span className="font-display text-xs font-bold tracking-widest" style={{ color: r.color }}>{r.name}</span>
+                  {r.emoji && <span className="text-sm">{r.emoji}</span>}
                   {r.permissions.length > 0 && (
                     <span className="font-body text-[9px] text-ink-dim">{r.permissions.length} perms</span>
                   )}
                 </div>
                 <span className="flex items-center gap-2">
+                  {canManage && (
+                    <>
+                      <label className="cursor-pointer rounded border border-edge px-1.5 py-0.5 font-body text-[9px] text-ink-dim hover:text-neon-cyan" title="Enviar imagem da insígnia">
+                        🖼
+                        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => uploadBadge(r.id, e.target.files?.[0])} />
+                      </label>
+                      <input
+                        className="w-10 rounded border border-edge bg-abyss/60 px-1 py-0.5 text-center text-[11px]"
+                        placeholder="🔥"
+                        maxLength={4}
+                        defaultValue={r.emoji ?? ""}
+                        title={(server.level ?? 0) < 3 ? "figurinha desbloqueia no nível 3" : "figurinha do cargo"}
+                        disabled={(server.level ?? 0) < 3}
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v !== (r.emoji ?? "")) {
+                            const err = setRoleEmoji(server.id, r.id, v);
+                            if (err) setRoleMsg(err);
+                          }
+                        }}
+                      />
+                    </>
+                  )}
                   <span className="font-body text-[11px] text-ink-dim">
                     {Object.values(server.memberRoles).flat().filter((x) => x === r.id).length}
                   </span>
@@ -201,10 +246,15 @@ export function RoleBadge({ server, userId }: { server: Server; userId: string }
       {roles.map((r) => (
         <span
           key={r.id}
-          className="rounded px-2 py-0.5 font-display text-[9px] font-bold tracking-widest"
+          className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-display text-[9px] font-bold tracking-widest"
           style={{ background: `${r.color}22`, color: r.color, border: `1px solid ${r.color}55` }}
         >
+          {r.badgeImage && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={r.badgeImage} alt="" className="h-3 w-3 rounded-sm object-cover" />
+          )}
           {r.name}
+          {r.emoji && <span>{r.emoji}</span>}
         </span>
       ))}
     </>

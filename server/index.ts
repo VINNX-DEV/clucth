@@ -233,6 +233,7 @@ const ACTIONS = new Set([
   "adminSetFlag", "adminSetServerLevel", "adminAdjustImpulse", "adminDeleteServer",
   "adminGiveVip", "adminGiveCoins", "adminGiveImpulse",
   "markRead", "markNotificationsRead", "clearBoostFx", "toggleServerTag",
+  "setRoleBadge", "setRoleEmoji",
   // senha/reset (não precisam de sessão)
   "requestPasswordReset", "resetPassword",
   // setup de dono (não precisa de sessão — roda antes do login)
@@ -368,6 +369,8 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "markNotificationsRead":
     case "clearBoostFx":
     case "toggleServerTag":
+    case "setRoleBadge":
+    case "setRoleEmoji": // checagens de permissão ficam na action
       return null;
 
     /* ---------- emojis ---------- */
@@ -586,6 +589,26 @@ app.post("/api/action", (req, res) => {
 /* ---------- WebSocket: sinalização de voz (mesh WebRTC) ---------- */
 // salas por canal de voz: channelId -> Map(userId -> ws)
 const voiceRooms = new Map<string, Map<string, WebSocket>>();
+// estado de mídia por sala: channelId -> Map(userId -> { screen })
+const voiceMedia = new Map<string, Map<string, { screen: boolean }>>();
+// todos os clientes WS conectados (recebem presença de voz mesmo fora de call)
+const presenceClients = new Set<WebSocket>();
+
+function presenceSnapshot() {
+  const rooms: Record<string, { userId: string; live: boolean }[]> = {};
+  for (const [cid, room] of voiceRooms) {
+    const media = voiceMedia.get(cid);
+    rooms[cid] = [...room.keys()].map((uid) => ({ userId: uid, live: !!media?.get(uid)?.screen }));
+  }
+  return rooms;
+}
+
+function broadcastPresence() {
+  const payload = JSON.stringify({ t: "presence", rooms: presenceSnapshot() });
+  for (const c of presenceClients) {
+    if (c.readyState === c.OPEN) c.send(payload);
+  }
+}
 
 // anexado a um http.Server externo (ex.: servidor unificado Next+API)
 export function attachApi(httpServer: HttpServer) {
@@ -593,6 +616,8 @@ export function attachApi(httpServer: HttpServer) {
   wss.on("connection", (ws) => {
   let roomId: string | null = null;
   let userId: string | null = null;
+  presenceClients.add(ws);
+  if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ t: "presence", rooms: presenceSnapshot() }));
 
   const send = (obj: unknown) => {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(obj));
@@ -629,6 +654,7 @@ export function attachApi(httpServer: HttpServer) {
       // sai de sala anterior se houver
       if (roomId && voiceRooms.get(roomId)?.get(userId ?? "") === ws) {
         voiceRooms.get(roomId)!.delete(userId!);
+        voiceMedia.get(roomId)?.delete(userId!);
         broadcast({ t: "leave", user: userId }, ws);
       }
       roomId = msg.channel as string;
@@ -639,12 +665,20 @@ export function attachApi(httpServer: HttpServer) {
       room.set(uid2, ws);
       send({ t: "peers", users: [...room.keys()].filter((id) => id !== uid2) });
       broadcast({ t: "join", user: uid2 }, ws);
+      broadcastPresence();
       return;
     }
 
     if (msg.t === "media" && roomId && userId &&
         (msg.kind === "cam" || msg.kind === "screen") && typeof msg.on === "boolean") {
       broadcast({ t: "media", user: userId, kind: msg.kind, on: msg.on }, ws);
+      if (msg.kind === "screen") {
+        if (!voiceMedia.has(roomId)) voiceMedia.set(roomId, new Map());
+        const m = voiceMedia.get(roomId)!;
+        const cur = m.get(userId) ?? { screen: false };
+        m.set(userId, { ...cur, screen: msg.on });
+        broadcastPresence();
+      }
       return;
     }
 
@@ -659,18 +693,23 @@ export function attachApi(httpServer: HttpServer) {
     if (msg.t === "leave") {
       if (roomId && userId) {
         voiceRooms.get(roomId)?.delete(userId);
+        voiceMedia.get(roomId)?.delete(userId);
         broadcast({ t: "leave", user: userId }, ws);
         roomId = null; userId = null;
+        broadcastPresence();
       }
       return;
     }
   });
 
   ws.on("close", () => {
+    presenceClients.delete(ws);
     if (roomId && userId) {
       voiceRooms.get(roomId)?.delete(userId);
+      voiceMedia.get(roomId)?.delete(userId);
       broadcast({ t: "leave", user: userId }, ws);
     }
+    broadcastPresence();
   });
   });
   return wss;

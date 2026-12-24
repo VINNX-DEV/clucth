@@ -17,6 +17,7 @@ import ProfileModal from "./ProfileModal";
 import UserBar from "./UserBar";
 import StoreModal from "./StoreModal";
 import BoostEffects from "./BoostEffects";
+import { wsUrl } from "@/lib/voice";
 import { OwnerPanelModal, DevPanelModal } from "./AdminPanels";
 import { Bell } from "lucide-react";
 import {
@@ -73,6 +74,33 @@ export default function ChatApp() {
   const markNotificationsRead = useStore((s) => s.markNotificationsRead);
   const myNotifs = allNotifs.filter((n) => n.userId === sessionId);
   const unreadNotifs = myNotifs.filter((n) => !n.read).length;
+  const setVoicePresenceAll = useStore((s) => s.setVoicePresenceAll);
+
+  // presença de voz global via WS (quem está em call / transmitindo tela)
+  useEffect(() => {
+    let ws: WebSocket | null = null;
+    let closed = false;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    const connect = () => {
+      try {
+        ws = new WebSocket(wsUrl());
+        ws.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(String(ev.data));
+            if (msg.t === "presence") setVoicePresenceAll(msg.rooms ?? {});
+          } catch {}
+        };
+        ws.onclose = () => { if (!closed) retry = setTimeout(connect, 3000); };
+        ws.onerror = () => { try { ws?.close(); } catch {} };
+      } catch {}
+    };
+    connect();
+    return () => {
+      closed = true;
+      if (retry) clearTimeout(retry);
+      try { ws?.close(); } catch {}
+    };
+  }, [setVoicePresenceAll]);
 
   const activeServer = useMemo(
     () => servers.find((s) => s.id === activeServerId) ?? servers[0] ?? null,
