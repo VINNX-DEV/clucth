@@ -364,7 +364,8 @@ export default function AuthPage() {
                         const mail = window.prompt("Digite o Gmail cadastrado na conta para recuperar o 2FA:");
                         if (!mail) return;
                         const r = await api.action("requestTwofaReset", [mail]);
-                        const link = (r.result as any)?.link;
+                        const raw = (r.result as any)?.link;
+                        const link = raw && raw.startsWith("/") ? `${window.location.origin}${raw}` : raw;
                         if (link) {
                           setError(null);
                           window.prompt("Link de recuperação (válido por 30 min) — copie e abra:", link);
