@@ -1,0 +1,8 @@
+/* Fontes especiais de perfil — VIP Ouro+ */
+@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Pacifico&family=Press+Start+2P&family=Lobster&family=Playfair+Display:wght@700&display=swap");
+
+.pf-font-bebas { font-family: "Bebas Neue", sans-serif; letter-spacing: 0.05em; }
+.pf-font-pacifico { font-family: "Pacifico", cursive; }
+.pf-font-press { font-family: "Press Start 2P", monospace; font-size: 0.8em; }
+.pf-font-lobster { font-family: "Lobster", cursive; }
+.pf-font-playfair { font-family: "Playfair Display", serif; font-weight: 700; }

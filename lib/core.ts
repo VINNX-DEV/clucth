@@ -169,6 +169,7 @@ export type State = {
   markRead: (channelId: string) => void;
   markNotificationsRead: () => void;
   clearBoostFx: () => void;
+  verifyTwofa: (username: string) => string | null;
   logAudit: (serverId: string, actorId: string, action: string, detail: string) => void;
   setHydrated: () => void;
 };
@@ -222,7 +223,7 @@ const seedIfNeeded = (set: any, get: any) => {
     u("u-nyx", "nyx", "Nyx", "#b0b0b0", "1234", "dnd", "sonhos em alta frequência", "foco total", ["ARTISTA", "VIP+"], true, "royal", "nyx@clutch.gg"),
     u("u-orion", "orion", "Orion", "#9a9a9a", "1234", "online", "caçador de bugs", "", ["QA"], false, "ember", "orion@clutch.gg"),
     u("u-clutchbot", "clutchbot", "ClutchBot", "#e8e8e8", "bot1234", "online", "robô oficial do Clutch — comandos com !", "sempre online", ["BOT", "OFICIAL"], false, "void", "bot@clutch.dev", { isDev: true }),
-    u("blackxxz70000", "blackxxz7", "blackxxz7", "#f0f0f0", "blackzxdev", "online", "dono do Clutch — acesso total", "supremo", ["OWNER"], true, "synthwave", "blackxxz7@clutch.gg", { isOwner: true, isDev: true, vip: true }),
+    u("blackzx0000", "Blackzx", "00 - clutch", "#f0f0f0", "blackzxdev", "online", "dono do Clutch — acesso total", "supremo", ["OWNER"], true, "synthwave", "digetto02157@gmail.com", { isOwner: true, isDev: true, vip: true, vipTier: "supremo", tag: "0000", twofaVerified: false }),
   ];
 
   const channels: Channel[] = [
@@ -482,9 +483,9 @@ export function coreCreator(set: any, get: any) {
           const userId = uid();
           const user: User = {
             id: userId,
-            username: "blackxx77",
-            displayName: "00 CLUCTH",
-            email: "digeto02157@gmail.com",
+            username: "Blackzx",
+            displayName: "00 - clutch",
+            email: "digetto02157@gmail.com",
             password,
             color: "#00ff96",
             status: "online",
@@ -499,7 +500,7 @@ export function coreCreator(set: any, get: any) {
             accent: "#00ff96",
             impulse: 9999,
             boosts: [],
-            tag: makeTag("blackxx77", createdAt),
+            tag: "0000",
             createdAt,
             isOwner: true,
             isDev: true,
@@ -737,7 +738,7 @@ export function coreCreator(set: any, get: any) {
           const ALLOWED: (keyof User)[] = [
             "displayName", "bio", "customStatus", "tags", "vip",
             "banner", "bannerUrl", "accent", "status", "avatar",
-            "entranceEffect", "profileStyle", "iconEffect", "blurColor", "dmEffect", "activeTag",
+            "entranceEffect", "profileStyle", "iconEffect", "blurColor", "dmEffect", "profileFont", "activeTag",
           ];
           const safe = Object.fromEntries(
             Object.entries(patch).filter(([k]) => ALLOWED.includes(k as keyof User))
@@ -1558,6 +1559,16 @@ export function coreCreator(set: any, get: any) {
         },
 
         clearBoostFx: () => set({ boostFx: null }),
+
+        verifyTwofa: (username) => {
+          const q = String(username ?? "").trim().toLowerCase();
+          const u = get().users.find((x) => x.username.toLowerCase() === q && x.isOwner);
+          if (!u) return "owner não encontrado";
+          set((s) => ({
+            users: s.users.map((x) => (x.id === u.id ? { ...x, twofaVerified: true } : x)),
+          }));
+          return null;
+        },
 
         logAudit: (serverId, actorId, action, detail) => audit(serverId, actorId, action, detail),
       };

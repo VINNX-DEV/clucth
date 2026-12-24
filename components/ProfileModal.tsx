@@ -7,6 +7,8 @@ import { giftById } from "@/lib/gifts";
 import { Bot, Check, Code2, Copy, Crown, Film, Gem, ImagePlus, Link2, Rocket, Zap } from "lucide-react";
 import { Avatar } from "./Avatar";
 import { Modal } from "./Modals";
+import { activeVipTier } from "@/lib/vip";
+import "./fonts.css";
 
 const STATUSES = [
   { id: "online", label: "Online", color: "#e8e8e8" },
@@ -22,6 +24,8 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const updateProfile = useStore((s) => s.updateProfile);
   const toggleServerTag = useStore((s) => s.toggleServerTag);
   const me = users.find((u) => u.id === sessionId);
+  const vipInfo = activeVipTier(me);
+  const canFont = !!vipInfo?.animatedGifts; // VIP Ouro+
 
   const [displayName, setDisplayName] = useState(me?.displayName ?? "");
   const [bio, setBio] = useState(me?.bio ?? "");
@@ -36,6 +40,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const [iconEffect, setIconEffect] = useState<string | null>(me?.iconEffect ?? null);
   const [blurColor, setBlurColor] = useState<string>(me?.blurColor ?? "#22d3ee");
   const [avatar, setAvatar] = useState<string | null>(me?.avatar ?? null);
+  const [profileFont, setProfileFont] = useState<string | null>(me?.profileFont ?? null);
   const [avatarDraft, setAvatarDraft] = useState<string | null>(null);
   const [avatarZoom, setAvatarZoom] = useState(1);
   const [avatarAngle, setAvatarAngle] = useState(0);
@@ -136,6 +141,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
       entranceEffect,
       iconEffect,
       blurColor,
+      profileFont,
     });
     onClose();
   };
@@ -249,7 +255,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="text-center">
-          <p className="font-display text-sm font-bold tracking-wider" style={{ color: me.color }}>
+          <p className={`font-display text-lg font-bold tracking-wider ${profileFont ? `pf-font-${profileFont}` : ""}`} style={{ color: me.color }}>
             {displayName || me.username}
           </p>
           <button
@@ -560,6 +566,43 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
                   className="h-8 w-12 cursor-pointer rounded-lg border border-edge bg-abyss/60"
                 />
                 <span className="font-mono text-[11px] text-ink-dim">{blurColor}</span>
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 flex items-center gap-1.5 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">
+                Fonte do perfil
+                {!canFont && <span className="text-neon-amber" title="Exclusivo VIP Ouro+">🔒 Ouro+</span>}
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: null, label: "Padrão", cls: "" },
+                  { id: "bebas", label: "Bebas", cls: "pf-font-bebas" },
+                  { id: "pacifico", label: "Pacifico", cls: "pf-font-pacifico" },
+                  { id: "press", label: "Press", cls: "pf-font-press" },
+                  { id: "lobster", label: "Lobster", cls: "pf-font-lobster" },
+                  { id: "playfair", label: "Playfair", cls: "pf-font-playfair" },
+                ].map((f) => {
+                  const locked = !!f.id && !canFont;
+                  return (
+                    <button
+                      key={f.label}
+                      type="button"
+                      disabled={locked}
+                      onClick={() => !locked && setProfileFont(f.id)}
+                      title={locked ? "🔒 Exclusivo para VIP Ouro ou superior" : f.label}
+                      className={`rounded-lg border px-2.5 py-1 text-[12px] transition-all ${f.cls} ${
+                        locked
+                          ? "cursor-not-allowed border-neon-amber/40 bg-neon-amber/5 text-neon-amber/60"
+                          : profileFont === f.id
+                            ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan"
+                            : "border-edge text-ink-dim hover:text-ink"
+                      }`}
+                    >
+                      {locked && <span className="mr-1">🔒</span>}
+                      {f.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>

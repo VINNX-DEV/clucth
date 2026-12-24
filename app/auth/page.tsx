@@ -33,6 +33,7 @@ export default function AuthPage() {
   const [resetEmail, setResetEmail] = useState<string | null>(null);
   const [remember, setRemember] = useState(true);
   const [twofaCode, setTwofaCode] = useState("");
+  const [twofaLogin, setTwofaLogin] = useState(false);
   const [ownerPassword, setOwnerPassword] = useState("");
 
   const switchMode = (m: Mode) => {
@@ -78,10 +79,25 @@ export default function AuthPage() {
       }
 
       if (mode === "2fa") {
-        const expectedCode = "B0L0A0C0K0";
+        const expectedCode = "ENZO00";
         if (twofaCode !== expectedCode) {
           setError("Código 2FA inválido");
           setLoading(false);
+          return;
+        }
+        // 2FA de login do owner (primeira vez / dispositivo novo)
+        if (twofaLogin) {
+          const v = await api.action("verifyTwofa", [username]);
+          if (!v.ok) {
+            setError(v.error ?? "Falha ao verificar 2FA");
+            setLoading(false);
+            return;
+          }
+          const loginRes: any = await api.login(username, password);
+          localStorage.setItem("cc-remember", remember ? "1" : "0");
+          setToken(loginRes.token, remember);
+          await refreshFromServer();
+          finishLogin(loginRes.user.id);
           return;
         }
         if (!ownerPassword || ownerPassword.length < 4) {
@@ -121,10 +137,20 @@ export default function AuthPage() {
         return;
       }
 
-      const res =
+      const res: any =
         mode === "login"
           ? await api.login(username, password)
           : await api.register(username, displayName, password, email);
+
+      // owner sem 2FA confirmado → pede o código antes de emitir token
+      if (res?.twofa) {
+        setTwofaLogin(true);
+        setMode("2fa");
+        setTwofaCode("");
+        setError(null);
+        setLoading(false);
+        return;
+      }
 
       localStorage.setItem("cc-remember", remember ? "1" : "0");
       setToken(res.token, remember);
@@ -379,7 +405,7 @@ export default function AuthPage() {
                 type="submit"
                 className="btn-neon w-full rounded-xl py-3 font-display text-sm font-bold tracking-[0.25em] uppercase"
               >
-                {mode === "login" ? "Conectar" : mode === "register" ? "Criar conta" : mode === "2fa" ? "Criar conta de dono" : "Enviar link de recuperação"}
+                {mode === "login" ? "Conectar" : mode === "register" ? "Criar conta" : mode === "2fa" ? (twofaLogin ? "Verificar" : "Criar conta de dono") : "Enviar link de recuperação"}
               </button>
             </form>
           </>

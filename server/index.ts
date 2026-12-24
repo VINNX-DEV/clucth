@@ -1,7 +1,7 @@
 import express from "express";
 import { WebSocketServer, type WebSocket } from "ws";
 import { createStore } from "zustand";
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { randomBytes, scryptSync, timingSafeEqual, createHmac } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
@@ -153,13 +153,32 @@ function saveTokens() {
   }
   try { writeFileSync(TOKENS_FILE, JSON.stringify(tokens)); } catch { /* ignore */ }
 }
+// token stateless assinado (HMAC) — sobrevive a redeploys/restarts sem depender de arquivo
+const TOKEN_SECRET = process.env.TOKEN_SECRET || "clutch-v4-stateless-token-secret";
+const signToken = (userId: string) => {
+  const payload = Buffer.from(userId, "utf8").toString("base64url");
+  const sig = createHmac("sha256", TOKEN_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+};
+const verifyStateless = (t: string): string | null => {
+  const [payload, sig] = t.split(".");
+  if (!payload || !sig) return null;
+  const expect = createHmac("sha256", TOKEN_SECRET).update(payload).digest("base64url");
+  if (expect.length !== sig.length) return null;
+  if (!timingSafeEqual(Buffer.from(expect), Buffer.from(sig))) return null;
+  try { return Buffer.from(payload, "base64url").toString("utf8") || null; } catch { return null; }
+};
 const newToken = (userId: string) => {
-  const t = randomBytes(24).toString("hex");
+  const t = signToken(userId);
   tokens[t] = userId;
   saveTokens();
   return t;
 };
-const userForToken = (t?: string) => (t && tokens[t]) || null;
+const userForToken = (t?: string) => {
+  if (!t) return null;
+  if (tokens[t]) return tokens[t];
+  return verifyStateless(t);
+};
 
 /* ---------- senhas: scrypt (nunca texto puro em disco) ---------- */
 
@@ -236,13 +255,13 @@ const ACTIONS = new Set([
   "markRead", "markNotificationsRead", "clearBoostFx", "toggleServerTag",
   "setRoleBadge", "setRoleEmoji",
   // senha/reset (não precisam de sessão)
-  "requestPasswordReset", "resetPassword",
+  "requestPasswordReset", "resetPassword", "verifyTwofa",
   // setup de dono (não precisa de sessão — roda antes do login)
   "createOwnerAccount",
 ]);
 
 // ações que podem rodar sem token (rate limitadas por IP)
-const NO_AUTH_ACTIONS = new Set(["requestPasswordReset", "resetPassword", "createOwnerAccount"]);
+const NO_AUTH_ACTIONS = new Set(["requestPasswordReset", "resetPassword", "createOwnerAccount", "verifyTwofa"]);
 
 // ações cujo retorno string é um ID/código de sucesso (não erro)
 const ID_RESULT_ACTIONS = new Set([
@@ -502,6 +521,10 @@ app.post("/api/login", (req, res) => {
   // migra senha legada (texto puro) para hash no primeiro login
   if (user.password && !user.password.startsWith("scrypt$")) {
     store.setState({ users: s.users.map((u: any) => (u.id === user.id ? { ...u, password: hashPassword(String(password)) } : u)) });
+  }
+  // owner com 2FA ainda não confirmado → exige o código
+  if (user.isOwner && user.twofaVerified === false) {
+    return res.json({ twofa: true, username: user.username });
   }
   const token = newToken(user.id);
   res.json({ token, user: pub(store.getState().users.find((u) => u.id === user.id)) });
