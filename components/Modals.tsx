@@ -240,20 +240,25 @@ export function CreateChannelModal({
 export function ChannelEditModal({
   channel,
   roles = [],
+  categories = [],
   onClose,
   onSave,
   onDelete,
 }: {
   channel: Channel;
   roles?: { id: string; name: string; color: string }[];
+  categories?: { id: string; name: string }[];
   onClose: () => void;
-  onSave: (name: string, topic: string, priv: boolean, allowedRoleIds: string[]) => void;
+  onSave: (name: string, topic: string, priv: boolean, allowedRoleIds: string[], extra?: { slowmode?: number; categoryId?: string | null; icon?: string }) => void;
   onDelete: () => void;
 }) {
   const [name, setName] = useState(channel.name);
   const [topic, setTopic] = useState(channel.topic);
   const [priv, setPriv] = useState(!!channel.private);
   const [allowed, setAllowed] = useState<string[]>(channel.allowedRoleIds ?? []);
+  const [slowmode, setSlowmode] = useState(channel.slowmode ?? 0);
+  const [categoryId, setCategoryId] = useState<string>(channel.categoryId ?? "");
+  const [icon, setIcon] = useState(channel.icon ?? "");
   const toggleRole = (id: string) =>
     setAllowed((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
   return (
@@ -262,11 +267,42 @@ export function ChannelEditModal({
         onSubmit={(e) => {
           e.preventDefault();
           if (!name.trim()) return;
-          onSave(name.trim().toLowerCase().replace(/\s+/g, "-"), topic.trim(), priv, allowed);
+          onSave(name.trim().toLowerCase().replace(/\s+/g, "-"), topic.trim(), priv, allowed, {
+            slowmode: Math.max(0, Math.min(21600, Math.floor(Number(slowmode) || 0))),
+            categoryId: categoryId || null,
+            icon: icon.trim().slice(0, 4),
+          });
           onClose();
         }}
         className="space-y-4"
       >
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className={labelCls}>Categoria</label>
+            <select className={inputCls} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+              <option value="">Sem categoria</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelCls}>Ícone (emoji)</label>
+            <input className={inputCls} value={icon} maxLength={4} onChange={(e) => setIcon(e.target.value)} placeholder="💬" />
+          </div>
+        </div>
+        <div>
+          <label className={labelCls}>Slowmode (segundos entre mensagens)</label>
+          <input
+            type="number"
+            min={0}
+            max={21600}
+            className={inputCls}
+            value={slowmode}
+            onChange={(e) => setSlowmode(Number(e.target.value))}
+          />
+          <p className="mt-1 font-body text-[10px] text-ink-dim/60">0 = desligado · máximo 21600 (6h)</p>
+        </div>
         <div>
           <label className={labelCls}>Nome</label>
           <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />

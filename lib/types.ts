@@ -62,6 +62,10 @@ export type User = {
   profileStyle?: string | null; // estilo de perfil (loja)
   iconEffect?: string | null; // efeito do ícone/avatar (glow, pulse, spin, rainbow)
   blurColor?: string | null; // cor do blur/brilho do perfil
+  decoOverlay?: string | null; // GIF/imagem overlay sobre o avatar (moldura animada)
+  bannerPos?: string | null; // posição do banner ex.: "50% 30%"
+  bannerScale?: number | null; // escala do banner 1 = normal
+  cardStyle?: string | null; // cartão de perfil: classic, neon, premium, minimal, cyber, royal, dark, animated
   dmEffect?: string | null; // pack de efeito da DM/perfil (glitch, lgbtqi, hacker, sad, fogo, chuva, raio)
   clutchPassUntil?: number | null; // Clutch Pass ativo até
   profileFont?: string | null; // fonte especial do perfil (VIP Ouro+)
@@ -135,6 +139,9 @@ export type Server = {
   tag?: string; // tag de clã (máx 5 chars) — desbloqueia no nível 2
   tagColor?: string; // cor da tag
   tagEmoji?: string; // emoji da tag
+  categories?: Category[]; // categorias de canais
+  welcomeMessage?: string; // mensagem de boas-vindas
+  rules?: string; // regras da comunidade
   events: ServerEvent[];
   audit: AuditEntry[];
   createdAt: number;
@@ -144,11 +151,24 @@ export type Channel = {
   id: string;
   serverId: string;
   name: string;
-  type: "text" | "voice" | "forum";
+  type: "text" | "voice" | "forum" | "announcement" | "media" | "stage";
   topic: string;
   createdAt: number;
   private?: boolean; // canal privado — só cargos permitidos (ou dono) veem
   allowedRoleIds?: string[]; // cargos com acesso quando private = true
+  categoryId?: string | null; // categoria do canal
+  position?: number; // ordem dentro da categoria
+  slowmode?: number; // segundos entre mensagens (0 = desligado)
+  icon?: string; // emoji do canal
+  locked?: boolean; // canal trancado (só quem tem manageChannels escreve)
+};
+
+export type Category = {
+  id: string;
+  serverId: string;
+  name: string;
+  position: number;
+  collapsed?: boolean;
 };
 
 export type DmChannel = {

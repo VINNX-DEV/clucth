@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {
   CalendarDays, Check, ChevronDown, Hash, LayoutList, MapPin, Pencil, Plus, Settings, Trash2, Volume2, VolumeX, X, Zap,
@@ -56,6 +56,10 @@ export default function ChannelSidebar({
   const voicePresence = useStore((s) => s.voicePresence ?? {});
   const users = useStore((s) => s.users);
   const boostServer = useStore((s) => s.boostServer);
+  const updateCategory = useStore((s) => s.updateCategory);
+  const deleteCategory = useStore((s) => s.deleteCategory);
+  const moveChannel = useStore((s) => s.moveChannel);
+  const createCategory = useStore((s) => s.createCategory);
   const lvl = levelInfo(server.level);
   const progress = Math.min(1, (server.impulse ?? 0) / Math.max(1, lvl.impulseMax));
   const maxed = (server.level ?? 0) >= 3 && (server.impulse ?? 0) >= lvl.impulseMax;
@@ -68,9 +72,77 @@ export default function ChannelSidebar({
     const myRoles = server.memberRoles[sessionId ?? ""] ?? [];
     return (c.allowedRoleIds ?? []).some((rid) => myRoles.includes(rid));
   };
-  const groups: { type: string; list: Channel[] }[] = (["text", "voice", "forum"] as const)
-    .map((t) => ({ type: t, list: channels.filter((c) => c.type === t && canSee(c)) }))
+  const cats = [...(server.categories ?? [])].sort((a, b) => a.position - b.position);
+  const byPos = (a: Channel, b: Channel) => (a.position ?? 0) - (b.position ?? 0);
+  const visible = channels.filter(canSee);
+  const uncategorized = visible.filter((c) => !c.categoryId);
+  const groups: { type: string; list: Channel[] }[] = (["text", "voice", "forum", "announcement", "media", "stage"] as const)
+    .map((t) => ({ type: t, list: uncategorized.filter((c) => (c.type ?? "text") === t).sort(byPos) }))
     .filter((g) => g.list.length > 0);
+
+  const renderChannel = (ch: Channel) => {
+    const active = ch.id === activeChannelId;
+    const muted = (mutedIds[sessionId ?? ""] ?? []).includes(ch.id);
+    const Icon = ch.type === "voice" ? Volume2 : ch.type === "forum" ? LayoutList : Hash;
+    return (
+      <div key={ch.id} className="group relative">
+        <button
+          onClick={() => onSelect(ch.id)}
+          className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-body text-[15px] font-semibold transition-all ${
+            active
+              ? ch.type === "voice"
+                ? "bg-neon-purple/15 text-neon-purple shadow-[inset_2px_0_0_#b0b0b0]"
+                : "bg-neon-cyan/10 text-neon-cyan shadow-[inset_2px_0_0_#e8e8e8]"
+              : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+          }`}
+        >
+          {ch.icon ? <span className="text-sm">{ch.icon}</span> : <Icon size={15} className={active ? "" : "opacity-60"} />}
+          <span className="truncate">{ch.name}</span>
+          {ch.locked && <span title="Canal trancado" className="text-[10px]">🔒</span>}
+          {(() => {
+            const u = myUnread[ch.id];
+            if (!u || u.count <= 0 || active) return null;
+            return (
+              <span
+                className={`ml-auto h-2 w-2 shrink-0 rounded-full ${
+                  u.mention ? "bg-neon-red shadow-[0_0_6px_#ff4d5e]" : "bg-ink shadow-[0_0_4px_#ffffff66]"
+                }`}
+                title={u.mention ? "Você foi mencionado" : "Mensagens não lidas"}
+              />
+            );
+          })()}
+          {muted && <VolumeX size={12} className="ml-auto text-ink-dim/60" />}
+        </button>
+        {ch.type === "voice" && (voicePresence[ch.id]?.length ?? 0) > 0 && (
+          <div className="mb-1 ml-6 space-y-0.5">
+            {voicePresence[ch.id].map((m) => {
+              const u = users.find((x) => x.id === m.userId);
+              if (!u) return null;
+              return (
+                <div key={m.userId} className="flex items-center gap-1.5 font-body text-[11px] text-ink-dim">
+                  <span className="h-1.5 w-1.5 rounded-full bg-neon-lime" />
+                  <span className="truncate">{u.displayName}</span>
+                  {m.live && <span className="rounded bg-neon-red/20 px-1 font-display text-[8px] font-bold text-neon-red uppercase">live</span>}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {canManageChannels && (
+          <div className="absolute top-1/2 right-1.5 hidden -translate-y-1/2 gap-0.5 group-hover:flex">
+            <button onClick={() => moveChannel(ch.id, -1)} className="rounded bg-panel p-1 text-ink-dim hover:text-neon-cyan" title="Mover para cima">↑</button>
+            <button onClick={() => moveChannel(ch.id, 1)} className="rounded bg-panel p-1 text-ink-dim hover:text-neon-cyan" title="Mover para baixo">↓</button>
+            <button onClick={() => onEditChannel(ch)} className="rounded bg-panel p-1 text-ink-dim hover:text-neon-cyan" title="Editar">
+              <Pencil size={11} />
+            </button>
+            <button onClick={() => onDeleteChannel(ch)} className="rounded bg-panel p-1 text-ink-dim hover:text-neon-red" title="Excluir">
+              <Trash2 size={11} />
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const fmtDate = (iso: string) =>
     new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -90,6 +162,19 @@ export default function ChannelSidebar({
           )}
         </div>
         <span className="flex shrink-0 items-center gap-1">
+          {canManageChannels && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                const n = window.prompt("Nome da nova categoria:");
+                if (n?.trim()) createCategory(server.id, n.trim());
+              }}
+              title="Nova categoria"
+              className="rounded p-1 text-ink-dim transition-colors hover:bg-neon-cyan/10 hover:text-neon-cyan"
+            >
+              <Plus size={15} />
+            </button>
+          )}
           {isOwner && (
             <button
               onClick={(e) => { e.stopPropagation(); onOpenSettings(); }}
@@ -130,13 +215,39 @@ export default function ChannelSidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto px-2 py-3">
+        {/* categorias */}
+        {cats.map((cat) => {
+          const list = visible.filter((c) => c.categoryId === cat.id).sort(byPos);
+          const collapsed = !!cat.collapsed;
+          return (
+            <div key={cat.id} className="mb-3">
+              <div className="mb-1 flex items-center justify-between px-2">
+                <button
+                  onClick={() => updateCategory(server.id, cat.id, { collapsed: !collapsed })}
+                  title="Recolher/expandir categoria"
+                  className="flex items-center gap-1 font-body text-[10px] font-bold tracking-[0.2em] text-ink-dim/70 uppercase hover:text-ink"
+                >
+                  <ChevronDown size={12} className={`transition-transform ${collapsed ? "-rotate-90" : ""}`} />
+                  {cat.name}
+                </button>
+                {canManageChannels && (
+                  <button onClick={() => deleteCategory(server.id, cat.id)} title="Excluir categoria" className="rounded p-0.5 text-ink-dim hover:text-neon-red">
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+              {!collapsed && <div className="space-y-0.5">{list.map((c) => renderChannel(c))}</div>}
+            </div>
+          );
+        })}
+
         {groups.map((g) => {
           const meta = TYPE_META[g.type];
           return (
             <div key={g.type} className="mb-3">
               <div className="mb-1 flex items-center justify-between px-2">
                 <span className="font-body text-[10px] font-bold tracking-[0.2em] text-ink-dim/70 uppercase">
-                  {meta.label}
+                  {meta?.label ?? g.type}
                 </span>
                 {g.type === "text" && canManageChannels && (
                   <button
@@ -148,89 +259,7 @@ export default function ChannelSidebar({
                   </button>
                 )}
               </div>
-              <div className="space-y-0.5">
-                {g.list.map((ch) => {
-                  const active = ch.id === activeChannelId;
-                  const muted = (mutedIds[sessionId ?? ""] ?? []).includes(ch.id);
-                  return (
-                    <div key={ch.id} className="group relative">
-                      <button
-                        onClick={() => onSelect(ch.id)}
-                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-body text-[15px] font-semibold transition-all ${
-                          active
-                            ? ch.type === "voice"
-                              ? "bg-neon-purple/15 text-neon-purple shadow-[inset_2px_0_0_#b0b0b0]"
-                              : "bg-neon-cyan/10 text-neon-cyan shadow-[inset_2px_0_0_#e8e8e8]"
-                            : "text-ink-dim hover:bg-panel-2 hover:text-ink"
-                        }`}
-                      >
-                        {ch.type === "voice" ? (
-                          <Volume2 size={15} className={active ? "text-neon-purple" : "text-ink-dim/60 group-hover:text-neon-purple/70"} />
-                        ) : ch.type === "forum" ? (
-                          <LayoutList size={15} className={active ? "text-neon-pink" : "text-ink-dim/60 group-hover:text-neon-pink/70"} />
-                        ) : (
-                          <Hash size={15} className={active ? "text-neon-cyan" : "text-ink-dim/60 group-hover:text-neon-cyan/70"} />
-                        )}
-                        <span className="truncate">{ch.name}</span>
-                        {(() => {
-                          const u = myUnread[ch.id];
-                          if (!u || u.count <= 0 || active) return null;
-                          // indicador estilo Discord: vermelho = menção/@everyone, branco = mensagem normal
-                          return (
-                            <span
-                              className={`ml-auto h-2 w-2 shrink-0 rounded-full ${
-                                u.mention ? "bg-neon-red shadow-[0_0_6px_#ff4d5e]" : "bg-ink shadow-[0_0_4px_#ffffff66]"
-                              }`}
-                              title={u.mention ? "Você foi mencionado" : "Mensagens não lidas"}
-                            />
-                          );
-                        })()}
-                        {muted && <VolumeX size={12} className="ml-auto text-ink-dim/60" />}
-                        {active && ch.type === "voice" && (
-                          <span className="ml-auto flex items-end gap-0.5">
-                            {[0,1,2].map((i) => (
-                              <span key={i} className="w-0.5 animate-pulse rounded-full bg-neon-purple" style={{ height: `${4 + i * 3}px` }} />
-                            ))}
-                          </span>
-                        )}
-                      </button>
-                      {ch.type === "voice" && (voicePresence[ch.id]?.length ?? 0) > 0 && (
-                        <div className="mb-1 ml-6 space-y-0.5">
-                          {voicePresence[ch.id].map((m) => {
-                            const u = users.find((x) => x.id === m.userId);
-                            if (!u) return null;
-                            return (
-                              <div key={m.userId} className="flex items-center gap-1.5 font-body text-[11px] text-ink-dim">
-                                <span className="h-1.5 w-1.5 rounded-full bg-neon-lime" />
-                                <span className="truncate">{u.displayName}</span>
-                                {m.live && <span className="rounded bg-neon-red/20 px-1 font-display text-[8px] font-bold text-neon-red uppercase">live</span>}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                      {canManageChannels && ch.type !== "voice" && (
-                        <div className="absolute top-1/2 right-1.5 hidden -translate-y-1/2 gap-0.5 group-hover:flex">
-                          <button
-                            onClick={() => onEditChannel(ch)}
-                            className="rounded bg-panel p-1 text-ink-dim hover:text-neon-cyan"
-                            title="Editar"
-                          >
-                            <Pencil size={11} />
-                          </button>
-                          <button
-                            onClick={() => onDeleteChannel(ch)}
-                            className="rounded bg-panel p-1 text-ink-dim hover:text-neon-red"
-                            title="Excluir"
-                          >
-                            <Trash2 size={11} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              <div className="space-y-0.5">{g.list.map((c) => renderChannel(c))}</div>
             </div>
           );
         })}

@@ -50,6 +50,11 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const [blurColor, setBlurColor] = useState<string>(me?.blurColor ?? "#22d3ee");
   const [avatar, setAvatar] = useState<string | null>(me?.avatar ?? null);
   const [profileFont, setProfileFont] = useState<string | null>(me?.profileFont ?? null);
+  const [bannerPos, setBannerPos] = useState<string>(me?.bannerPos ?? "50% 50%");
+  const [bannerScale, setBannerScale] = useState<number>(me?.bannerScale ?? 1);
+  const [cardStyle, setCardStyle] = useState<string>(me?.cardStyle ?? "classic");
+  const [decoOverlay, setDecoOverlay] = useState<string | null>(me?.decoOverlay ?? null);
+  const overlayRef = useRef<HTMLInputElement>(null);
   const [avatarDraft, setAvatarDraft] = useState<string | null>(null);
   const [avatarZoom, setAvatarZoom] = useState(1);
   const [avatarAngle, setAvatarAngle] = useState(0);
@@ -151,6 +156,10 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
       iconEffect,
       blurColor,
       profileFont,
+      bannerPos,
+      bannerScale,
+      cardStyle,
+      decoOverlay,
     });
     onClose();
   };
@@ -168,10 +177,20 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
         />
         {bannerIsMedia ? (
           bannerIsVideo ? (
-            <video src={bannerUrl!} autoPlay muted loop playsInline className="h-full w-full object-cover" />
+            <video
+              src={bannerUrl!}
+              autoPlay muted loop playsInline
+              className="h-full w-full object-cover"
+              style={{ objectPosition: bannerPos, transform: `scale(${bannerScale})` }}
+            />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={bannerUrl!} alt="banner" className="h-full w-full object-cover" />
+            <img
+              src={bannerUrl!}
+              alt="banner"
+              className="h-full w-full object-cover"
+              style={{ objectPosition: bannerPos, transform: `scale(${bannerScale})` }}
+            />
           )
         ) : (
           <div className="h-full w-full" style={{ background: BANNERS[banner]?.css ?? BANNERS.void.css }} />
@@ -530,6 +549,103 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
                 title={c}
               />
             ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-edge bg-abyss/40 p-3">
+          <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Banner, cartão e moldura</p>
+          <div className="space-y-3">
+            <div>
+              <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Posição do banner</label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {["0% 50%", "50% 50%", "100% 50%", "50% 0%", "50% 100%", "0% 0%"].map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setBannerPos(p)}
+                    className={`rounded-lg border px-2 py-1 font-body text-[10px] transition-all ${
+                      bannerPos === p ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Escala do banner ({bannerScale.toFixed(1)}x)</label>
+              <input
+                type="range"
+                min={1}
+                max={2}
+                step={0.1}
+                value={bannerScale}
+                onChange={(e) => setBannerScale(Number(e.target.value))}
+                className="w-full accent-neon-cyan"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Cartão de perfil</label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: "classic", label: "Classic" },
+                  { id: "neon", label: "Neon" },
+                  { id: "premium", label: "Premium" },
+                  { id: "minimal", label: "Minimal" },
+                  { id: "cyber", label: "Cyber" },
+                  { id: "royal", label: "Royal" },
+                  { id: "dark", label: "Dark" },
+                  { id: "animated", label: "Animated" },
+                ].map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCardStyle(c.id)}
+                    className={`rounded-lg border px-2.5 py-1 font-body text-[11px] transition-all ${
+                      cardStyle === c.id ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Moldura animada (GIF)</label>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => overlayRef.current?.click()}
+                  className="btn-ghost rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase"
+                >
+                  Enviar GIF
+                </button>
+                {decoOverlay && (
+                  <button
+                    type="button"
+                    onClick={() => setDecoOverlay(null)}
+                    className="btn-ghost rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase"
+                  >
+                    Remover
+                  </button>
+                )}
+                <input
+                  ref={overlayRef}
+                  type="file"
+                  accept="image/gif,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    if (f.size > 500 * 1024) return;
+                    const r = new FileReader();
+                    r.onload = () => setDecoOverlay(String(r.result));
+                    r.readAsDataURL(f);
+                  }}
+                />
+              </div>
+              <p className="mt-1 font-body text-[10px] text-ink-dim/60">GIF/PNG com transparência sobre o avatar (máx 500KB).</p>
+            </div>
           </div>
         </div>
 

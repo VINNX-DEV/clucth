@@ -16,6 +16,7 @@ import type {
   AppNotification,
   UnreadInfo,
   VipTier,
+  Category,
 } from "./types";
 import { SERVER_LEVELS, levelInfo } from "./levels.ts";
 import { giftMetaById } from "./giftMeta.ts";
@@ -27,6 +28,8 @@ export const uid = () =>
 
 // anti-spam por usuário: timestamps das mensagens recentes (5s)
 const spamBuckets = new Map<string, number[]>();
+// slowmode: último envio por usuário/canal
+const slowModeLast = new Map<string, number>();
 
 const PALETTE = [
   "#e8e8e8", "#b0b0b0", "#d4d4d4", "#8a8a8a",
@@ -141,9 +144,13 @@ export type State = {
   joinByCode: (code: string) => string | null;
   joinPublic: (id: string) => void;
   leaveServer: (id: string) => void;
-  createChannel: (serverId: string, name: string, type?: "text" | "voice" | "forum") => string;
+  createChannel: (serverId: string, name: string, type?: "text" | "voice" | "forum" | "announcement" | "media" | "stage", categoryId?: string | null) => string;
   updateChannel: (id: string, patch: Partial<Channel>) => void;
   deleteChannel: (id: string) => void;
+  createCategory: (serverId: string, name: string) => string | null;
+  updateCategory: (serverId: string, categoryId: string, patch: Partial<Category>) => void;
+  deleteCategory: (serverId: string, categoryId: string) => void;
+  moveChannel: (channelId: string, dir: -1 | 1) => void;
   createInvite: (serverId: string, customCode?: string) => string;
   revokeInvite: (serverId: string, code: string) => void;
   kickMember: (serverId: string, userId: string) => void;
@@ -770,6 +777,7 @@ export function coreCreator(set: any, get: any) {
             "displayName", "bio", "customStatus", "tags", "vip",
             "banner", "bannerUrl", "accent", "status", "avatar",
             "entranceEffect", "profileStyle", "iconEffect", "blurColor", "dmEffect", "profileFont", "activeTag", "layout",
+            "decoOverlay", "bannerPos", "bannerScale", "cardStyle",
           ];
           const safe = Object.fromEntries(
             Object.entries(patch).filter(([k]) => ALLOWED.includes(k as keyof User))
@@ -935,6 +943,21 @@ export function coreCreator(set: any, get: any) {
           if (arr.length >= 6) return;
           arr.push(nowTs);
           spamBuckets.set(sessionId, arr);
+          // slowmode do canal: bloqueia se o último envio foi há menos de X segundos
+          const chObj = get().channels.find((c) => c.id === channelId);
+          if (chObj?.slowmode && chObj.slowmode > 0) {
+            const key = `${sessionId}:${channelId}`;
+            const last = slowModeLast.get(key) ?? 0;
+            if (nowTs - last < chObj.slowmode * 1000) return;
+            slowModeLast.set(key, nowTs);
+          }
+          // canal trancado: só quem gerencia canais pode escrever
+          if (chObj?.locked) {
+            const srv = get().servers.find((s) => s.id === chObj.serverId);
+            const isOwner = srv?.ownerId === sessionId;
+            const canManage = isOwner || (srv ? hasPerm(srv, sessionId, "manageChannels") : false);
+            if (!canManage) return;
+          }
           const msg: Message = {
             id: uid(), channelId, authorId: sessionId,
             content: content.trim(), ts: Date.now(),
@@ -1181,8 +1204,13 @@ export function coreCreator(set: any, get: any) {
           if (general) systemMsg(general.id, `${get().users.find((u) => u.id === sessionId)?.displayName} saiu do servidor`);
         },
 
-        createChannel: (serverId, name, type = "text") => {
-          const channel: Channel = { id: uid(), serverId, name, type, topic: "", createdAt: Date.now() };
+        createChannel: (serverId, name, type = "text", categoryId) => {
+          const siblings = get().channels.filter((c) => c.serverId === serverId);
+          const channel: Channel = {
+            id: uid(), serverId, name, type, topic: "", createdAt: Date.now(),
+            categoryId: categoryId ?? null,
+            position: siblings.length,
+          };
           set((s) => ({
             channels: [...s.channels, channel],
             servers: s.servers.map((srv) =>
@@ -1194,12 +1222,66 @@ export function coreCreator(set: any, get: any) {
         },
 
         updateChannel: (id, patch) => {
-          // whitelist: name/topic/privacidade (serverId/type não podem ser sobrescritos)
+          // whitelist: serverId/type não podem ser sobrescritos
+          const ALLOWED_CH = ["name", "topic", "private", "allowedRoleIds", "categoryId", "position", "slowmode", "icon", "locked"];
           const safe = Object.fromEntries(
-            Object.entries(patch).filter(([k]) => k === "name" || k === "topic" || k === "private" || k === "allowedRoleIds")
+            Object.entries(patch).filter(([k]) => ALLOWED_CH.includes(k))
           ) as Partial<Channel>;
           if (safe.allowedRoleIds) safe.allowedRoleIds = [...new Set(safe.allowedRoleIds)];
+          if (safe.slowmode !== undefined) safe.slowmode = Math.max(0, Math.min(21600, Math.floor(Number(safe.slowmode) || 0)));
           set((s) => ({ channels: s.channels.map((c) => (c.id === id ? { ...c, ...safe } : c)) }));
+        },
+
+        /* ---------- categorias de canais ---------- */
+        createCategory: (serverId, name) => {
+          const srv = get().servers.find((s) => s.id === serverId);
+          if (!srv) return "servidor não encontrado";
+          const cats = srv.categories ?? [];
+          const cat: Category = { id: uid(), serverId, name: name.trim().slice(0, 40) || "Categoria", position: cats.length };
+          set((s) => ({
+            servers: s.servers.map((x) => (x.id === serverId ? { ...x, categories: [...(x.categories ?? []), cat] } : x)),
+          }));
+          audit(serverId, get().sessionId!, "CREATE_CATEGORY", `criou categoria ${cat.name}`);
+          return cat.id;
+        },
+
+        updateCategory: (serverId, categoryId, patch) => {
+          set((s) => ({
+            servers: s.servers.map((x) =>
+              x.id === serverId
+                ? { ...x, categories: (x.categories ?? []).map((c) => (c.id === categoryId ? { ...c, ...patch } : c)) }
+                : x
+            ),
+          }));
+        },
+
+        deleteCategory: (serverId, categoryId) => {
+          set((s) => ({
+            servers: s.servers.map((x) =>
+              x.id === serverId ? { ...x, categories: (x.categories ?? []).filter((c) => c.id !== categoryId) } : x
+            ),
+            channels: s.channels.map((c) => (c.categoryId === categoryId ? { ...c, categoryId: null } : c)),
+          }));
+        },
+
+        /* move o canal uma posição para cima/baixo dentro do servidor */
+        moveChannel: (channelId, dir) => {
+          const { channels } = get();
+          const ch = channels.find((c) => c.id === channelId);
+          if (!ch) return;
+          const siblings = channels
+            .filter((c) => c.serverId === ch.serverId && (c.categoryId ?? null) === (ch.categoryId ?? null))
+            .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+          const idx = siblings.findIndex((c) => c.id === channelId);
+          const swap = siblings[idx + dir];
+          if (!swap) return;
+          const a = ch.position ?? idx;
+          const b = swap.position ?? idx + dir;
+          set((s) => ({
+            channels: s.channels.map((c) =>
+              c.id === ch.id ? { ...c, position: b } : c.id === swap.id ? { ...c, position: a } : c
+            ),
+          }));
         },
 
         deleteChannel: (id) => {

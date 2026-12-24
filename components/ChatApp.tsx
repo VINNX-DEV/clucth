@@ -361,9 +361,13 @@ export default function ChatApp() {
         <ChannelEditModal
           channel={editChannel}
           roles={activeServer?.roles ?? []}
+          categories={(activeServer?.categories ?? []).map((c) => ({ id: c.id, name: c.name }))}
           onClose={() => setEditChannel(null)}
-          onSave={(name, topic, priv, allowedRoleIds) =>
-            updateChannel(editChannel.id, { name, topic, private: priv, allowedRoleIds })
+          onSave={(name, topic, priv, allowedRoleIds, extra) =>
+            updateChannel(editChannel.id, {
+              name, topic, private: priv, allowedRoleIds,
+              ...(extra ?? {}),
+            } as any)
           }
           onDelete={() => deleteChannel(editChannel.id)}
         />

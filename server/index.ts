@@ -296,6 +296,7 @@ const ACTIONS = new Set([
   // servidores
   "createServer", "deleteServer", "updateServer", "joinByCode", "joinPublic",
   "leaveServer", "createChannel", "updateChannel", "deleteChannel",
+  "createCategory", "updateCategory", "deleteCategory", "moveChannel",
   "createInvite", "revokeInvite", "kickMember", "banMember", "unbanMember",
   "createRole", "deleteRole", "toggleMemberRole",
   "createEvent", "deleteEvent", "toggleEventGoing",
@@ -420,6 +421,17 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "setServerTag":
     case "leaveServer":
       return memberOf(args[0]) ? null : deny;
+    case "createCategory":
+    case "updateCategory":
+    case "deleteCategory": {
+      const srv = memberOf(args[0]);
+      return srv && hasPerm(srv, uid, "manageChannels") ? null : deny;
+    }
+    case "moveChannel": {
+      const ch = s.channels.find((c: any) => c.id === args[0]);
+      const srv = ch ? srvById(ch.serverId) : undefined;
+      return srv && hasPerm(srv, uid, "manageChannels") ? null : deny;
+    }
     case "revokeInvite": {
       const srv = memberOf(args[0]);
       return srv && hasPerm(srv, uid, "manageServer") ? null : deny;

@@ -6,6 +6,16 @@ export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
   const isVideo = !!user.avatar && user.avatar.startsWith("data:video");
   const KNOWN_FRAMES = ["neon", "fogo", "glitch", "ouro", "arcoiris"];
   const frameCls = user.frame && KNOWN_FRAMES.includes(user.frame) ? `av-frame av-frame-${user.frame}` : "";
+  const overlay = user.decoOverlay
+    ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={user.decoOverlay}
+          alt=""
+          className="pointer-events-none absolute inset-0 z-10 h-full w-full object-contain"
+        />
+      )
+    : null;
   if (user.avatar && isVideo) {
     return (
       <div className="relative shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size }}>
@@ -19,6 +29,7 @@ export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
           style={{ border: `1.5px solid ${ring}88`, boxShadow: `0 0 10px ${ring}55` }}
         />
         {frameCls && <span className={frameCls} />}
+        {overlay}
         <StatusDot status={user.status} size={size} />
       </div>
     );
@@ -34,6 +45,7 @@ export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
           style={{ border: `1.5px solid ${ring}88`, boxShadow: `0 0 10px ${ring}55` }}
         />
         {frameCls && <span className={frameCls} />}
+        {overlay}
         <StatusDot status={user.status} size={size} />
       </div>
     );
@@ -61,6 +73,7 @@ export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
         {initials}
       </div>
       {frameCls && <span className={frameCls} />}
+      {overlay}
       <StatusDot status={user.status} size={size} />
     </div>
   );
