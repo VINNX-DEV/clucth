@@ -247,8 +247,17 @@ export function UserPreviewHost() {
 
   useEffect(() => {
     const fn = (e: Event) => setDetail((e as CustomEvent<Detail>).detail);
+    const onMention = (e: Event) => {
+      const uname = String((e as CustomEvent<string>).detail ?? "").toLowerCase();
+      const u = useStore.getState().users.find((x) => x.username.toLowerCase() === uname);
+      if (u) setDetail({ userId: u.id });
+    };
     window.addEventListener("cc:user-preview", fn);
-    return () => window.removeEventListener("cc:user-preview", fn);
+    window.addEventListener("cc:mention", onMention);
+    return () => {
+      window.removeEventListener("cc:user-preview", fn);
+      window.removeEventListener("cc:mention", onMention);
+    };
   }, []);
 
   if (!detail) return null;

@@ -25,6 +25,9 @@ import { SHOP_ITEMS } from "./shop.ts";
 export const uid = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+// anti-spam por usuário: timestamps das mensagens recentes (5s)
+const spamBuckets = new Map<string, number[]>();
+
 const PALETTE = [
   "#e8e8e8", "#b0b0b0", "#d4d4d4", "#8a8a8a",
   "#cfcfcf", "#9a9a9a", "#e0e0e0", "#787878",
@@ -583,6 +586,26 @@ export function coreCreator(set: any, get: any) {
           const price = item.cost;
           if ((me.coins ?? 0) < price) return "Coins insuficientes";
           const now = Date.now();
+          // caixa misteriosa: prêmio aleatório
+          if (item.kind === "lootbox") {
+            const roll = Math.random();
+            set({
+              users: users.map((u) => {
+                if (u.id !== sessionId) return u;
+                const next: User = { ...u, coins: (u.coins ?? 0) - price };
+                if (roll < 0.5) next.coins = (next.coins ?? 0) + 600;
+                else if (roll < 0.8) {
+                  next.vip = true; next.vipTier = "bronze";
+                  next.vipUntil = Math.max(now, u.vipUntil ?? 0) + 24 * 60 * 60 * 1000;
+                } else {
+                  const fx = ["glitch", "lgbtqi", "hacker", "fogo", "chuva", "raio"][Math.floor(Math.random() * 6)];
+                  next.dmEffect = fx;
+                }
+                return next;
+              }),
+            });
+            return null;
+          }
           set({
             users: users.map((u) => {
               if (u.id !== sessionId) return u;
@@ -905,6 +928,12 @@ export function coreCreator(set: any, get: any) {
         sendMessage: (channelId, content, opts) => {
           const { sessionId, dms } = get();
           if (!sessionId || (!content.trim() && !opts?.attachments?.length)) return;
+          // anti-spam: no máximo 6 mensagens a cada 5 segundos por usuário
+          const nowTs = Date.now();
+          const arr = (spamBuckets.get(sessionId) ?? []).filter((t) => nowTs - t < 5000);
+          if (arr.length >= 6) return;
+          arr.push(nowTs);
+          spamBuckets.set(sessionId, arr);
           const msg: Message = {
             id: uid(), channelId, authorId: sessionId,
             content: content.trim(), ts: Date.now(),

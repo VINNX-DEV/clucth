@@ -6,7 +6,7 @@ export type ShopItem = {
   desc: string;
   cost: number;
   icon: string;
-  kind: "vip" | "template" | "decoration" | "entrance" | "profile" | "pass" | "effect" | "frame";
+  kind: "vip" | "template" | "decoration" | "entrance" | "profile" | "pass" | "effect" | "frame" | "lootbox";
   vipDays?: number;
   vipTier?: "bronze" | "prata" | "ouro";
   templateId?: string;
@@ -79,6 +79,8 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: "frame-glitch", name: "Moldura Glitch", desc: "Aro roxo com tremor glitch.", cost: 650, icon: "📺", kind: "frame", frameId: "glitch" },
   { id: "frame-ouro", name: "Moldura Ouro", desc: "Aro dourado premium.", cost: 900, icon: "🏆", kind: "frame", frameId: "ouro" },
   { id: "frame-arcoiris", name: "Moldura Arco-íris", desc: "Aro arco-íris girando.", cost: 1200, icon: "🌈", kind: "frame", frameId: "arcoiris" },
+  /* ---------- Caixa misteriosa ---------- */
+  { id: "lootbox", name: "Caixa Misteriosa", desc: "Prêmio aleatório: coins, VIP Bronze 24h ou um pack de efeito.", cost: 300, icon: "🎁", kind: "lootbox" },
 
   /* ---------- Decorações de perfil ---------- */
   {

@@ -33,9 +33,14 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
       );
     } else if (mention) {
       nodes.push(
-        <span key={key} className="rounded bg-neon-cyan/15 px-1 font-semibold text-neon-cyan">
+        <button
+          key={key}
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("cc:mention", { detail: mention.slice(1) }))}
+          className="rounded bg-neon-cyan/15 px-1 font-semibold text-neon-cyan transition-colors hover:bg-neon-cyan/30"
+        >
           {mention}
-        </span>
+        </button>
       );
     } else if (url) {
       nodes.push(

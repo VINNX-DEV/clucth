@@ -162,6 +162,24 @@ function AdminHub({ onClose, canOwner }: { onClose: () => void; canOwner: boolea
       {/* ============ VISÃO GERAL ============ */}
       {tab === "geral" && (
         <div className="space-y-4">
+          <button
+            onClick={() => {
+              const st = useStore.getState();
+              const dump = JSON.stringify(
+                { users: st.users, servers: st.servers, channels: st.channels, messages: st.messages, dms: st.dms },
+                null, 2
+              );
+              const blob = new Blob([dump], { type: "application/json" });
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = `clutch-backup-${new Date().toISOString().slice(0, 10)}.json`;
+              a.click();
+              URL.revokeObjectURL(a.href);
+            }}
+            className="btn-ghost rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase"
+          >
+            ⬇ Exportar backup (JSON)
+          </button>
           <div className="grid grid-cols-4 gap-2">
             {[
               { label: "Usuários", value: users.length, icon: <Users size={14} /> },

@@ -8,6 +8,7 @@ import { Bot, Check, Code2, Copy, Crown, Film, Gem, ImagePlus, Link2, Rocket, Za
 import { Avatar } from "./Avatar";
 import { Modal } from "./Modals";
 import { activeVipTier } from "@/lib/vip";
+import { computeAchievements } from "@/lib/achievements";
 import "./fonts.css";
 
 const STATUSES = [
@@ -23,9 +24,17 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const servers = useStore((s) => s.servers);
   const updateProfile = useStore((s) => s.updateProfile);
   const toggleServerTag = useStore((s) => s.toggleServerTag);
+  const messages = useStore((s) => s.messages);
+  const friends = useStore((s) => s.friends);
   const me = users.find((u) => u.id === sessionId);
   const vipInfo = activeVipTier(me);
   const canFont = !!vipInfo?.animatedGifts; // VIP Ouro+
+  const myAchievements = me
+    ? computeAchievements(me, {
+        msgCount: Object.values(messages).flat().filter((m) => m.authorId === me.id).length,
+        friendCount: (friends[me.id] ?? []).length,
+      })
+    : [];
 
   const [displayName, setDisplayName] = useState(me?.displayName ?? "");
   const [bio, setBio] = useState(me?.bio ?? "");
@@ -294,6 +303,23 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
           clutch impulse: <b className="text-ink">{me.impulse ?? 0}</b>
           {(me.boosts?.length ?? 0) > 0 && <span className="text-ink-dim/60">· impulsionou {me.boosts!.length} servidor(es)</span>}
         </p>
+        {myAchievements.length > 0 && (
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            {myAchievements.map((a) => {
+              const Icon = a.icon;
+              return (
+                <span
+                  key={a.id}
+                  title={`${a.label} — ${a.desc}`}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border"
+                  style={{ borderColor: `${a.color}66`, background: `${a.color}18`, color: a.color }}
+                >
+                  <Icon size={14} />
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="space-y-3">
