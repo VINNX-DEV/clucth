@@ -1015,6 +1015,7 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
   const me = useStore((s) => s.users.find((u) => u.id === sessionId));
   const settings = useStore((s) => s.settings);
   const updateSettings = useStore((s) => s.updateSettings);
+  const updateProfile = useStore((s) => s.updateProfile);
   const changePassword = useStore((s) => s.changePassword);
   const deleteAccount = useStore((s) => s.deleteAccount);
   const blockedIds = useStore((s) => s.blockedIds);
@@ -1171,6 +1172,24 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
 
       {tab === "aparencia" && (
         <div className="space-y-3">
+          <div className="rounded-xl border border-edge bg-abyss/40 p-4">
+            <p className="mb-2 font-body text-sm font-semibold text-ink">Layout da interface</p>
+            <div className="grid grid-cols-4 gap-2">
+              {(["pc", "ios", "android", "tablet"] as const).map((l) => (
+                <button
+                  key={l}
+                  onClick={() => updateProfile({ layout: l })}
+                  className={`rounded-lg border px-2 py-2 font-display text-[10px] font-bold tracking-widest uppercase transition-all ${
+                    me.layout === l
+                      ? "border-neon-cyan bg-neon-cyan/15 text-neon-cyan"
+                      : "border-edge text-ink-dim hover:border-neon-cyan/40 hover:text-ink"
+                  }`}
+                >
+                  {l === "pc" ? "PC" : l === "ios" ? "iOS" : l === "android" ? "Android" : "Tablet"}
+                </button>
+              ))}
+            </div>
+          </div>
           {(
             [
               { key: "compact", label: "Modo compacto", desc: "mensagens mais juntas" },

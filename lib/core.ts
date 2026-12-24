@@ -745,7 +745,7 @@ export function coreCreator(set: any, get: any) {
           const ALLOWED: (keyof User)[] = [
             "displayName", "bio", "customStatus", "tags", "vip",
             "banner", "bannerUrl", "accent", "status", "avatar",
-            "entranceEffect", "profileStyle", "iconEffect", "blurColor", "dmEffect", "profileFont", "activeTag",
+            "entranceEffect", "profileStyle", "iconEffect", "blurColor", "dmEffect", "profileFont", "activeTag", "layout",
           ];
           const safe = Object.fromEntries(
             Object.entries(patch).filter(([k]) => ALLOWED.includes(k as keyof User))

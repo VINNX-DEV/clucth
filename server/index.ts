@@ -604,6 +604,25 @@ app.get("/api/state", (req, res) => {
   res.json({ ...data, me: uid ? pub(s.users.find((u) => u.id === uid) ?? null) : null });
 });
 
+// restaura a conta no servidor a partir do token válido + cópia local do usuário
+// (sobrevive a wipe de dados em hosts com disco efêmero — ex.: Discloud/Render free)
+app.post("/api/restore", (req, res) => {
+  const uid = userForToken(tokenOf(req));
+  if (!uid) return res.status(401).json({ ok: false, error: "não autenticado" });
+  const s = store.getState() as any;
+  if (s.users.some((u: any) => u.id === uid)) return res.json({ ok: true, restored: false });
+  const u = req.body?.user;
+  if (!u || typeof u !== "object" || !u.username) return res.status(400).json({ ok: false, error: "usuário inválido" });
+  const restored = {
+    ...u,
+    id: uid,
+    password: typeof u.password === "string" && u.password ? u.password : "",
+    createdAt: u.createdAt ?? Date.now(),
+  };
+  store.setState({ users: [...s.users, restored] } as any);
+  res.json({ ok: true, restored: true });
+});
+
 // actions genéricas — toda ação exige token + autorização por ação
 app.post("/api/action", (req, res) => {
   const { name, args = [] } = req.body ?? {};

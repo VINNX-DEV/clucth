@@ -68,6 +68,7 @@ export type User = {
   twofaEnabled?: boolean; // 2FA ativo na conta
   twofaCode?: string | null; // código 2FA do usuário
   activeTag?: string | null; // serverId da tag de clã equipada (global — aparece em qualquer servidor)
+  layout?: "pc" | "ios" | "android" | "tablet" | null; // layout escolhido pelo usuário
 };
 
 export type Role = {

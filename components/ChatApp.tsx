@@ -209,8 +209,8 @@ export default function ChatApp() {
     />
   );
 
-  // escolha de layout após o login (PC / iOS / Android / Tablet)
-  const layout = useStore((s) => s.settings?.layout) as string | undefined;
+  // escolha de layout após o login (PC / iOS / Android / Tablet) — por usuário
+  const layout = me?.layout ?? undefined;
   if (!layout) return <LayoutPicker />;
   if (layout === "ios" || layout === "android") return <MobileChat variant={layout} />;
 

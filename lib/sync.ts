@@ -33,7 +33,18 @@ export async function refreshFromServer(): Promise<boolean> {
   if (inflight) return false;
   inflight = true;
   try {
-    const data = await api.state();
+    let data = await api.state();
+    // token válido mas conta sumiu do servidor (wipe de dados em deploy) -> restaura do estado local
+    if (data.me === null) {
+      const local = useStore.getState();
+      const localUser = local.users.find((u) => u.id === local.sessionId);
+      if (localUser) {
+        try {
+          const r = await api.restoreUser(localUser);
+          if (r.ok) data = await api.state();
+        } catch { /* segue para logout */ }
+      }
+    }
     // token inválido -> força logout local
     if (data.me === null) {
       setToken(null);

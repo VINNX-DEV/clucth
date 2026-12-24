@@ -64,6 +64,7 @@ interface ApiClient {
   addBotToServer: (botId: string, serverId: string) => Promise<{ ok: boolean }>;
   removeBotFromServer: (botId: string, serverId: string) => Promise<{ ok: boolean }>;
   deleteBot: (botId: string) => Promise<{ ok: boolean }>;
+  restoreUser: (user: any) => Promise<{ ok: boolean; restored?: boolean }>;
 }
 
 export const api: ApiClient = {
@@ -116,4 +117,9 @@ export const api: ApiClient = {
     req<{ ok: boolean }>(`/api/bots/${botId}/servers/${serverId}`, { method: "DELETE" }),
   deleteBot: (botId: string) =>
     req<{ ok: boolean }>(`/api/bots/${botId}`, { method: "DELETE" }),
+  restoreUser: (user: any) =>
+    req<{ ok: boolean; restored?: boolean }>("/api/restore", {
+      method: "POST",
+      body: JSON.stringify({ user }),
+    }),
 };

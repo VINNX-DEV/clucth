@@ -39,12 +39,12 @@ const LAYOUTS = [
 ];
 
 export default function LayoutPicker({ onDone }: { onDone?: () => void }) {
-  const updateSettings = useStore((s) => s.updateSettings);
+  const updateProfile = useStore((s) => s.updateProfile);
   const [picked, setPicked] = useState<string | null>(null);
 
   const choose = (id: "pc" | "ios" | "android" | "tablet") => {
     setPicked(id);
-    updateSettings({ layout: id });
+    updateProfile({ layout: id });
     setTimeout(() => onDone?.(), 350);
   };
 
