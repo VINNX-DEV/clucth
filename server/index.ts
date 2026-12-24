@@ -229,6 +229,7 @@ const ACTIONS = new Set([
   "boostServer", "setServerTag",
   // perfil/config
   "updateProfile", "updateSettings", "changePassword", "deleteAccount",
+  "buyItem", "claimDailyCoins",
   "addEmoji", "deleteEmoji", "logAudit",
   "adminSetFlag", "adminSetServerLevel", "adminAdjustImpulse", "adminDeleteServer",
   "adminGiveVip", "adminGiveCoins", "adminGiveImpulse",
@@ -377,6 +378,8 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "toggleServerTag":
     case "setRoleBadge":
     case "setRoleEmoji": // checagens de permissão ficam na action
+    case "buyItem":
+    case "claimDailyCoins":
       return null;
 
     /* ---------- emojis ---------- */

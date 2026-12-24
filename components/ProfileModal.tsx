@@ -36,6 +36,10 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const [iconEffect, setIconEffect] = useState<string | null>(me?.iconEffect ?? null);
   const [blurColor, setBlurColor] = useState<string>(me?.blurColor ?? "#22d3ee");
   const [avatar, setAvatar] = useState<string | null>(me?.avatar ?? null);
+  const [avatarDraft, setAvatarDraft] = useState<string | null>(null);
+  const [avatarZoom, setAvatarZoom] = useState(1);
+  const [avatarAngle, setAvatarAngle] = useState(0);
+  const [avatarFx, setAvatarFx] = useState("none");
   const [tagInfo, setTagInfo] = useState<string | null>(null); // serverId do popover de tag
   const [copied, setCopied] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
@@ -58,18 +62,42 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
     }
     const reader = new FileReader();
     reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 128;
-        const ctx = canvas.getContext("2d")!;
-        const s = Math.min(img.width, img.height);
-        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 128, 128);
-        setAvatar(canvas.toDataURL("image/png"));
-      };
-      img.src = String(reader.result);
+      // abre o ajuste (zoom, ângulo, efeito) antes de aplicar
+      setAvatarDraft(String(reader.result));
+      setAvatarZoom(1);
+      setAvatarAngle(0);
+      setAvatarFx("none");
     };
     reader.readAsDataURL(file);
+  };
+
+  const applyAvatarDraft = () => {
+    if (!avatarDraft) return;
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 128;
+      const ctx = canvas.getContext("2d")!;
+      const filters: Record<string, string> = {
+        none: "none",
+        glitch: "hue-rotate(90deg) contrast(1.4)",
+        lgbtqi: "hue-rotate(180deg) saturate(2)",
+        hacker: "hue-rotate(90deg) saturate(2) brightness(0.9)",
+        sad: "grayscale(1) brightness(0.8)",
+        fogo: "sepia(1) saturate(4) hue-rotate(-20deg)",
+        chuva: "hue-rotate(200deg) brightness(0.9)",
+        raio: "contrast(1.8) brightness(1.2)",
+      };
+      ctx.filter = filters[avatarFx] ?? "none";
+      ctx.translate(64, 64);
+      ctx.rotate((avatarAngle * Math.PI) / 180);
+      ctx.scale(avatarZoom, avatarZoom);
+      const s = Math.min(img.width, img.height);
+      ctx.drawImage(img, (img.width - s) / 2 - s / 2, (img.height - s) / 2 - s / 2, s, s, -64, -64, 128, 128);
+      setAvatar(canvas.toDataURL("image/png"));
+      setAvatarDraft(null);
+    };
+    img.src = avatarDraft;
   };
 
   if (!me) return null;
@@ -182,6 +210,44 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
             <span className="font-body text-[10px] text-neon-cyan">avatar em vídeo</span>
           )}
         </div>
+        {avatarDraft && (
+          <div className="w-full max-w-sm rounded-xl border border-neon-cyan/30 bg-abyss/60 p-3">
+            <p className="mb-2 text-center font-body text-[10px] font-bold tracking-widest text-neon-cyan uppercase">Ajustar foto</p>
+            <div className="mb-3 flex justify-center">
+              <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-edge">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={avatarDraft}
+                  alt="preview"
+                  className="h-full w-full object-cover"
+                  style={{
+                    transform: `scale(${avatarZoom}) rotate(${avatarAngle}deg)`,
+                    filter: avatarFx === "none" ? undefined : avatarFx === "sad" ? "grayscale(1) brightness(0.8)" : avatarFx === "fogo" ? "sepia(1) saturate(4) hue-rotate(-20deg)" : avatarFx === "lgbtqi" ? "hue-rotate(180deg) saturate(2)" : avatarFx === "hacker" ? "hue-rotate(90deg) saturate(2)" : avatarFx === "chuva" ? "hue-rotate(200deg)" : avatarFx === "raio" ? "contrast(1.8) brightness(1.2)" : "hue-rotate(90deg) contrast(1.4)",
+                  }}
+                />
+              </div>
+            </div>
+            <label className="mb-1 block font-body text-[10px] text-ink-dim">Zoom {avatarZoom.toFixed(1)}x</label>
+            <input type="range" min={1} max={2.5} step={0.1} value={avatarZoom} onChange={(e) => setAvatarZoom(Number(e.target.value))} className="mb-2 w-full accent-neon-cyan" />
+            <label className="mb-1 block font-body text-[10px] text-ink-dim">Ângulo {avatarAngle}°</label>
+            <input type="range" min={-180} max={180} step={5} value={avatarAngle} onChange={(e) => setAvatarAngle(Number(e.target.value))} className="mb-2 w-full accent-neon-cyan" />
+            <label className="mb-1 block font-body text-[10px] text-ink-dim">Efeito</label>
+            <select value={avatarFx} onChange={(e) => setAvatarFx(e.target.value)} className="neon-input mb-3 w-full rounded-lg px-2 py-1.5 font-body text-xs text-ink">
+              <option value="none">Nenhum</option>
+              <option value="glitch">Glitch</option>
+              <option value="lgbtqi">LGBTQI+</option>
+              <option value="hacker">Hacker</option>
+              <option value="sad">Sad</option>
+              <option value="fogo">Fogo</option>
+              <option value="chuva">Chuva</option>
+              <option value="raio">Raio</option>
+            </select>
+            <div className="flex gap-2">
+              <button type="button" onClick={applyAvatarDraft} className="btn-neon flex-1 rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase">Aplicar</button>
+              <button type="button" onClick={() => setAvatarDraft(null)} className="btn-ghost rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase">Cancelar</button>
+            </div>
+          </div>
+        )}
         <div className="text-center">
           <p className="font-display text-sm font-bold tracking-wider" style={{ color: me.color }}>
             {displayName || me.username}

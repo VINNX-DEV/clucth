@@ -587,7 +587,12 @@ export function coreCreator(set: any, get: any) {
               if (item.kind === "vip" && item.vipDays) {
                 next.vip = true;
                 next.vipUntil = Math.max(now, u.vipUntil ?? 0) + item.vipDays * 24 * 60 * 60 * 1000;
+                if (item.vipTier) next.vipTier = item.vipTier;
               }
+              if (item.kind === "pass" && item.vipDays) {
+                next.clutchPassUntil = Math.max(now, u.clutchPassUntil ?? 0) + item.vipDays * 24 * 60 * 60 * 1000;
+              }
+              if (item.kind === "effect" && item.effectId) next.dmEffect = item.effectId;
               if (item.frame) next.frame = itemId;
               if (item.nameEffect) next.nameEffect = itemId;
               if (item.kind === "entrance" && item.entranceId) next.entranceEffect = item.entranceId;
@@ -732,7 +737,7 @@ export function coreCreator(set: any, get: any) {
           const ALLOWED: (keyof User)[] = [
             "displayName", "bio", "customStatus", "tags", "vip",
             "banner", "bannerUrl", "accent", "status", "avatar",
-            "entranceEffect", "profileStyle", "iconEffect", "blurColor", "activeTag",
+            "entranceEffect", "profileStyle", "iconEffect", "blurColor", "dmEffect", "activeTag",
           ];
           const safe = Object.fromEntries(
             Object.entries(patch).filter(([k]) => ALLOWED.includes(k as keyof User))

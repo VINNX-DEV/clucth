@@ -8,12 +8,14 @@ import { Modal } from "./Modals";
 import { Avatar } from "./Avatar";
 import { Coins, Crown, Eye, Flame, Gift, Sparkles, Timer, TrendingUp, X, Zap } from "lucide-react";
 
-type Tab = "vip" | "decor" | "tpl" | "efeitos";
+type Tab = "vip" | "decor" | "tpl" | "efeitos" | "pass" | "fidelidade";
 
 const TABS: { id: Tab; label: string; icon: typeof Crown }[] = [
   { id: "vip", label: "VIP", icon: Crown },
   { id: "decor", label: "Decorações", icon: Sparkles },
   { id: "efeitos", label: "Efeitos", icon: Flame },
+  { id: "pass", label: "Clutch Pass", icon: Zap },
+  { id: "fidelidade", label: "Fidelidade", icon: TrendingUp },
   { id: "tpl", label: "Templates", icon: Gift },
 ];
 
@@ -98,7 +100,9 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
   const items = SHOP_ITEMS.filter((i) =>
     tab === "vip" ? i.kind === "vip"
       : tab === "decor" ? i.kind === "decoration"
-      : tab === "efeitos" ? (i.kind === "entrance" || i.kind === "profile")
+      : tab === "efeitos" ? (i.kind === "entrance" || i.kind === "profile" || i.kind === "effect")
+      : tab === "pass" ? i.kind === "pass"
+      : tab === "fidelidade" ? false
       : i.kind === "template"
   );
 
@@ -244,9 +248,35 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
           </p>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map(card)}
-        </div>
+        {tab === "fidelidade" ? (
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-neon-amber/30 bg-gradient-to-br from-neon-amber/10 via-transparent to-neon-orange/10 p-5 text-center">
+              <Flame size={28} className="mx-auto mb-2 text-neon-orange" />
+              <p className="font-display text-2xl font-black text-neon-amber">{streak} {streak === 1 ? "dia" : "dias"}</p>
+              <p className="font-body text-[11px] tracking-widest text-ink-dim uppercase">sequência de login</p>
+              <p className="mt-2 font-body text-xs text-ink-dim">{LOGIN_STREAK_BONUS}</p>
+              <button
+                onClick={() => act(claimDailyCoins, "+" + DAILY_COINS + " coins resgatados!")}
+                disabled={!canClaim}
+                className="btn-neon mt-4 rounded-xl px-6 py-2.5 font-display text-[11px] font-bold tracking-widest uppercase disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {canClaim ? `Resgatar +${DAILY_COINS} coins` : "Já resgatado hoje"}
+              </button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {[1, 3, 7, 14, 30].map((d) => (
+                <div key={d} className={`rounded-xl border px-3 py-2 text-center ${streak >= d ? "border-neon-lime/50 bg-neon-lime/10" : "border-edge bg-abyss/40"}`}>
+                  <p className="font-display text-sm font-bold text-ink">{d} {d === 1 ? "dia" : "dias"}</p>
+                  <p className="font-body text-[10px] text-ink-dim">+{Math.min(300, 50 + 25 * d)} coins</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map(card)}
+          </div>
+        )}
 
         {tab === "vip" && (
           <div className="flex items-start gap-2 rounded-xl border border-neon-cyan/20 bg-neon-cyan/5 px-3.5 py-2.5">

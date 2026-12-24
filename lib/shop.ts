@@ -6,13 +6,15 @@ export type ShopItem = {
   desc: string;
   cost: number;
   icon: string;
-  kind: "vip" | "template" | "decoration" | "entrance" | "profile";
+  kind: "vip" | "template" | "decoration" | "entrance" | "profile" | "pass" | "effect";
   vipDays?: number;
+  vipTier?: "bronze" | "prata" | "ouro";
   templateId?: string;
   frame?: boolean; // true = equipa como moldura de avatar
   nameEffect?: boolean; // true = equipa como efeito de nome
   entranceId?: string; // efeito de entrada (User.entranceEffect)
   profileStyleId?: string; // estilo de perfil (User.profileStyle)
+  effectId?: string; // pack de efeito (User.dmEffect / profileEffect)
 };
 
 export const DAILY_COINS = 50;
@@ -24,31 +26,52 @@ export const SHOP_ITEMS: ShopItem[] = [
   /* ---------- VIP (estilo Nitro) ---------- */
   {
     id: "vip-1d",
-    name: "VIP 24 horas",
-    desc: "Tag VIP, cor de nome, até 2 impulsos e prioridade na fila de voz.",
+    name: "VIP Bronze 24 horas",
+    desc: "Plano Bronze por 24h — tag VIP, cor de nome e insígnia.",
     cost: 300,
-    icon: "⚡",
+    icon: "🥉",
     kind: "vip",
     vipDays: 1,
+    vipTier: "bronze",
   },
   {
     id: "vip-3d",
-    name: "VIP 3 dias",
-    desc: "Tudo do VIP 24h por 3 dias — o equilíbrio perfeito.",
+    name: "VIP Prata 3 dias",
+    desc: "Plano Prata por 3 dias — estilo de perfil e borda de avatar.",
     cost: 750,
-    icon: "🔥",
+    icon: "🥈",
     kind: "vip",
     vipDays: 3,
+    vipTier: "prata",
   },
   {
     id: "vip-5d",
-    name: "VIP 5 dias",
-    desc: "Uma semana quase inteira de vantagens VIP — melhor valor.",
+    name: "VIP Ouro 5 dias",
+    desc: "Plano Ouro por 5 dias — figurinhas animadas e efeito de entrada.",
     cost: 1100,
-    icon: "👑",
+    icon: "🥇",
     kind: "vip",
     vipDays: 5,
+    vipTier: "ouro",
   },
+  /* ---------- Clutch Pass ---------- */
+  {
+    id: "pass-7d",
+    name: "Clutch Pass 7 dias",
+    desc: "Bônus dobrado de login, 2x coins por mensagem e badge exclusiva.",
+    cost: 900,
+    icon: "🎫",
+    kind: "pass",
+    vipDays: 7,
+  },
+  /* ---------- Packs de efeitos ---------- */
+  { id: "fx-glitch", name: "Pack Glitch", desc: "Efeito glitch no perfil e na DM.", cost: 500, icon: "📺", kind: "effect", effectId: "glitch" },
+  { id: "fx-lgbtqi", name: "Pack LGBTQI+", desc: "Arco-íris animado no perfil e na DM.", cost: 500, icon: "🏳️‍🌈", kind: "effect", effectId: "lgbtqi" },
+  { id: "fx-hacker", name: "Pack Hacker", desc: "Matrix verde no perfil e na DM.", cost: 500, icon: "💻", kind: "effect", effectId: "hacker" },
+  { id: "fx-sad", name: "Pack Sad", desc: "Chuva cinza e tom melancólico.", cost: 400, icon: "🌧️", kind: "effect", effectId: "sad" },
+  { id: "fx-fogo", name: "Pack Fogo", desc: "Chamas animadas no perfil e na DM.", cost: 600, icon: "🔥", kind: "effect", effectId: "fogo" },
+  { id: "fx-chuva", name: "Pack Chuva", desc: "Gotas caindo no perfil e na DM.", cost: 400, icon: "💧", kind: "effect", effectId: "chuva" },
+  { id: "fx-raio", name: "Pack Raio", desc: "Relâmpagos piscando no perfil e na DM.", cost: 600, icon: "⚡", kind: "effect", effectId: "raio" },
 
   /* ---------- Decorações de perfil ---------- */
   {

@@ -61,6 +61,8 @@ export type User = {
   profileStyle?: string | null; // estilo de perfil (loja)
   iconEffect?: string | null; // efeito do ícone/avatar (glow, pulse, spin, rainbow)
   blurColor?: string | null; // cor do blur/brilho do perfil
+  dmEffect?: string | null; // pack de efeito da DM/perfil (glitch, lgbtqi, hacker, sad, fogo, chuva, raio)
+  clutchPassUntil?: number | null; // Clutch Pass ativo até
   activeTag?: string | null; // serverId da tag de clã equipada (global — aparece em qualquer servidor)
 };
 

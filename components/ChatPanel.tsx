@@ -13,6 +13,7 @@ import { GIFTS } from "@/lib/gifts";
 import { Avatar } from "./Avatar";
 import { openUserPreview } from "./UserPreview";
 import EmojiPicker, { EmojiText } from "./EmojiPicker";
+import "./effects.css";
 
 const fmt = (ts: number) =>
   new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -205,9 +206,10 @@ export default function ChatPanel({
   const typingName = typingUser ? users.find((u) => u.id === typingUser) : null;
   const headerUser = dmInfo?.user;
 
+  const dmFx = dmInfo?.user?.dmEffect ? `fx-${dmInfo.user.dmEffect}` : "";
   return (
     <section
-      className="relative flex min-w-0 flex-1 flex-col bg-void/40"
+      className={`relative flex min-w-0 flex-1 flex-col bg-void/40 ${dmFx}`}
       style={server?.background && BACKGROUNDS[server.background]?.css ? { backgroundImage: BACKGROUNDS[server.background].css, backgroundColor: "#080808" } : undefined}
     >
       {/* header */}
