@@ -93,7 +93,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
       ctx.rotate((avatarAngle * Math.PI) / 180);
       ctx.scale(avatarZoom, avatarZoom);
       const s = Math.min(img.width, img.height);
-      ctx.drawImage(img, (img.width - s) / 2 - s / 2, (img.height - s) / 2 - s / 2, s, s, -64, -64, 128, 128);
+      ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, -64, -64, 128, 128);
       setAvatar(canvas.toDataURL("image/png"));
       setAvatarDraft(null);
     };
