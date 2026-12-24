@@ -6,7 +6,7 @@ import { levelInfo } from "@/lib/levels";
 import { BANNERS } from "@/lib/banners";
 import {
   THEMES, applyTheme, getTheme, canUseTheme, allThemes, themeById,
-  getCustomThemes, saveCustomThemes, applyDensity, getDensity,
+  getCustomThemes, saveCustomThemes, applyDensity, getDensity, sanitizeTheme,
 } from "@/lib/themes";
 import { activeVipTier } from "@/lib/vip";
 import { BACKGROUNDS } from "@/lib/backgrounds";
@@ -1262,7 +1262,10 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
                     r.onload = () => {
                       try {
                         const arr = JSON.parse(String(r.result));
-                        if (Array.isArray(arr)) saveCustomThemes([...getCustomThemes(), ...arr]);
+                        if (Array.isArray(arr)) {
+                          const clean = arr.map(sanitizeTheme).filter(Boolean) as any[];
+                          if (clean.length) saveCustomThemes([...getCustomThemes(), ...clean]);
+                        }
                       } catch {}
                     };
                     r.readAsText(f);

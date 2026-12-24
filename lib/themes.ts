@@ -93,12 +93,38 @@ export const TIER_ORDER = ["bronze", "prata", "ouro", "platina", "diamante", "ob
 const CUSTOM_KEY = "cc-custom-themes";
 const THEME_KEY = "cc-theme";
 
+const PALETTE_KEYS: (keyof ThemePalette)[] = [
+  "void", "abyss", "panel", "panel2", "edge", "cyan", "pink", "purple",
+  "lime", "amber", "ink", "inkDim", "bg",
+];
+
+/** valida um tema vindo de fora (import/localStorage) — descarta paletas incompletas */
+export const sanitizeTheme = (t: any): ThemeDef | null => {
+  if (!t || typeof t !== "object" || typeof t.id !== "string" || !t.id) return null;
+  const p = t.palette;
+  if (!p || typeof p !== "object") return null;
+  const palette = {} as ThemePalette;
+  for (const k of PALETTE_KEYS) {
+    const v = p[k];
+    if (typeof v !== "string" || !v.trim() || v.length > 200) return null;
+    palette[k] = v;
+  }
+  return {
+    id: String(t.id).slice(0, 60),
+    label: String(t.label ?? "Tema personalizado").slice(0, 60),
+    desc: String(t.desc ?? "").slice(0, 120),
+    palette,
+    custom: true,
+  };
+};
+
 export const getCustomThemes = (): ThemeDef[] => {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(CUSTOM_KEY);
     const arr = raw ? JSON.parse(raw) : [];
-    return Array.isArray(arr) ? arr : [];
+    if (!Array.isArray(arr)) return [];
+    return arr.map(sanitizeTheme).filter((t): t is ThemeDef => !!t);
   } catch { return []; }
 };
 
