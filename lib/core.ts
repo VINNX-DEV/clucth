@@ -1151,10 +1151,11 @@ export function coreCreator(set: any, get: any) {
         },
 
         updateChannel: (id, patch) => {
-          // whitelist: name/topic apenas (serverId/type não podem ser sobrescritos)
+          // whitelist: name/topic/privacidade (serverId/type não podem ser sobrescritos)
           const safe = Object.fromEntries(
-            Object.entries(patch).filter(([k]) => k === "name" || k === "topic")
+            Object.entries(patch).filter(([k]) => k === "name" || k === "topic" || k === "private" || k === "allowedRoleIds")
           ) as Partial<Channel>;
+          if (safe.allowedRoleIds) safe.allowedRoleIds = [...new Set(safe.allowedRoleIds)];
           set((s) => ({ channels: s.channels.map((c) => (c.id === id ? { ...c, ...safe } : c)) }));
         },
 
