@@ -183,6 +183,7 @@ export type Message = {
   attachments: Attachment[];
   pinned?: boolean;
   system?: boolean;
+  readBy?: string[]; // ids de quem já leu (read receipts)
 };
 
 export type FriendRequest = {
@@ -201,6 +202,7 @@ export type UserSettings = {
   noiseSuppression: boolean;
   echoCancellation: boolean;
   autoGainControl: boolean;
+  voiceSound?: string; // som personalizado da chamada (default, neon, bell, retro, none)
   devMode?: boolean;
   layout?: "default" | "compact" | "pc" | "ios" | "android" | "tablet";
 };

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useStore, publicId } from "@/lib/store";
 import { levelInfo } from "@/lib/levels";
 import { BANNERS } from "@/lib/banners";
-import { THEMES, applyTheme, getTheme } from "@/lib/themes";
+import { THEMES, applyTheme, getTheme, canUseTheme } from "@/lib/themes";
+import { activeVipTier } from "@/lib/vip";
 import { BACKGROUNDS } from "@/lib/backgrounds";
 import { Globe, ImagePlus, VolumeX, X } from "lucide-react";
 import { RolesEditor } from "./RolesModal";
@@ -1177,14 +1178,20 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
           <div className="rounded-xl border border-edge bg-abyss/40 p-4">
             <p className="mb-2 font-body text-sm font-semibold text-ink">Tema</p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {THEMES.map((t) => (
+              {THEMES.map((t) => {
+                const tier = activeVipTier(me)?.id ?? null;
+                const locked = !canUseTheme(t.id, tier);
+                return (
                 <button
                   key={t.id}
-                  onClick={() => { applyTheme(t.id); setTheme(t.id); }}
+                  disabled={locked}
+                  title={locked ? `🔒 Exclusivo VIP ${t.minTier}+` : t.desc}
+                  onClick={() => { if (!locked) { applyTheme(t.id); setTheme(t.id); } }}
                   className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-all ${
-                    theme === t.id ? "border-neon-cyan bg-neon-cyan/10" : "border-edge hover:border-neon-cyan/40"
+                    locked ? "cursor-not-allowed border-neon-amber/40 bg-neon-amber/5 opacity-70" : theme === t.id ? "border-neon-cyan bg-neon-cyan/10" : "border-edge hover:border-neon-cyan/40"
                   }`}
                 >
+                  {locked && <span className="text-neon-amber">🔒</span>}
                   <span className="flex gap-0.5">
                     {t.swatch.map((c) => (
                       <span key={c} className="h-4 w-4 rounded-full border border-white/10" style={{ background: c }} />
@@ -1195,7 +1202,7 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
                     <span className="block truncate font-body text-[10px] text-ink-dim">{t.desc}</span>
                   </span>
                 </button>
-              ))}
+              ); })}
             </div>
           </div>
           <div className="rounded-xl border border-edge bg-abyss/40 p-4">
@@ -1243,6 +1250,31 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
 
       {tab === "audio" && (
         <div className="space-y-4">
+          <div className="rounded-xl border border-edge bg-abyss/40 p-4">
+            <p className="mb-2 font-body text-sm font-semibold text-ink">Som da chamada</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {[
+                { id: "default", label: "Padrão" },
+                { id: "neon", label: "Neon" },
+                { id: "bell", label: "Sino" },
+                { id: "retro", label: "Retrô" },
+                { id: "none", label: "Silencioso" },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => updateSettings({ voiceSound: s.id })}
+                  className={`rounded-lg border px-2 py-2 font-display text-[10px] font-bold tracking-widest uppercase transition-all ${
+                    (settings.voiceSound ?? "default") === s.id
+                      ? "border-neon-cyan bg-neon-cyan/15 text-neon-cyan"
+                      : "border-edge text-ink-dim hover:border-neon-cyan/40 hover:text-ink"
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 font-body text-[10px] text-ink-dim/60">Som tocado quando alguém entra ou sai da chamada.</p>
+          </div>
           <div className="rounded-xl border border-edge bg-abyss/40 p-4">
             <div className="mb-2 flex items-center justify-between">
               <label className="font-body text-sm font-semibold text-ink">Sensibilidade do microfone</label>

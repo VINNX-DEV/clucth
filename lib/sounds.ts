@@ -77,4 +77,25 @@ export const sfx = {
   click() {
     tone(1200, 0, 0.03, "square", 0.025);
   },
+  /** som personalizado de entrada/saída na chamada (packs) */
+  voicePack(pack: string | undefined, join: boolean) {
+    const p = pack ?? "default";
+    if (p === "none") return;
+    if (p === "neon") {
+      if (join) { tone(880, 0, 0.07, "sawtooth", 0.04); tone(1320, 0.07, 0.1, "sawtooth", 0.04); }
+      else { tone(1320, 0, 0.07, "sawtooth", 0.04); tone(880, 0.07, 0.1, "sawtooth", 0.04); }
+      return;
+    }
+    if (p === "bell") {
+      if (join) { tone(1046, 0, 0.2, "sine", 0.05); tone(1568, 0.05, 0.25, "sine", 0.03); }
+      else { tone(1568, 0, 0.2, "sine", 0.05); tone(1046, 0.05, 0.25, "sine", 0.03); }
+      return;
+    }
+    if (p === "retro") {
+      if (join) { tone(440, 0, 0.06, "square", 0.04); tone(660, 0.06, 0.06, "square", 0.04); tone(880, 0.12, 0.1, "square", 0.04); }
+      else { tone(880, 0, 0.06, "square", 0.04); tone(660, 0.06, 0.06, "square", 0.04); tone(440, 0.12, 0.1, "square", 0.04); }
+      return;
+    }
+    if (join) sfx.voiceJoin(); else sfx.voiceLeave();
+  },
 };

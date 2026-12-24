@@ -72,8 +72,9 @@ export default function VoicePanel({
           setPeers(ids);
           const prev = prevPeers.current;
           if (prev) {
-            for (const id of ids) if (!prev.has(id)) playNow(sfx.voiceJoin);
-            for (const id of prev) if (!ids.includes(id)) playNow(sfx.voiceLeave);
+            const pack = useStore.getState().settings.voiceSound;
+            for (const id of ids) if (!prev.has(id)) playNow(() => sfx.voicePack(pack, true));
+            for (const id of prev) if (!ids.includes(id)) playNow(() => sfx.voicePack(pack, false));
           }
           prevPeers.current = new Set(ids);
         },
@@ -103,11 +104,11 @@ export default function VoicePanel({
     engineRef.current = engine;
     engine
       .join(channel.id)
-      .then(() => { if (!dead) playNow(sfx.voiceJoin); })
+      .then(() => { if (!dead) playNow(() => sfx.voicePack(useStore.getState().settings.voiceSound, true)); })
       .catch((e) => { if (!dead) setError(e?.message ?? "falha ao entrar no voz"); });
     return () => {
       dead = true;
-      playNow(sfx.voiceLeave);
+      playNow(() => sfx.voicePack(useStore.getState().settings.voiceSound, false));
       engine.leave();
       engineRef.current = null;
     };

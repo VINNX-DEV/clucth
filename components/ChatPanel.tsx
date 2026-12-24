@@ -82,6 +82,7 @@ export default function ChatPanel({
   const [giftMsg, setGiftMsg] = useState<string | null>(null);
   const sendGift = useStore((s) => s.sendGift);
   const markRead = useStore((s) => s.markRead);
+  const markMessagesRead = useStore((s) => s.markMessagesRead);
   const servers = useStore((s) => s.servers);
   const [mentionQ, setMentionQ] = useState<string | null>(null);
   const [mentionIdx, setMentionIdx] = useState(0);
@@ -95,7 +96,8 @@ export default function ChatPanel({
   // limpa indicador de não lido ao abrir/ler o canal
   useEffect(() => {
     markRead(channel.id);
-  }, [channel.id, list.length, markRead]);
+    markMessagesRead(channel.id);
+  }, [channel.id, list.length, markRead, markMessagesRead]);
 
   // @ menção: candidatos (membros do servidor ou amigos em DM)
   const mentionCandidates = useMemo(() => {
@@ -503,6 +505,17 @@ export default function ChatPanel({
                         {author.vip && <Zap size={10} className="fill-neon-amber text-neon-amber" />}
                         <span className="font-body text-[11px] text-ink-dim/70">{fmt(msg.ts)}</span>
                         {msg.edited && <span className="font-body text-[10px] text-ink-dim/50">(editada)</span>}
+                        {mine && (() => {
+                          const readers = (msg.readBy ?? []).filter((id) => id !== sessionId);
+                          return (
+                            <span
+                              title={readers.length ? `Lida por ${readers.map((id) => users.find((u) => u.id === id)?.displayName ?? "?").join(", ")}` : "Enviada"}
+                              className={`font-body text-[10px] ${readers.length ? "text-neon-cyan" : "text-ink-dim/40"}`}
+                            >
+                              {readers.length ? "✓✓" : "✓"}
+                            </span>
+                          );
+                        })()}
                       </div>
                     )}
 

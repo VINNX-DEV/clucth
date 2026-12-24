@@ -170,6 +170,7 @@ export type State = {
   adminGiveCoins: (targetId: string, amount: number) => string | null;
   adminGiveImpulse: (targetId: string, amount: number) => string | null;
   markRead: (channelId: string) => void;
+  markMessagesRead: (channelId: string) => void;
   markNotificationsRead: () => void;
   clearBoostFx: () => void;
   verifyTwofa: (username: string) => string | null;
@@ -1583,6 +1584,23 @@ export function coreCreator(set: any, get: any) {
             const mine = { ...(s.unread[sessionId] ?? {}) };
             if (mine[channelId]) delete mine[channelId];
             return { unread: { ...s.unread, [sessionId]: mine } };
+          });
+        },
+
+        markMessagesRead: (channelId) => {
+          const { sessionId } = get();
+          if (!sessionId) return;
+          set((s) => {
+            const list = s.messages[channelId];
+            if (!list) return {};
+            let changed = false;
+            const next = list.map((m) => {
+              if (m.authorId === sessionId || m.system) return m;
+              if ((m.readBy ?? []).includes(sessionId)) return m;
+              changed = true;
+              return { ...m, readBy: [...(m.readBy ?? []), sessionId] };
+            });
+            return changed ? { messages: { ...s.messages, [channelId]: next } } : {};
           });
         },
 
