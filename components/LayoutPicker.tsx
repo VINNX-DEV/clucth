@@ -29,13 +29,20 @@ const LAYOUTS = [
     icon: Smartphone,
     accent: "#4ade80",
   },
+  {
+    id: "tablet" as const,
+    label: "Tablet",
+    desc: "Layout tablet — baseado no PC, com moldura e proporção de tablet.",
+    icon: TabletSmartphone,
+    accent: "#f472b6",
+  },
 ];
 
 export default function LayoutPicker({ onDone }: { onDone?: () => void }) {
   const updateSettings = useStore((s) => s.updateSettings);
   const [picked, setPicked] = useState<string | null>(null);
 
-  const choose = (id: "pc" | "ios" | "android") => {
+  const choose = (id: "pc" | "ios" | "android" | "tablet") => {
     setPicked(id);
     updateSettings({ layout: id });
     setTimeout(() => onDone?.(), 350);

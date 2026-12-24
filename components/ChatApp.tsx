@@ -31,6 +31,8 @@ import {
   UserSettingsModal,
 } from "./Modals";
 import { LogoFull } from "./Logo";
+import LayoutPicker from "./LayoutPicker";
+import MobileChat from "./MobileChat";
 import type { Channel } from "@/lib/types";
 
 type ModalKind =
@@ -207,8 +209,13 @@ export default function ChatApp() {
     />
   );
 
+  // escolha de layout após o login (PC / iOS / Android / Tablet)
+  const layout = useStore((s) => s.settings?.layout) as string | undefined;
+  if (!layout) return <LayoutPicker />;
+  if (layout === "ios" || layout === "android") return <MobileChat variant={layout} />;
+
   return (
-    <main className="neon-bg animate-panel-in relative flex h-screen flex-col overflow-hidden">
+    <main className={`neon-bg animate-panel-in relative flex h-screen flex-col overflow-hidden ${layout === "tablet" ? "tablet-frame" : ""}`}>
       <div className="neon-grid pointer-events-none absolute inset-0 opacity-60" />
       <MatrixRain opacity={0.05} />
       <div className="scanlines pointer-events-none absolute inset-0 opacity-60" />

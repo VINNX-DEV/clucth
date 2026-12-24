@@ -5,7 +5,7 @@ import { useStore, hasPerm } from "@/lib/store";
 import type { Attachment, DmChannel, Message, Server } from "@/lib/types";
 import { Markdown } from "@/lib/markdown";
 import {
-  Gift, Paperclip, Pencil, Pin, Reply, Search, Smile, SmilePlus, Trash2,
+  Gift, Mic, Paperclip, Pencil, Pin, Reply, Search, Smile, SmilePlus, Trash2,
   Users, VolumeX, X, Zap,
 } from "lucide-react";
 import { BACKGROUNDS } from "@/lib/backgrounds";
@@ -183,8 +183,8 @@ export default function ChatPanel({
 
   const onFiles = (files: FileList | null) => {
     if (!files) return;
-    Array.from(files).slice(0, 4).forEach((f) => {
-      if (f.size > 3 * 1024 * 1024) return;
+    Array.from(files).slice(0, 8).forEach((f) => {
+      if (f.size > 20 * 1024 * 1024) return; // até 20MB por arquivo
       const reader = new FileReader();
       reader.onload = () => {
         setAttachments((a) => [
@@ -194,6 +194,41 @@ export default function ChatPanel({
       };
       reader.readAsDataURL(f);
     });
+  };
+
+  /* mensagem por voz — grava áudio e anexa */
+  const [recording, setRecording] = useState(false);
+  const recRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const toggleRecord = async () => {
+    if (recording) {
+      recRef.current?.stop();
+      setRecording(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      chunksRef.current = [];
+      rec.ondataavailable = (e) => { if (e.data.size) chunksRef.current.push(e.data); };
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: rec.mimeType || "audio/webm" });
+        const reader = new FileReader();
+        reader.onload = () => {
+          setAttachments((a) => [
+            ...a,
+            { id: `${Date.now()}-${Math.random()}`, name: "voz.webm", url: String(reader.result), mime: blob.type || "audio/webm", size: blob.size },
+          ]);
+        };
+        reader.readAsDataURL(blob);
+      };
+      rec.start();
+      recRef.current = rec;
+      setRecording(true);
+    } catch {
+      /* microfone negado */
+    }
   };
 
   const saveEdit = () => {
@@ -502,6 +537,8 @@ export default function ChatPanel({
                                 className="max-h-48 max-w-xs rounded-lg border border-edge object-cover transition-transform hover:scale-[1.02]"
                               />
                             </a>
+                          ) : a.mime.startsWith("audio/") ? (
+                            <audio key={a.id} controls src={a.url} className="max-w-xs rounded-lg border border-edge" />
                           ) : (
                             <a
                               key={a.id}
@@ -697,9 +734,16 @@ export default function ChatPanel({
           <button
             onClick={() => fileRef.current?.click()}
             className="rounded-lg p-1.5 text-ink-dim transition-colors hover:bg-panel-2 hover:text-ink"
-            title="Anexar arquivo"
+            title="Anexar arquivo, foto, GIF ou link"
           >
             <Paperclip size={17} />
+          </button>
+          <button
+            onClick={toggleRecord}
+            className={`rounded-lg p-1.5 transition-colors ${recording ? "bg-neon-pink/20 text-neon-pink" : "text-ink-dim hover:bg-panel-2 hover:text-ink"}`}
+            title={recording ? "Parar gravação" : "Mensagem por voz"}
+          >
+            <Mic size={17} />
           </button>
           <button
             onClick={submit}

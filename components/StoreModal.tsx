@@ -8,12 +8,13 @@ import { Modal } from "./Modals";
 import { Avatar } from "./Avatar";
 import { Coins, Crown, Eye, Flame, Gift, Sparkles, Timer, TrendingUp, X, Zap } from "lucide-react";
 
-type Tab = "vip" | "decor" | "tpl" | "efeitos" | "pass" | "fidelidade";
+type Tab = "vip" | "decor" | "tpl" | "efeitos" | "molduras" | "pass" | "fidelidade";
 
 const TABS: { id: Tab; label: string; icon: typeof Crown }[] = [
   { id: "vip", label: "VIP", icon: Crown },
   { id: "decor", label: "Decorações", icon: Sparkles },
   { id: "efeitos", label: "Efeitos", icon: Flame },
+  { id: "molduras", label: "Molduras", icon: Sparkles },
   { id: "pass", label: "Clutch Pass", icon: Zap },
   { id: "fidelidade", label: "Fidelidade", icon: TrendingUp },
   { id: "tpl", label: "Templates", icon: Gift },
@@ -101,6 +102,7 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
     tab === "vip" ? i.kind === "vip"
       : tab === "decor" ? i.kind === "decoration"
       : tab === "efeitos" ? (i.kind === "entrance" || i.kind === "profile" || i.kind === "effect")
+      : tab === "molduras" ? i.kind === "frame"
       : tab === "pass" ? i.kind === "pass"
       : tab === "fidelidade" ? false
       : i.kind === "template"
@@ -108,11 +110,12 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
 
   const card = (item: ShopItem) => {
     const afford = coins >= item.cost;
-    const owned = (item.kind === "decoration" || item.kind === "entrance" || item.kind === "profile") && (me.decorations ?? []).includes(item.id);
+    const owned = (item.kind === "decoration" || item.kind === "entrance" || item.kind === "profile" || item.kind === "frame") && (me.decorations ?? []).includes(item.id);
     const equipped =
       (item.kind === "decoration" && ((item.frame && me.frame === item.id) || (item.nameEffect && me.nameEffect === item.id))) ||
       (item.kind === "entrance" && !!item.entranceId && me.entranceEffect === item.entranceId) ||
-      (item.kind === "profile" && !!item.profileStyleId && me.profileStyle === item.profileStyleId);
+      (item.kind === "profile" && !!item.profileStyleId && me.profileStyle === item.profileStyleId) ||
+      (item.kind === "frame" && !!item.frameId && me.frame === item.frameId);
     const deco = item.kind === "decoration" ? DECORATIONS[item.id] : null;
     return (
       <div
@@ -157,6 +160,19 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
               {me.displayName}
             </span>
             <span className="ml-auto font-body text-[9px] text-ink-dim/60">prévia</span>
+          </div>
+        )}
+        {item.kind === "frame" && item.frameId && (
+          <div className="mb-3 flex items-center gap-2 rounded-lg border border-edge/50 bg-abyss/60 px-2.5 py-2">
+            <Avatar user={{ ...me, frame: item.frameId }} size={30} />
+            <span className="font-body text-[11px] font-semibold" style={{ color: me.color }}>{me.displayName}</span>
+            <span className="ml-auto font-body text-[9px] text-ink-dim/60">prévia</span>
+          </div>
+        )}
+        {item.kind === "effect" && item.effectId && (
+          <div className={`mb-3 flex items-center justify-center rounded-lg border border-edge/50 bg-abyss/60 px-2.5 py-2 fx-${item.effectId}`}>
+            <span className="font-body text-[11px] font-semibold text-ink">{me.displayName}</span>
+            <span className="ml-2 font-body text-[9px] text-ink-dim/60">prévia</span>
           </div>
         )}
         <div className="mt-auto flex gap-2">

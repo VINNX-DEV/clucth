@@ -5,6 +5,7 @@ import { useStore, publicId, isVipActive } from "@/lib/store";
 import { BANNERS } from "@/lib/banners";
 import { giftById } from "@/lib/gifts";
 import { Avatar } from "./Avatar";
+import { BadgeRow } from "./BadgeIcon";
 import { RoleBadge } from "./RolesModal";
 import { ServerTag } from "./ServerTag";
 import {
@@ -156,12 +157,8 @@ function PreviewCard({ userId, serverId, onClose }: { userId: string; serverId?:
           {u.bio && <p className="mt-2 font-body text-sm leading-relaxed text-ink">{u.bio}</p>}
 
           {u.tags.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {u.tags.map((t) => (
-                <span key={t} className="rounded-md border border-edge bg-abyss/60 px-2 py-0.5 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">
-                  {t}
-                </span>
-              ))}
+            <div className="mt-3">
+              <BadgeRow tags={u.tags} createdAt={u.createdAt} size={15} />
             </div>
           )}
 

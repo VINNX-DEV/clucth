@@ -49,6 +49,7 @@ export default function AuthPage() {
   const [remember, setRemember] = useState(true);
   const [twofaCode, setTwofaCode] = useState("");
   const [twofaLogin, setTwofaLogin] = useState(false);
+  const [showPw, setShowPw] = useState(false);
   const [ownerPassword, setOwnerPassword] = useState("");
 
   const switchMode = (m: Mode) => {
@@ -420,15 +421,25 @@ export default function AuthPage() {
 
                   <div>
                     <label className={labelCls}>Senha</label>
-                    <input
-                      type="password"
-                      className={inputCls}
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      autoComplete={mode === "login" ? "current-password" : "new-password"}
-                    />
+                    <div className="relative">
+                      <input
+                        type={showPw ? "text" : "password"}
+                        className={inputCls + " pr-12"}
+                        placeholder="••••••••"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        autoComplete={mode === "login" ? "current-password" : "new-password"}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPw((v) => !v)}
+                        aria-label={showPw ? "Ocultar senha" : "Mostrar senha"}
+                        className="absolute top-1/2 right-3 -translate-y-1/2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase transition-colors hover:text-neon-cyan"
+                      >
+                        {showPw ? "Ocultar" : "Mostrar"}
+                      </button>
+                    </div>
                   </div>
 
                   <button

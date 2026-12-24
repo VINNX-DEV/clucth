@@ -600,6 +600,7 @@ export function coreCreator(set: any, get: any) {
                 next.clutchPassUntil = Math.max(now, u.clutchPassUntil ?? 0) + item.vipDays * 24 * 60 * 60 * 1000;
               }
               if (item.kind === "effect" && item.effectId) next.dmEffect = item.effectId;
+              if (item.kind === "frame" && item.frameId) next.frame = item.frameId;
               if (item.frame) next.frame = itemId;
               if (item.nameEffect) next.nameEffect = itemId;
               if (item.kind === "entrance" && item.entranceId) next.entranceEffect = item.entranceId;

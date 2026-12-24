@@ -1,8 +1,10 @@
 import type { User } from "@/lib/types";
+import "./effects.css";
 
 export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
   const ring = user.accent ?? user.color;
   const isVideo = !!user.avatar && user.avatar.startsWith("data:video");
+  const frameCls = user.frame ? `av-frame av-frame-${user.frame}` : "";
   if (user.avatar && isVideo) {
     return (
       <div className="relative shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size }}>
@@ -15,6 +17,7 @@ export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
           className="h-full w-full object-cover"
           style={{ border: `1.5px solid ${ring}88`, boxShadow: `0 0 10px ${ring}55` }}
         />
+        {frameCls && <span className={frameCls} />}
         <StatusDot status={user.status} size={size} />
       </div>
     );
@@ -29,6 +32,7 @@ export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
           className="h-full w-full rounded-full object-cover"
           style={{ border: `1.5px solid ${ring}88`, boxShadow: `0 0 10px ${ring}55` }}
         />
+        {frameCls && <span className={frameCls} />}
         <StatusDot status={user.status} size={size} />
       </div>
     );
@@ -55,6 +59,7 @@ export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
       >
         {initials}
       </div>
+      {frameCls && <span className={frameCls} />}
       <StatusDot status={user.status} size={size} />
     </div>
   );

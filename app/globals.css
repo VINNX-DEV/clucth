@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* moldura do layout tablet (baseado no PC) */
+.tablet-frame {
+  max-width: 1180px;
+  margin: 0 auto;
+  border-radius: 28px;
+  border: 2px solid rgba(244, 114, 182, 0.35);
+  box-shadow: 0 0 60px rgba(244, 114, 182, 0.15);
+}
+
 @theme {
   --font-display: var(--font-orbitron), "Segoe UI", sans-serif;
   --font-body: var(--font-rajdhani), "Segoe UI", sans-serif;

@@ -6,7 +6,7 @@ export type ShopItem = {
   desc: string;
   cost: number;
   icon: string;
-  kind: "vip" | "template" | "decoration" | "entrance" | "profile" | "pass" | "effect";
+  kind: "vip" | "template" | "decoration" | "entrance" | "profile" | "pass" | "effect" | "frame";
   vipDays?: number;
   vipTier?: "bronze" | "prata" | "ouro";
   templateId?: string;
@@ -15,6 +15,7 @@ export type ShopItem = {
   entranceId?: string; // efeito de entrada (User.entranceEffect)
   profileStyleId?: string; // estilo de perfil (User.profileStyle)
   effectId?: string; // pack de efeito (User.dmEffect / profileEffect)
+  frameId?: string; // moldura de avatar (User.frame)
 };
 
 export const DAILY_COINS = 50;
@@ -72,6 +73,12 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: "fx-fogo", name: "Pack Fogo", desc: "Chamas animadas no perfil e na DM.", cost: 600, icon: "🔥", kind: "effect", effectId: "fogo" },
   { id: "fx-chuva", name: "Pack Chuva", desc: "Gotas caindo no perfil e na DM.", cost: 400, icon: "💧", kind: "effect", effectId: "chuva" },
   { id: "fx-raio", name: "Pack Raio", desc: "Relâmpagos piscando no perfil e na DM.", cost: 600, icon: "⚡", kind: "effect", effectId: "raio" },
+  /* ---------- Molduras de avatar ---------- */
+  { id: "frame-neon", name: "Moldura Neon", desc: "Aro ciano brilhante ao redor do avatar.", cost: 450, icon: "💠", kind: "frame", frameId: "neon" },
+  { id: "frame-fogo", name: "Moldura Fogo", desc: "Aro de chamas animado.", cost: 650, icon: "🔥", kind: "frame", frameId: "fogo" },
+  { id: "frame-glitch", name: "Moldura Glitch", desc: "Aro roxo com tremor glitch.", cost: 650, icon: "📺", kind: "frame", frameId: "glitch" },
+  { id: "frame-ouro", name: "Moldura Ouro", desc: "Aro dourado premium.", cost: 900, icon: "🏆", kind: "frame", frameId: "ouro" },
+  { id: "frame-arcoiris", name: "Moldura Arco-íris", desc: "Aro arco-íris girando.", cost: 1200, icon: "🌈", kind: "frame", frameId: "arcoiris" },
 
   /* ---------- Decorações de perfil ---------- */
   {
