@@ -20,6 +20,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const users = useStore((s) => s.users);
   const servers = useStore((s) => s.servers);
   const updateProfile = useStore((s) => s.updateProfile);
+  const toggleServerTag = useStore((s) => s.toggleServerTag);
   const me = users.find((u) => u.id === sessionId);
 
   const [displayName, setDisplayName] = useState(me?.displayName ?? "");
@@ -264,19 +265,26 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
           ) : (
             <div className="space-y-2">
               <div className="flex flex-wrap gap-1.5">
-                {myTags.map((s) => (
-                  <button
-                    key={s.id}
-                    onClick={() => setTagInfo(tagInfo === s.id ? null : s.id)}
-                    className={`rounded-md border px-2 py-1 font-mono text-[11px] font-bold tracking-wider transition-all ${
-                      tagInfo === s.id
-                        ? "border-neon-amber/70 bg-neon-amber/15 text-neon-amber"
-                        : "border-edge bg-abyss/50 text-ink-dim hover:border-neon-amber/40 hover:text-ink"
-                    }`}
-                  >
-                    [{s.tag}]
-                  </button>
-                ))}
+                {myTags.map((s) => {
+                  const equipped = me.activeTag === s.id;
+                  const tc = s.tagColor ?? "#22d3ee";
+                  return (
+                    <button
+                      key={s.id}
+                      onClick={() => setTagInfo(tagInfo === s.id ? null : s.id)}
+                      className={`rounded-md border px-2 py-1 font-mono text-[11px] font-bold tracking-wider transition-all ${
+                        equipped
+                          ? "border-neon-lime/70 bg-neon-lime/15 text-neon-lime"
+                          : tagInfo === s.id
+                            ? "border-neon-amber/70 bg-neon-amber/15 text-neon-amber"
+                            : "border-edge bg-abyss/50 text-ink-dim hover:border-neon-amber/40 hover:text-ink"
+                      }`}
+                      style={equipped ? { borderColor: tc, color: tc, background: `${tc}22` } : undefined}
+                    >
+                      {s.tagEmoji ? `${s.tagEmoji} ` : ""}[{s.tag}]
+                    </button>
+                  );
+                })}
               </div>
               {tagSrv && (
                 <div className="rounded-xl border border-neon-amber/30 bg-neon-amber/5 p-3">
@@ -287,19 +295,31 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
                         {tagSrv.memberIds.length} membros · Nv {tagSrv.level ?? 0}
                       </p>
                     </div>
-                    {tagLink && (
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <button
-                        onClick={() => {
-                          navigator.clipboard?.writeText(tagLink).catch(() => {});
-                          setCopied(true);
-                          setTimeout(() => setCopied(false), 1500);
-                        }}
-                        className="btn-ghost flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase"
+                        onClick={() => toggleServerTag(tagSrv.id)}
+                        className={`rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase transition-all ${
+                          me.activeTag === tagSrv.id
+                            ? "border border-neon-lime/60 bg-neon-lime/15 text-neon-lime"
+                            : "btn-ghost"
+                        }`}
                       >
-                        {copied ? <Check size={10} className="text-neon-lime" /> : <Copy size={10} />}
-                        {copied ? "copiado" : "copiar convite"}
+                        {me.activeTag === tagSrv.id ? "equipada ✓" : "equipar"}
                       </button>
-                    )}
+                      {tagLink && (
+                        <button
+                          onClick={() => {
+                            navigator.clipboard?.writeText(tagLink).catch(() => {});
+                            setCopied(true);
+                            setTimeout(() => setCopied(false), 1500);
+                          }}
+                          className="btn-ghost flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase"
+                        >
+                          {copied ? <Check size={10} className="text-neon-lime" /> : <Copy size={10} />}
+                          {copied ? "copiado" : "copiar convite"}
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {tagLink && (
                     <a

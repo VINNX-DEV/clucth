@@ -20,6 +20,7 @@ import type {
 import { SERVER_LEVELS, levelInfo } from "./levels.ts";
 import { giftMetaById } from "./giftMeta.ts";
 import { VIP_TIERS, canUseAnimatedGifts } from "./vip.ts";
+import { SHOP_ITEMS } from "./shop.ts";
 
 export const uid = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -81,6 +82,8 @@ export type State = {
   notifications: AppNotification[];
   unread: Record<string, Record<string, UnreadInfo>>; // userId -> channelId -> { count, mention }
   boostFx: { id: string; username: string; serverName: string; previousLevel: number; newLevel: number } | null;
+  voicePresence: Record<string, { userId: string; live: boolean }[]>; // channelId -> membros na call
+  setVoicePresence: (channelId: string, members: { userId: string; live: boolean }[]) => void;
 
   // auth
   register: (username: string, displayName: string, password: string, email: string) => string | null;
@@ -153,6 +156,7 @@ export type State = {
   adminSetFlag: (targetId: string, flag: "isOwner" | "isDev" | "vip", value: boolean) => string | null;
   boostServer: (serverId: string) => string | null;
   setServerTag: (serverId: string, tag: string, color?: string, emoji?: string) => string | null;
+  toggleServerTag: (serverId: string) => string | null;
   adminSetServerLevel: (serverId: string, level: number) => string | null;
   adminAdjustImpulse: (serverId: string, delta: number) => string | null;
   adminDeleteServer: (serverId: string) => string | null;
@@ -365,7 +369,8 @@ export function coreCreator(set: any, get: any) {
         users: [], servers: [], channels: [], dms: [], messages: {},
         sessionId: null, friends: {}, friendRequests: [], blockedIds: {},
         customEmojis: [], mutedIds: {}, pendingResets: {},
-        notifications: [], unread: {}, boostFx: null,
+        notifications: [], unread: {}, boostFx: null, voicePresence: {},
+        setVoicePresence: (channelId, members) => set((s) => ({ voicePresence: { ...s.voicePresence, [channelId]: members } })),
         settings: { compact: false, notifications: true, sounds: true, spellcheck: true, micSensitivity: 1, noiseSuppression: true, echoCancellation: true, autoGainControl: true },
 
         setHydrated: () => {
@@ -562,30 +567,29 @@ export function coreCreator(set: any, get: any) {
           if (!sessionId) return "Sessão inválida";
           const me = users.find((u) => u.id === sessionId);
           if (!me) return "Usuário não encontrado";
-          // Simple item pricing
-          const prices: Record<string, number> = {
-            "vip-30d": 5000,
-            "vip-90d": 12000,
-            "frame-gold": 3000,
-            "frame-neon": 4000,
-            "name-glow": 2000,
-            "name-rainbow": 3500,
-          };
-          const price = prices[itemId];
-          if (!price) return "Item não encontrado";
+          const item = SHOP_ITEMS.find((i) => i.id === itemId);
+          if (!item) return "Item não encontrado";
+          const price = item.cost;
           if ((me.coins ?? 0) < price) return "Coins insuficientes";
+          const now = Date.now();
           set({
-            users: users.map((u) =>
-              u.id === sessionId
-                ? {
-                    ...u,
-                    coins: (u.coins ?? 0) - price,
-                    decorations: [...(u.decorations ?? []), itemId],
-                    frame: itemId.startsWith("frame-") ? itemId : u.frame,
-                    nameEffect: itemId.startsWith("name-") ? itemId : u.nameEffect,
-                  }
-                : u
-            ),
+            users: users.map((u) => {
+              if (u.id !== sessionId) return u;
+              const next: User = {
+                ...u,
+                coins: (u.coins ?? 0) - price,
+                decorations: [...new Set([...(u.decorations ?? []), itemId])],
+              };
+              if (item.kind === "vip" && item.vipDays) {
+                next.vip = true;
+                next.vipUntil = Math.max(now, u.vipUntil ?? 0) + item.vipDays * 24 * 60 * 60 * 1000;
+              }
+              if (item.frame) next.frame = itemId;
+              if (item.nameEffect) next.nameEffect = itemId;
+              if (item.kind === "entrance" && item.entranceId) next.entranceEffect = item.entranceId;
+              if (item.kind === "profile" && item.profileStyleId) next.profileStyle = item.profileStyleId;
+              return next;
+            }),
           });
           return null;
         },
@@ -1367,9 +1371,23 @@ export function coreCreator(set: any, get: any) {
                 ? { ...x, tag: clean || undefined, tagColor: clean ? cleanColor : undefined, tagEmoji: clean ? cleanEmoji : undefined }
                 : x
             ),
-            // quem usa a tag desse servidor passa a exibi-la globalmente
+          }));
+          return null;
+        },
+
+        /* equipa/desequipa a tag de clã globalmente — a tag equipada aparece em qualquer servidor */
+        toggleServerTag: (serverId) => {
+          const { sessionId, servers, users } = get();
+          if (!sessionId) return "sessão inválida";
+          const srv = servers.find((s) => s.id === serverId);
+          if (!srv) return "servidor não encontrado";
+          if (!srv.memberIds.includes(sessionId)) return "você não é membro";
+          if (!srv.tag) return "este servidor não tem tag definida";
+          const me = users.find((u) => u.id === sessionId);
+          const next = me?.activeTag === serverId ? null : serverId;
+          set((s) => ({
             users: s.users.map((u) =>
-              u.id === sessionId && clean ? { ...u, activeTag: serverId } : u.id === sessionId && !clean && u.activeTag === serverId ? { ...u, activeTag: null } : u
+              u.id === sessionId ? { ...u, activeTag: next } : u
             ),
           }));
           return null;

@@ -53,6 +53,8 @@ export default function ChannelSidebar({
   const mutedIds = useStore((s) => s.mutedIds);
   const me = useStore((s) => s.users.find((u) => u.id === s.sessionId));
   const myUnread = useStore((s) => (s.sessionId ? s.unread?.[s.sessionId] ?? {} : {}));
+  const voicePresence = useStore((s) => s.voicePresence ?? {});
+  const users = useStore((s) => s.users);
   const boostServer = useStore((s) => s.boostServer);
   const lvl = levelInfo(server.level);
   const progress = Math.min(1, (server.impulse ?? 0) / Math.max(1, lvl.impulseMax));
@@ -185,6 +187,21 @@ export default function ChannelSidebar({
                           </span>
                         )}
                       </button>
+                      {ch.type === "voice" && (voicePresence[ch.id]?.length ?? 0) > 0 && (
+                        <div className="mb-1 ml-6 space-y-0.5">
+                          {voicePresence[ch.id].map((m) => {
+                            const u = users.find((x) => x.id === m.userId);
+                            if (!u) return null;
+                            return (
+                              <div key={m.userId} className="flex items-center gap-1.5 font-body text-[11px] text-ink-dim">
+                                <span className="h-1.5 w-1.5 rounded-full bg-neon-lime" />
+                                <span className="truncate">{u.displayName}</span>
+                                {m.live && <span className="rounded bg-neon-red/20 px-1 font-display text-[8px] font-bold text-neon-red uppercase">live</span>}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                       {canManageChannels && ch.type !== "voice" && (
                         <div className="absolute top-1/2 right-1.5 hidden -translate-y-1/2 gap-0.5 group-hover:flex">
                           <button

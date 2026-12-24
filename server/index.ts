@@ -232,7 +232,7 @@ const ACTIONS = new Set([
   "addEmoji", "deleteEmoji", "logAudit",
   "adminSetFlag", "adminSetServerLevel", "adminAdjustImpulse", "adminDeleteServer",
   "adminGiveVip", "adminGiveCoins", "adminGiveImpulse",
-  "markRead", "markNotificationsRead", "clearBoostFx",
+  "markRead", "markNotificationsRead", "clearBoostFx", "toggleServerTag",
   // senha/reset (não precisam de sessão)
   "requestPasswordReset", "resetPassword",
   // setup de dono (não precisa de sessão — roda antes do login)
@@ -367,6 +367,7 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "markRead":
     case "markNotificationsRead":
     case "clearBoostFx":
+    case "toggleServerTag":
       return null;
 
     /* ---------- emojis ---------- */

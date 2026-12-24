@@ -6,11 +6,13 @@ export type ShopItem = {
   desc: string;
   cost: number;
   icon: string;
-  kind: "vip" | "template" | "decoration";
+  kind: "vip" | "template" | "decoration" | "entrance" | "profile";
   vipDays?: number;
   templateId?: string;
   frame?: boolean; // true = equipa como moldura de avatar
   nameEffect?: boolean; // true = equipa como efeito de nome
+  entranceId?: string; // efeito de entrada (User.entranceEffect)
+  profileStyleId?: string; // estilo de perfil (User.profileStyle)
 };
 
 export const DAILY_COINS = 50;
@@ -114,6 +116,15 @@ export const SHOP_ITEMS: ShopItem[] = [
     kind: "template",
     templateId: "gaming",
   },
+  /* ---------- efeitos de entrada ---------- */
+  { id: "entrada-neon", name: "Entrada Neon", desc: "Brilho ciano ao entrar no canal.", cost: 400, icon: "✨", kind: "entrance", entranceId: "neon" },
+  { id: "entrada-fogo", name: "Entrada em Chamas", desc: "Faíscas laranjas ao entrar.", cost: 600, icon: "🔥", kind: "entrance", entranceId: "fogo" },
+  { id: "entrada-gelo", name: "Entrada Gélida", desc: "Cristais de gelo ao entrar.", cost: 600, icon: "❄️", kind: "entrance", entranceId: "gelo" },
+  { id: "entrada-trovao", name: "Entrada Trovão", desc: "Raio roxo ao entrar.", cost: 900, icon: "⚡", kind: "entrance", entranceId: "trovao" },
+  /* ---------- estilos de perfil ---------- */
+  { id: "perfil-cyber", name: "Perfil Cyber", desc: "Borda e fundo cyberpunk no perfil.", cost: 500, icon: "🌆", kind: "profile", profileStyleId: "cyber" },
+  { id: "perfil-royal", name: "Perfil Royal", desc: "Dourado e vinho no perfil.", cost: 800, icon: "👑", kind: "profile", profileStyleId: "royal" },
+  { id: "perfil-void", name: "Perfil Void", desc: "Preto absoluto com estrelas.", cost: 800, icon: "🌌", kind: "profile", profileStyleId: "void" },
 ];
 
 /** Visual das decorações — usado na loja, no avatar e no perfil */

@@ -1,6 +1,6 @@
 "use client";
 
-import { Compass, Globe, MessageCircle, Plus } from "lucide-react";
+import { Compass, Globe, MessageCircle, Phone, Plus } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { Server } from "@/lib/types";
 
@@ -47,6 +47,9 @@ export default function ServerRail({
 
       {servers.map((s) => {
         const active = view === "server" && s.id === activeId;
+        const vp = useStore.getState().voicePresence ?? {};
+        const chs = useStore.getState().channels ?? [];
+        const inCall = chs.some((c) => c.serverId === s.id && c.type === "voice" && (vp[c.id]?.length ?? 0) > 0);
         return (
           <button key={s.id} onClick={() => onSelect(s.id)} title={s.name} className="group relative">
             <span
@@ -71,6 +74,11 @@ export default function ServerRail({
             {s.public && (
               <span className="absolute -right-0.5 -bottom-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-abyss text-ink-dim">
                 <Globe size={9} strokeWidth={2.5} />
+              </span>
+            )}
+            {inCall && (
+              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-neon-lime/50 bg-abyss text-neon-lime shadow-[0_0_8px_#4ade8066]">
+                <Phone size={9} strokeWidth={2.5} />
               </span>
             )}
           </button>

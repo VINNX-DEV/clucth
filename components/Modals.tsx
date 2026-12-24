@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore, publicId } from "@/lib/store";
 import { levelInfo } from "@/lib/levels";
 import { BANNERS } from "@/lib/banners";
@@ -440,6 +440,8 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   const [copied, setCopied] = useState<string | null>(null);
   const [customCode, setCustomCode] = useState("");
   const [inviteMsg, setInviteMsg] = useState<string | null>(null);
+  const [tagColor, setTagColor] = useState(server.tagColor ?? "#22d3ee");
+  const [tagEmoji, setTagEmoji] = useState(server.tagEmoji ?? "");
 
   const onLogoFile = (f?: File) => {
     if (!f || f.size > 1024 * 1024) return;
@@ -589,7 +591,7 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
                   <label className={labelCls}>
                     Tag de clã {tagLocked && <span className="normal-case text-ink-dim/50">(desbloqueia no nível 2)</span>}
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <input
                       className={`${inputCls} w-32 font-mono uppercase`}
                       placeholder="CLÃ"
@@ -598,8 +600,31 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
                       defaultValue={server.tag ?? ""}
                       onBlur={(e) => {
                         const v = e.target.value.trim();
-                        if (v !== (server.tag ?? "")) setServerTag(server.id, v);
+                        if (v !== (server.tag ?? "")) setServerTag(server.id, v, tagColor, tagEmoji);
                       }}
+                    />
+                    <input
+                      type="color"
+                      value={tagColor}
+                      disabled={!isOwner || tagLocked}
+                      onChange={(e) => {
+                        setTagColor(e.target.value);
+                        if (server.tag) setServerTag(server.id, server.tag, e.target.value, tagEmoji);
+                      }}
+                      className="h-9 w-10 cursor-pointer rounded-lg border border-edge bg-abyss/60"
+                      title="Cor da tag"
+                    />
+                    <input
+                      className={`${inputCls} w-16 text-center`}
+                      placeholder="🔥"
+                      maxLength={4}
+                      disabled={!isOwner || tagLocked}
+                      value={tagEmoji}
+                      onChange={(e) => {
+                        setTagEmoji(e.target.value);
+                        if (server.tag) setServerTag(server.id, server.tag, tagColor, e.target.value);
+                      }}
+                      title="Emoji da tag"
                     />
                     <button
                       onClick={() => setServerTag(server.id, "")}
@@ -610,7 +635,7 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
                     </button>
                   </div>
                   <p className="mt-1 font-body text-[10px] text-ink-dim/60">
-                    aparece ao lado do nome dos membros — máx 5 caracteres
+                    aparece ao lado do nome dos membros em qualquer servidor — máx 5 caracteres, cor e emoji próprios
                   </p>
                 </div>
               </div>
@@ -840,6 +865,115 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
 
 /* ---------------- settings do usuário ---------------- */
 
+function DeveloperTab() {
+  const [lang, setLang] = useState<"pt" | "en" | "es">("pt");
+  const [bots, setBots] = useState<any[]>([]);
+  const [name, setName] = useState("");
+  const [token, setToken] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    import("@/lib/api").then(({ api }) => api.listBots().then((r) => setBots(r.bots ?? [])).catch(() => {}));
+  }, []);
+
+  const create = async () => {
+    if (!name.trim()) return;
+    try {
+      const { api } = await import("@/lib/api");
+      const r = await api.createBot(name.trim());
+      setToken(r.token);
+      setBots((b) => [...b, r.bot]);
+      setName("");
+      setMsg("Bot criado! Guarde o token — ele não aparece de novo.");
+    } catch (e: any) {
+      setMsg(e?.message ?? "falha ao criar bot");
+    }
+  };
+
+  const TUT: Record<string, { title: string; steps: string[] }> = {
+    pt: {
+      title: "Tutorial — criar e conectar um bot",
+      steps: [
+        "1. Crie o bot acima e copie o token (aparece uma única vez).",
+        "2. Conecte via WebSocket em wss://SEU_DOMINIO/ws com o header Authorization: Bearer <token>.",
+        "3. Envie JSON: {\"t\":\"auth\",\"token\":\"<token>\"} para autenticar.",
+        "4. Para mandar mensagem: {\"t\":\"action\",\"name\":\"sendMessage\",\"args\":[\"<channelId>\",\"olá!\"]}.",
+        "5. Permissões: o bot só age em canais/servidores onde foi adicionado; respeita cargos e permissões.",
+        "6. Docs completos: /api/bots (GET lista, POST cria), /api/bots/:id/token (regenera), /api/bots/:id/servers (adiciona/remove).",
+      ],
+    },
+    en: {
+      title: "Tutorial — create and connect a bot",
+      steps: [
+        "1. Create the bot above and copy the token (shown only once).",
+        "2. Connect via WebSocket to wss://YOUR_DOMAIN/ws with header Authorization: Bearer <token>.",
+        "3. Send JSON: {\"t\":\"auth\",\"token\":\"<token>\"} to authenticate.",
+        "4. To send a message: {\"t\":\"action\",\"name\":\"sendMessage\",\"args\":[\"<channelId>\",\"hello!\"]}.",
+        "5. Permissions: the bot only acts in channels/servers it was added to; roles and permissions are enforced.",
+        "6. Full docs: /api/bots (GET list, POST create), /api/bots/:id/token (regenerate), /api/bots/:id/servers (add/remove).",
+      ],
+    },
+    es: {
+      title: "Tutorial — crear y conectar un bot",
+      steps: [
+        "1. Crea el bot arriba y copia el token (se muestra una sola vez).",
+        "2. Conéctate por WebSocket a wss://TU_DOMINIO/ws con el header Authorization: Bearer <token>.",
+        "3. Envía JSON: {\"t\":\"auth\",\"token\":\"<token>\"} para autenticar.",
+        "4. Para enviar un mensaje: {\"t\":\"action\",\"name\":\"sendMessage\",\"args\":[\"<channelId>\",\"¡hola!\"]}.",
+        "5. Permisos: el bot solo actúa en canales/servidores donde fue añadido; respeta cargos y permisos.",
+        "6. Docs completos: /api/bots (GET lista, POST crea), /api/bots/:id/token (regenera), /api/bots/:id/servers (añade/quita).",
+      ],
+    },
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-neon-cyan/30 bg-neon-cyan/5 p-3">
+        <p className="mb-2 font-display text-[11px] font-bold tracking-widest text-neon-cyan uppercase">Criar bot</p>
+        <div className="flex gap-2">
+          <input className={inputCls} placeholder="nome do bot" value={name} onChange={(e) => setName(e.target.value)} />
+          <button onClick={create} className="btn-neon shrink-0 rounded-lg px-4 font-display text-[10px] font-bold tracking-widest uppercase">Criar</button>
+        </div>
+        {token && (
+          <p className="mt-2 break-all rounded-lg border border-neon-amber/40 bg-neon-amber/10 px-2 py-1.5 font-mono text-[10px] text-neon-amber">
+            token: {token}
+          </p>
+        )}
+        {msg && <p className="mt-2 font-body text-[11px] text-ink-dim">{msg}</p>}
+        {bots.length > 0 && (
+          <ul className="mt-2 space-y-1">
+            {bots.map((b) => (
+              <li key={b.id} className="flex items-center justify-between rounded-lg border border-edge bg-abyss/40 px-2 py-1 font-body text-[11px] text-ink-dim">
+                <span>{b.displayName ?? b.username}</span>
+                <span className="font-mono text-[9px] text-ink-dim/60">{b.id}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="rounded-xl border border-edge bg-abyss/40 p-3">
+        <div className="mb-2 flex items-center gap-1">
+          {(["pt", "en", "es"] as const).map((l) => (
+            <button
+              key={l}
+              onClick={() => setLang(l)}
+              className={`rounded-md px-2 py-1 font-display text-[9px] font-bold tracking-widest uppercase ${lang === l ? "bg-neon-cyan/15 text-neon-cyan" : "text-ink-dim hover:text-ink"}`}
+            >
+              {l.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        <p className="mb-1.5 font-display text-[11px] font-bold tracking-wider text-ink uppercase">{TUT[lang].title}</p>
+        <ol className="space-y-1">
+          {TUT[lang].steps.map((s, i) => (
+            <li key={i} className="font-body text-[11px] leading-relaxed text-ink-dim">{s}</li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
 export function UserSettingsModal({ onClose }: { onClose: () => void }) {
   const sessionId = useStore((s) => s.sessionId);
   const me = useStore((s) => s.users.find((u) => u.id === sessionId));
@@ -851,7 +985,7 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
   const unblockUser = useStore((s) => s.unblockUser);
   const users = useStore((s) => s.users);
 
-  const [tab, setTab] = useState<"conta" | "privacidade" | "aparencia" | "audio" | "notificacoes">("conta");
+  const [tab, setTab] = useState<"conta" | "privacidade" | "aparencia" | "audio" | "notificacoes" | "developer">("conta");
   const [oldPw, setOldPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [pwMsg, setPwMsg] = useState<string | null>(null);
@@ -863,6 +997,7 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
     { id: "aparencia", label: "Aparência" },
     { id: "audio", label: "Áudio" },
     { id: "notificacoes", label: "Notificações" },
+    { id: "developer", label: "Developer" },
   ] as const;
 
   if (!me) return null;
@@ -886,6 +1021,7 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
           ))}
         </nav>
         <div className="min-w-0 flex-1">
+      {tab === "developer" && <DeveloperTab />}
       {tab === "conta" && (
         <div className="space-y-5">
           <div className="flex items-center gap-3 rounded-xl border border-edge bg-abyss/40 p-3">

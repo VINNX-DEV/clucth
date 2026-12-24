@@ -59,7 +59,7 @@ export type User = {
   vipUntil?: number | null;
   entranceEffect?: string | null; // efeito de entrada (loja)
   profileStyle?: string | null; // estilo de perfil (loja)
-  activeTag?: string | null; // serverId cuja tag de clã o usuário exibe
+  activeTag?: string | null; // serverId da tag de clã equipada (global — aparece em qualquer servidor)
 };
 
 export type Role = {

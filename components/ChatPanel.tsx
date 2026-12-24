@@ -80,6 +80,7 @@ export default function ChatPanel({
   const [giftMsg, setGiftMsg] = useState<string | null>(null);
   const sendGift = useStore((s) => s.sendGift);
   const markRead = useStore((s) => s.markRead);
+  const servers = useStore((s) => s.servers);
   const [mentionQ, setMentionQ] = useState<string | null>(null);
   const [mentionIdx, setMentionIdx] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -444,11 +445,20 @@ export default function ChatPanel({
                             </span>
                           );
                         })()}
-                        {server?.tag && (
-                          <span className="rounded border border-neon-amber/40 bg-neon-amber/10 px-1 font-mono text-[9px] font-bold text-neon-amber">
-                            {server.tag}
-                          </span>
-                        )}
+                        {(() => {
+                          // tag de clã equipada pelo autor — global, aparece em qualquer servidor
+                          const tagSrv = author.activeTag ? servers.find((s) => s.id === author.activeTag) : null;
+                          if (!tagSrv?.tag) return null;
+                          const tc = tagSrv.tagColor ?? "#22d3ee";
+                          return (
+                            <span
+                              className="rounded border px-1 font-mono text-[9px] font-bold"
+                              style={{ borderColor: tc, color: tc, background: `${tc}1a` }}
+                            >
+                              {tagSrv.tagEmoji ? `${tagSrv.tagEmoji} ` : ""}{tagSrv.tag}
+                            </span>
+                          );
+                        })()}
                         {author.vip && <Zap size={10} className="fill-neon-amber text-neon-amber" />}
                         <span className="font-body text-[11px] text-ink-dim/70">{fmt(msg.ts)}</span>
                         {msg.edited && <span className="font-body text-[10px] text-ink-dim/50">(editada)</span>}

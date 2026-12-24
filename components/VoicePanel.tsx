@@ -49,6 +49,15 @@ export default function VoicePanel({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [mediaStates, setMediaStates] = useState<Record<string, { cam: boolean; screen: boolean }>>({});
+  const setVoicePresence = useStore((s) => s.setVoicePresence);
+  useEffect(() => {
+    const ids = [sessionId, ...peers].filter(Boolean) as string[];
+    setVoicePresence(
+      channel.id,
+      ids.map((id) => ({ userId: id, live: !!mediaStates[id]?.screen }))
+    );
+    return () => setVoicePresence(channel.id, []);
+  }, [channel.id, peers, mediaStates, sessionId, setVoicePresence]);
   const [remoteMedia, setRemoteMedia] = useState<Record<string, RemoteMedia>>({});
   const [error, setError] = useState<string | null>(null);
   const engineRef = useRef<VoiceSession | null>(null);

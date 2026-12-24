@@ -8,11 +8,12 @@ import { Modal } from "./Modals";
 import { Avatar } from "./Avatar";
 import { Coins, Crown, Eye, Flame, Gift, Sparkles, Timer, TrendingUp, X, Zap } from "lucide-react";
 
-type Tab = "vip" | "decor" | "tpl";
+type Tab = "vip" | "decor" | "tpl" | "efeitos";
 
 const TABS: { id: Tab; label: string; icon: typeof Crown }[] = [
   { id: "vip", label: "VIP", icon: Crown },
   { id: "decor", label: "Decorações", icon: Sparkles },
+  { id: "efeitos", label: "Efeitos", icon: Flame },
   { id: "tpl", label: "Templates", icon: Gift },
 ];
 
@@ -95,13 +96,19 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
   };
 
   const items = SHOP_ITEMS.filter((i) =>
-    tab === "vip" ? i.kind === "vip" : tab === "decor" ? i.kind === "decoration" : i.kind === "template"
+    tab === "vip" ? i.kind === "vip"
+      : tab === "decor" ? i.kind === "decoration"
+      : tab === "efeitos" ? (i.kind === "entrance" || i.kind === "profile")
+      : i.kind === "template"
   );
 
   const card = (item: ShopItem) => {
     const afford = coins >= item.cost;
-    const owned = item.kind === "decoration" && (me.decorations ?? []).includes(item.id);
-    const equipped = item.kind === "decoration" && ((item.frame && me.frame === item.id) || (item.nameEffect && me.nameEffect === item.id));
+    const owned = (item.kind === "decoration" || item.kind === "entrance" || item.kind === "profile") && (me.decorations ?? []).includes(item.id);
+    const equipped =
+      (item.kind === "decoration" && ((item.frame && me.frame === item.id) || (item.nameEffect && me.nameEffect === item.id))) ||
+      (item.kind === "entrance" && !!item.entranceId && me.entranceEffect === item.entranceId) ||
+      (item.kind === "profile" && !!item.profileStyleId && me.profileStyle === item.profileStyleId);
     const deco = item.kind === "decoration" ? DECORATIONS[item.id] : null;
     return (
       <div
