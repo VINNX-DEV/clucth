@@ -45,6 +45,7 @@ export type User = {
   boosts?: string[]; // serverIds que o usuário impulsionou
   isOwner?: boolean; // dono do site — acesso total
   isDev?: boolean; // desenvolvedor — painel limitado
+  isAdmin?: boolean; // admin — painel de moderação
   isBot?: boolean; // bot account
   createdAt: number;
   // store / economy

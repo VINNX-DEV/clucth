@@ -19,6 +19,7 @@ import StoreModal from "./StoreModal";
 import BoostEffects from "./BoostEffects";
 import { UserPreviewHost } from "./UserPreview";
 import { wsUrl } from "@/lib/voice";
+import { applyTheme, getTheme } from "@/lib/themes";
 import { OwnerPanelModal, DevPanelModal } from "./AdminPanels";
 import { Bell } from "lucide-react";
 import {
@@ -68,7 +69,7 @@ export default function ChatApp() {
   const [editChannel, setEditChannel] = useState<Channel | null>(null);
   const [showProfile, setShowProfile] = useState(false);
   const [adminModal, setAdminModal] = useState<"owner" | "dev" | null>(null);
-  const [inVoice, setInVoice] = useState(false);
+  const [voiceChannelId, setVoiceChannelId] = useState<string | null>(null);
   const [showStore, setShowStore] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
   const boostFx = useStore((s) => s.boostFx);
@@ -78,6 +79,9 @@ export default function ChatApp() {
   const myNotifs = allNotifs.filter((n) => n.userId === sessionId);
   const unreadNotifs = myNotifs.filter((n) => !n.read).length;
   const setVoicePresenceAll = useStore((s) => s.setVoicePresenceAll);
+
+  // aplica o tema salvo ao abrir
+  useEffect(() => { applyTheme(getTheme()); }, []);
 
   // presença de voz global via WS (quem está em call / transmitindo tela)
   useEffect(() => {
@@ -131,10 +135,6 @@ export default function ChatApp() {
     }
   }, [activeServer, serverChannels, activeChannelId]);
 
-  useEffect(() => {
-    setInVoice(false);
-  }, [activeChannelId, activeServerId, view]);
-
   // consome convite pendente (vindo da página /invite após login)
   // usa a API direto — a store local pode ainda não ter sincronizado os servidores
   useEffect(() => {
@@ -185,12 +185,11 @@ export default function ChatApp() {
   };
 
   const joinVoice = () => {
-    if (activeChannel?.type === "voice") setInVoice(true);
+    if (activeChannel?.type === "voice") setVoiceChannelId(activeChannel.id);
   };
 
   const openDmView = () => {
     setView("dm");
-    setInVoice(false);
   };
 
   const openServerView = (id: string) => {
@@ -199,13 +198,18 @@ export default function ChatApp() {
     setActiveChannelId(null);
   };
 
+  // chamada persistente: painel cheio no canal de voz, barra flutuante fora dele
+  const voiceCh = voiceChannelId ? channels.find((c) => c.id === voiceChannelId) ?? null : null;
+  const voiceSrv = voiceCh ? servers.find((s) => s.id === voiceCh.serverId) ?? null : null;
+  const voiceFull = !!(voiceCh && activeChannel?.id === voiceCh.id);
+
   const userBar = (
     <UserBar
       onOpenProfile={() => setShowProfile(true)}
       onOpenSettings={() => setModal("user")}
       onLogout={handleLogout}
       onOpenOwner={me?.isOwner ? () => setAdminModal("owner") : undefined}
-      onOpenDev={me?.isDev ? () => setAdminModal("dev") : undefined}
+      onOpenDev={me?.isDev || me?.isAdmin ? () => setAdminModal("dev") : undefined}
     />
   );
 
@@ -285,12 +289,12 @@ export default function ChatApp() {
             />
             {activeChannel ? (
               activeChannel.type === "voice" ? (
-                inVoice ? (
+                voiceChannelId === activeChannel.id ? (
                   <VoicePanel
                     key={activeChannel.id}
                     channel={activeChannel}
                     server={activeServer}
-                    onLeave={() => setInVoice(false)}
+                    onLeave={() => setVoiceChannelId(null)}
                   />
                 ) : (
                   <VoiceLobby channel={activeChannel} onJoin={joinVoice} />
@@ -308,7 +312,7 @@ export default function ChatApp() {
                 selecione ou crie um canal
               </div>
             )}
-            {showMembers && !inVoice && <MemberList server={activeServer} />}
+            {showMembers && !voiceChannelId && <MemberList server={activeServer} />}
           </>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-4">
@@ -416,6 +420,22 @@ export default function ChatApp() {
           </div>
         )}
       </div>
+
+      {/* chamada de voz persistente — barra flutuante quando o usuário navega para outro canal */}
+      {voiceCh && voiceSrv && !voiceFull && (
+        <VoicePanel
+          key={voiceCh.id}
+          channel={voiceCh}
+          server={voiceSrv}
+          mini
+          onLeave={() => setVoiceChannelId(null)}
+          onJump={() => {
+            setView("server");
+            setActiveServerId(voiceSrv.id);
+            setActiveChannelId(voiceCh.id);
+          }}
+        />
+      )}
 
       <UserPreviewHost />
       {boostFx && (

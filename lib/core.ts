@@ -159,7 +159,7 @@ export type State = {
   toggleEventGoing: (serverId: string, eventId: string) => void;
   addEmoji: (name: string, url: string, serverId?: string) => string | null;
   deleteEmoji: (id: string) => void;
-  adminSetFlag: (targetId: string, flag: "isOwner" | "isDev" | "vip", value: boolean) => string | null;
+  adminSetFlag: (targetId: string, flag: "isOwner" | "isDev" | "isAdmin" | "vip", value: boolean) => string | null;
   boostServer: (serverId: string) => string | null;
   setServerTag: (serverId: string, tag: string, color?: string, emoji?: string) => string | null;
   toggleServerTag: (serverId: string) => string | null;
@@ -1484,7 +1484,7 @@ export function coreCreator(set: any, get: any) {
           const me = get().users.find((u) => u.id === get().sessionId);
           if (!me?.isOwner) return "apenas o owner pode fazer isso";
           if (flag === "isOwner" && !value && targetId === me.id) return "você não pode remover seu próprio owner";
-          if (!["isOwner", "isDev", "vip"].includes(flag)) return "flag inválida";
+          if (!["isOwner", "isDev", "isAdmin", "vip"].includes(flag)) return "flag inválida";
           set((s) => ({ users: s.users.map((u) => (u.id === targetId ? { ...u, [flag]: value } : u)) }));
           return null;
         },
