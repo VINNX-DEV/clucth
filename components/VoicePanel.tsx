@@ -134,7 +134,7 @@ export default function VoicePanel({
       const scrEl = screenRefs.current[uid];
       if (scrEl && media.screen && scrEl.srcObject !== media.screen) scrEl.srcObject = media.screen;
     }
-  }, [remoteMedia]);
+  }, [remoteMedia, mainScreen]);
 
   const toggleMute = () => {
     setMuted((m) => {

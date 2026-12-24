@@ -21,6 +21,8 @@ export default function ServerRail({
   onOpenDm: () => void;
   onOpenDiscover: () => void;
 }) {
+  const voicePresence = useStore((s) => s.voicePresence ?? {});
+  const channels = useStore((s) => s.channels);
   return (
     <nav className="flex w-[76px] shrink-0 flex-col items-center gap-2.5 overflow-y-auto border-r border-edge/60 bg-abyss/70 py-4 backdrop-blur">
       {/* DM + descoberta fixos no topo */}
@@ -47,9 +49,7 @@ export default function ServerRail({
 
       {servers.map((s) => {
         const active = view === "server" && s.id === activeId;
-        const vp = useStore.getState().voicePresence ?? {};
-        const chs = useStore.getState().channels ?? [];
-        const inCall = chs.some((c) => c.serverId === s.id && c.type === "voice" && (vp[c.id]?.length ?? 0) > 0);
+        const inCall = channels.some((c) => c.serverId === s.id && c.type === "voice" && (voicePresence[c.id]?.length ?? 0) > 0);
         return (
           <button key={s.id} onClick={() => onSelect(s.id)} title={s.name} className="group relative">
             <span
