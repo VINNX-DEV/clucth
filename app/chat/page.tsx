@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { useHydratedGate } from "@/lib/useHydratedGate";
+import { getToken } from "@/lib/api";
+import { refreshFromServer } from "@/lib/sync";
 import ChatApp from "@/components/ChatApp";
 import Bg3D from "@/components/Bg3D";
 import MatrixRain from "@/components/MatrixRain";
@@ -14,7 +16,18 @@ export default function ChatPage() {
   const sessionId = useStore((s) => s.sessionId);
 
   useEffect(() => {
-    if (ready && !sessionId) router.replace("/auth");
+    if (!ready || sessionId) return;
+    let cancelled = false;
+    (async () => {
+      // Se ainda existe token válido, tenta restaurar a sessão antes de expulsar.
+      if (getToken()) {
+        await refreshFromServer();
+        if (cancelled) return;
+        if (useStore.getState().sessionId) return;
+      }
+      if (!cancelled) router.replace("/auth");
+    })();
+    return () => { cancelled = true; };
   }, [ready, sessionId, router]);
 
   if (!ready || !sessionId) {

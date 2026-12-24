@@ -152,7 +152,7 @@ export type State = {
   updateCategory: (serverId: string, categoryId: string, patch: Partial<Category>) => void;
   deleteCategory: (serverId: string, categoryId: string) => void;
   moveChannel: (channelId: string, dir: -1 | 1) => void;
-  createInvite: (serverId: string, customCode?: string) => string;
+  createInvite: (serverId: string, customCode?: string, opts?: { maxUses?: number | null; expiresAt?: number | null }) => string;
   revokeInvite: (serverId: string, code: string) => void;
   kickMember: (serverId: string, userId: string) => void;
   banMember: (serverId: string, userId: string) => void;
@@ -786,6 +786,7 @@ export function coreCreator(set: any, get: any) {
             "banner", "bannerUrl", "accent", "status", "avatar",
             "entranceEffect", "profileStyle", "iconEffect", "blurColor", "dmEffect", "profileFont", "activeTag", "layout",
             "decoOverlay", "bannerPos", "bannerScale", "cardStyle",
+            "privacyFriendRequests", "privacyDms", "privacyShowActivity",
           ];
           const safe = Object.fromEntries(
             Object.entries(patch).filter(([k]) => ALLOWED.includes(k as keyof User))
@@ -814,6 +815,7 @@ export function coreCreator(set: any, get: any) {
           if (myFriends.includes(target.id) || theirFriends.includes(me)) return "Vocês já são amigos";
           if ((get().blockedIds[me] ?? []).includes(target.id)) return "Desbloqueie o usuário primeiro";
           if ((get().blockedIds[target.id] ?? []).includes(me)) return "Este usuário não aceita pedidos de amizade";
+          if (target.privacyFriendRequests === "none") return "Este usuário não está aceitando solicitações de amizade";
           if (friendRequests.some((r) => r.fromId === me && r.toId === target.id)) return "Solicitação já enviada";
           // o outro já me adicionou -> aceita na hora
           const reverse = friendRequests.find((r) => r.fromId === target.id && r.toId === me);
@@ -921,12 +923,20 @@ export function coreCreator(set: any, get: any) {
 
         /* dms */
         openDm: (userId) => {
-          const { dms, sessionId } = get();
+          const { dms, sessionId, users } = get();
+          const me = sessionId!;
           const existing = dms.find(
-            (d) => !d.name && d.memberIds.length === 2 && d.memberIds.includes(userId) && d.memberIds.includes(sessionId!)
+            (d) => !d.name && d.memberIds.length === 2 && d.memberIds.includes(userId) && d.memberIds.includes(me)
           );
           if (existing) return existing.id;
-          const dm: DmChannel = { id: uid(), memberIds: [sessionId!, userId], name: null, createdAt: Date.now() };
+          const target = users.find((u) => u.id === userId);
+          if (!target) return "";
+          if ((get().blockedIds[me] ?? []).includes(userId) || (get().blockedIds[userId] ?? []).includes(me)) return "";
+          const isFriend = (get().friends[me] ?? []).includes(userId) || (get().friends[userId] ?? []).includes(me);
+          const dmPrivacy = target.privacyDms ?? "everyone";
+          if (dmPrivacy === "none" && !isFriend) return "";
+          if (dmPrivacy === "friends" && !isFriend) return "";
+          const dm: DmChannel = { id: uid(), memberIds: [me, userId], name: null, createdAt: Date.now() };
           set((s) => ({ dms: [...s.dms, dm] }));
           return dm.id;
         },
@@ -1178,6 +1188,7 @@ export function coreCreator(set: any, get: any) {
           if (srv.bannedIds.includes(sessionId!)) return "Você está banido deste servidor";
           if ((blockedIds[sessionId!] ?? []).includes(srv.ownerId)) return "Não é possível entrar";
           const invite = srv.invites.find((i) => i.code.toUpperCase() === normalized)!;
+          if (invite.expiresAt && invite.expiresAt < Date.now()) return "Convite expirado";
           if (invite.maxUses !== null && invite.uses >= invite.maxUses) return "Convite esgotado";
           set((s) => ({
             servers: s.servers.map((x) =>
@@ -1317,18 +1328,20 @@ export function coreCreator(set: any, get: any) {
           audit(ch.serverId, sessionId!, "DELETE_CHANNEL", `excluiu #${ch.name}`);
         },
 
-        createInvite: (serverId, customCode) => {
+        createInvite: (serverId, customCode, opts) => {
           const srv = get().servers.find((s) => s.id === serverId);
           if (!srv) return "Servidor não encontrado — sincronize e tente novamente";
           const wanted = (customCode ?? "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
           if (customCode !== undefined && wanted.length < 3) return "Código deve ter ao menos 3 caracteres";
           const code = wanted || Math.random().toString(36).slice(2, 8).toUpperCase();
           if (srv?.invites.some((i) => i.code === code)) return "Esse código de convite já existe";
-          const invite: Invite = { code, createdBy: get().sessionId!, uses: 0, maxUses: null, createdAt: Date.now() };
+          const maxUses = opts?.maxUses && opts.maxUses > 0 ? Math.floor(opts.maxUses) : null;
+          const expiresAt = opts?.expiresAt && opts.expiresAt > Date.now() ? opts.expiresAt : null;
+          const invite: Invite = { code, createdBy: get().sessionId!, uses: 0, maxUses, expiresAt, createdAt: Date.now() };
           set((s) => ({
             servers: s.servers.map((srv) => (srv.id === serverId ? { ...srv, invites: [...srv.invites, invite] } : srv)),
           }));
-          audit(serverId, get().sessionId!, "CREATE_INVITE", `criou convite ${code}`);
+          audit(serverId, get().sessionId!, "CREATE_INVITE", `criou convite ${code}${maxUses ? ` (${maxUses} usos)` : ""}${expiresAt ? " (expira)" : ""}`);
           return code;
         },
 

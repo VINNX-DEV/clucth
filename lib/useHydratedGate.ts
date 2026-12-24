@@ -15,17 +15,28 @@ export function useHydratedGate() {
 
   useEffect(() => {
     setMounted(true);
+    const st = useStore.getState();
 
-    const force = () => {
-      const st = useStore.getState();
+    // Se já hidratou (caso comum em navegação interna), libera na hora.
+    if (useStore.persist?.hasHydrated()) {
       if (!st.hydrated) st.setHydrated();
-    };
+      return;
+    }
 
-    // fallback 1: imediato
-    force();
-    // fallback 2: se algo atrasou a reidratação
-    const t = setTimeout(force, 1500);
-    return () => clearTimeout(t);
+    // Aguarda a reidratação real do persist (onde o sessionId volta do storage).
+    const unsub = useStore.persist?.onFinishHydration(() => {
+      if (!useStore.getState().hydrated) useStore.getState().setHydrated();
+    });
+
+    // Fallback de segurança: só força se o persist travar de verdade.
+    const t = setTimeout(() => {
+      if (!useStore.getState().hydrated) useStore.getState().setHydrated();
+    }, 2000);
+
+    return () => {
+      clearTimeout(t);
+      unsub?.();
+    };
   }, []);
 
   return mounted && hydrated;

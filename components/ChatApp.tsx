@@ -32,8 +32,6 @@ import {
   UserSettingsModal,
 } from "./Modals";
 import { LogoFull } from "./Logo";
-import LayoutPicker from "./LayoutPicker";
-import MobileChat from "./MobileChat";
 import type { Channel } from "@/lib/types";
 
 type ModalKind =
@@ -76,12 +74,18 @@ export default function ChatApp() {
   const clearBoostFx = useStore((s) => s.clearBoostFx);
   const allNotifs = useStore((s) => s.notifications ?? []);
   const markNotificationsRead = useStore((s) => s.markNotificationsRead);
+  const updateProfile = useStore((s) => s.updateProfile);
   const myNotifs = allNotifs.filter((n) => n.userId === sessionId);
   const unreadNotifs = myNotifs.filter((n) => !n.read).length;
   const setVoicePresenceAll = useStore((s) => s.setVoicePresenceAll);
 
   // aplica o tema e a densidade salvos ao abrir
   useEffect(() => { applyTheme(getTheme()); applyDensity(getDensity()); }, []);
+
+  // layout único: PC
+  useEffect(() => {
+    if (me && me.layout !== "pc") updateProfile({ layout: "pc" });
+  }, [me?.id, me?.layout, updateProfile]);
 
   // presença de voz global via WS (quem está em call / transmitindo tela)
   useEffect(() => {
@@ -213,13 +217,8 @@ export default function ChatApp() {
     />
   );
 
-  // escolha de layout após o login (PC / iOS / Android / Tablet) — por usuário
-  const layout = me?.layout ?? undefined;
-  if (!layout) return <LayoutPicker />;
-  if (layout === "ios" || layout === "android") return <MobileChat variant={layout} />;
-
   return (
-    <main className={`neon-bg animate-panel-in relative flex h-screen flex-col overflow-hidden ${layout === "tablet" ? "tablet-frame" : ""}`}>
+    <main className="neon-bg animate-panel-in relative flex h-screen flex-col overflow-hidden">
       <div className="neon-grid pointer-events-none absolute inset-0 opacity-60" />
       <MatrixRain opacity={0.05} />
       <div className="scanlines pointer-events-none absolute inset-0 opacity-60" />

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { useHydratedGate } from "@/lib/useHydratedGate";
+import { getToken } from "@/lib/api";
+import { refreshFromServer } from "@/lib/sync";
 import Logo from "@/components/Logo";
 import Bg3D from "@/components/Bg3D";
 import MatrixRain from "@/components/MatrixRain";
@@ -16,7 +18,17 @@ export default function Home() {
 
   useEffect(() => {
     if (!ready) return;
-    router.replace(sessionId ? "/chat" : "/auth");
+    if (sessionId) { router.replace("/chat"); return; }
+    let cancelled = false;
+    (async () => {
+      if (getToken()) {
+        await refreshFromServer();
+        if (cancelled) return;
+        if (useStore.getState().sessionId) { router.replace("/chat"); return; }
+      }
+      if (!cancelled) router.replace("/auth");
+    })();
+    return () => { cancelled = true; };
   }, [ready, sessionId, router]);
 
   return (

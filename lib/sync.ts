@@ -53,6 +53,11 @@ export async function refreshFromServer(): Promise<boolean> {
     }
     const patch: Record<string, any> = {};
     for (const k of DATA_KEYS) if (data[k] !== undefined) patch[k] = data[k];
+    // restaura sessão quando o token é válido mas o sessionId local foi perdido
+    // (ex.: reload com "lembrar de mim" desligado, ou persist incompleto)
+    if (data.me?.id && !useStore.getState().sessionId) {
+      patch.sessionId = data.me.id;
+    }
     useStore.setState(patch);
     return true;
   } catch (e: any) {
@@ -99,12 +104,12 @@ async function start() {
 /** chamada única no boot do app (cliente) */
 export function initSync() {
   if (typeof window === "undefined") return;
-  // já tem sessão + token -> inicia
+  // Tem token? tenta restaurar/confirmar sessão (mesmo que sessionId ainda não tenha reidratado).
   const tryStart = () => {
-    if (useStore.getState().sessionId && getToken()) void start();
+    if (getToken()) void start();
   };
   tryStart();
-  // sessão pode chegar depois (login)
+  // sessão/token pode chegar depois (login)
   let lastSession = useStore.getState().sessionId;
   useStore.subscribe((s) => {
     if (s.sessionId && s.sessionId !== lastSession && getToken()) void start();

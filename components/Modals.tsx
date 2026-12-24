@@ -665,6 +665,8 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   const [copied, setCopied] = useState<string | null>(null);
   const [customCode, setCustomCode] = useState("");
   const [inviteMsg, setInviteMsg] = useState<string | null>(null);
+  const [inviteMaxUses, setInviteMaxUses] = useState("");
+  const [inviteExpireHours, setInviteExpireHours] = useState("0");
   const [tagColor, setTagColor] = useState(server.tagColor ?? "#22d3ee");
   const [tagEmoji, setTagEmoji] = useState(server.tagEmoji ?? "");
 
@@ -885,69 +887,97 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
       {tab === "convites" && (
         <div className="space-y-3">
           {isOwner && (
-            <div className="space-y-2">
-              <div className="flex gap-2">
-                <input
-                  className={`${inputCls} flex-1 font-mono uppercase`}
-                  placeholder="código personalizado (opcional)"
-                  value={customCode}
-                  onChange={(e) => { setCustomCode(e.target.value.toUpperCase()); setInviteMsg(null); }}
-                  maxLength={24}
-                />
-                <button
-                  onClick={() => {
-                    // gera o código aqui no cliente pra o servidor criar o MESMO
-                    // convite (sem isso cada lado gera um código aleatório diferente)
-                    const code = customCode.trim() ||
-                      Math.random().toString(36).slice(2, 8).toUpperCase();
-                    const c = createInvite(server.id, code);
-                    if (/^[A-Z0-9-]{3,24}$/.test(c)) {
-                      copy(inviteUrl(c));
-                      setCustomCode("");
-                      setInviteMsg(null);
-                    } else {
-                      setInviteMsg(c);
-                    }
-                  }}
-                  className="btn-neon shrink-0 rounded-xl px-4 font-display text-[10px] font-bold tracking-widest uppercase"
-                >
-                  {customCode.trim() ? "Criar código" : "Gerar convite"}
-                </button>
+            <div className="space-y-2 rounded-xl border border-edge bg-abyss/40 p-3">
+              <p className="font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Criar convite</p>
+              <input
+                className={`${inputCls} w-full font-mono uppercase`}
+                placeholder="código personalizado (opcional)"
+                value={customCode}
+                onChange={(e) => { setCustomCode(e.target.value.toUpperCase()); setInviteMsg(null); }}
+                maxLength={24}
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="mb-1 block font-body text-[10px] text-ink-dim uppercase tracking-widest">Máx. usos</span>
+                  <input
+                    className={inputCls}
+                    type="number"
+                    min={0}
+                    placeholder="Ilimitado"
+                    value={inviteMaxUses}
+                    onChange={(e) => setInviteMaxUses(e.target.value)}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block font-body text-[10px] text-ink-dim uppercase tracking-widest">Expira em</span>
+                  <select className={inputCls} value={inviteExpireHours} onChange={(e) => setInviteExpireHours(e.target.value)}>
+                    <option value="0">Nunca</option>
+                    <option value="1">1 hora</option>
+                    <option value="24">24 horas</option>
+                    <option value="168">7 dias</option>
+                    <option value="720">30 dias</option>
+                  </select>
+                </label>
               </div>
+              <button
+                onClick={() => {
+                  const code = customCode.trim() || Math.random().toString(36).slice(2, 8).toUpperCase();
+                  const maxUses = inviteMaxUses ? Math.max(0, Number(inviteMaxUses)) : null;
+                  const hours = Number(inviteExpireHours || 0);
+                  const expiresAt = hours > 0 ? Date.now() + hours * 3600_000 : null;
+                  const c = createInvite(server.id, code, { maxUses: maxUses || null, expiresAt });
+                  if (/^[A-Z0-9-]{3,24}$/.test(c)) {
+                    copy(inviteUrl(c));
+                    setCustomCode("");
+                    setInviteMaxUses("");
+                    setInviteExpireHours("0");
+                    setInviteMsg(null);
+                  } else {
+                    setInviteMsg(c);
+                  }
+                }}
+                className="btn-neon w-full rounded-xl px-4 py-2.5 font-display text-[10px] font-bold tracking-widest uppercase"
+              >
+                {customCode.trim() ? "Criar código" : "Gerar convite"}
+              </button>
               {inviteMsg && <p className="font-body text-xs text-neon-red">{inviteMsg}</p>}
             </div>
           )}
           {server.invites.length === 0 && (
             <p className="py-4 text-center font-body text-xs text-ink-dim/60">nenhum convite ativo</p>
           )}
-          {server.invites.map((inv) => (
-            <div key={inv.code} className="flex items-center gap-3 rounded-xl border border-edge bg-abyss/40 px-3 py-2.5">
-              <div className="min-w-0">
-                <span className="block truncate font-mono text-sm font-bold tracking-wider text-neon-cyan">
-                  clutch.gg/invite/{inv.code}
-                </span>
-                <span className="font-body text-[11px] text-ink-dim">
-                  {inv.uses} usos {inv.maxUses ? `/ ${inv.maxUses}` : ""}
-                </span>
-              </div>
-              <div className="ml-auto flex shrink-0 gap-1.5">
-                <button
-                  onClick={() => copy(inviteUrl(inv.code))}
-                  className="btn-ghost rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase"
-                >
-                  {copied === inviteUrl(inv.code) ? "copiado!" : "copiar"}
-                </button>
-                {isOwner && (
+          {server.invites.map((inv) => {
+            const expired = !!inv.expiresAt && inv.expiresAt < Date.now();
+            return (
+              <div key={inv.code} className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${expired ? "border-neon-red/30 bg-neon-red/5" : "border-edge bg-abyss/40"}`}>
+                <div className="min-w-0">
+                  <span className="block truncate font-mono text-sm font-bold tracking-wider text-neon-cyan">
+                    clutch.gg/invite/{inv.code}
+                  </span>
+                  <span className="font-body text-[11px] text-ink-dim">
+                    {inv.uses} usos {inv.maxUses ? `/ ${inv.maxUses}` : "• ilimitado"}
+                    {inv.expiresAt ? ` • ${expired ? "expirado" : `expira em ${new Date(inv.expiresAt).toLocaleString("pt-BR")}`}` : " • sem expiração"}
+                  </span>
+                </div>
+                <div className="ml-auto flex shrink-0 gap-1.5">
                   <button
-                    onClick={() => revokeInvite(server.id, inv.code)}
-                    className="rounded-lg border border-neon-red/40 px-2.5 py-1 font-display text-[9px] font-bold tracking-widest text-neon-red uppercase hover:bg-neon-red/10"
+                    onClick={() => copy(inviteUrl(inv.code))}
+                    className="btn-ghost rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase"
                   >
-                    revogar
+                    {copied === inviteUrl(inv.code) ? "copiado!" : "copiar"}
                   </button>
-                )}
+                  {isOwner && (
+                    <button
+                      onClick={() => revokeInvite(server.id, inv.code)}
+                      className="rounded-lg border border-neon-red/40 px-2.5 py-1 font-display text-[9px] font-bold tracking-widest text-neon-red uppercase hover:bg-neon-red/10"
+                    >
+                      revogar
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -1342,27 +1372,69 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
       )}
 
       {tab === "privacidade" && (
-        <div className="space-y-2">
-          <p className="font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Usuários bloqueados</p>
-          {(() => {
-            const myBlocked = blockedIds[sessionId ?? ""] ?? [];
-            return (
-              <>
-          {myBlocked.length === 0 && <p className="py-3 font-body text-xs text-ink-dim/60">nenhum usuário bloqueado</p>}
-          {myBlocked.map((bid) => {
-            const u = users.find((x) => x.id === bid);
-            return (
-              <div key={bid} className="flex items-center justify-between rounded-lg border border-edge bg-abyss/40 px-3 py-2">
-                <span className="font-body text-sm text-ink-dim">{u?.displayName ?? bid}</span>
-                <button onClick={() => unblockUser(bid)} className="btn-ghost rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase">
-                  desbloquear
-                </button>
+        <div className="space-y-4">
+          <div className="rounded-xl border border-edge bg-abyss/40 p-4 space-y-3">
+            <p className="font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Quem pode interagir com você</p>
+            <label className="block">
+              <span className="mb-1 block font-body text-xs text-ink-dim">Solicitações de amizade</span>
+              <select
+                className="neon-input w-full rounded-lg px-3 py-2 font-body text-sm text-ink"
+                value={me.privacyFriendRequests ?? "everyone"}
+                onChange={(e) => updateProfile({ privacyFriendRequests: e.target.value as "everyone" | "none" })}
+              >
+                <option value="everyone">Todos</option>
+                <option value="none">Ninguém (desativar pedidos)</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block font-body text-xs text-ink-dim">Mensagens diretas (novas conversas)</span>
+              <select
+                className="neon-input w-full rounded-lg px-3 py-2 font-body text-sm text-ink"
+                value={me.privacyDms ?? "everyone"}
+                onChange={(e) => updateProfile({ privacyDms: e.target.value as "everyone" | "friends" | "none" })}
+              >
+                <option value="everyone">Todos</option>
+                <option value="friends">Somente amigos</option>
+                <option value="none">Ninguém</option>
+              </select>
+            </label>
+            <button
+              onClick={() => updateProfile({ privacyShowActivity: !(me.privacyShowActivity ?? true) })}
+              className="flex w-full items-center justify-between rounded-xl border border-edge bg-abyss/40 px-4 py-3 text-left transition-all hover:border-neon-cyan/30"
+            >
+              <div>
+                <p className="font-body text-sm font-semibold text-ink">Mostrar atividade/status</p>
+                <p className="font-body text-[11px] text-ink-dim">Permitir que outros vejam seu status e atividade</p>
               </div>
-            );
-          })}
-              </>
-            );
-          })()}
+              <span className={`h-5 w-9 rounded-full p-0.5 transition-colors ${(me.privacyShowActivity ?? true) ? "bg-neon-cyan" : "bg-edge"}`}>
+                <span className={`block h-4 w-4 rounded-full bg-void transition-transform ${(me.privacyShowActivity ?? true) ? "translate-x-4" : ""}`} />
+              </span>
+            </button>
+            <p className="font-body text-[10px] text-ink-dim/60">Bloqueios sempre têm prioridade sobre estas configurações.</p>
+          </div>
+
+          <div className="rounded-xl border border-edge bg-abyss/40 p-4 space-y-2">
+            <p className="font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Usuários bloqueados</p>
+            {(() => {
+              const myBlocked = blockedIds[sessionId ?? ""] ?? [];
+              return (
+                <>
+                  {myBlocked.length === 0 && <p className="py-2 font-body text-xs text-ink-dim/60">nenhum usuário bloqueado</p>}
+                  {myBlocked.map((bid) => {
+                    const u = users.find((x) => x.id === bid);
+                    return (
+                      <div key={bid} className="flex items-center justify-between rounded-lg border border-edge bg-abyss/40 px-3 py-2">
+                        <span className="font-body text-sm text-ink-dim">{u?.displayName ?? bid}</span>
+                        <button onClick={() => unblockUser(bid)} className="btn-ghost rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase">
+                          desbloquear
+                        </button>
+                      </div>
+                    );
+                  })}
+                </>
+              );
+            })()}
+          </div>
         </div>
       )}
 
@@ -1481,20 +1553,9 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
           </div>
           <div className="rounded-xl border border-edge bg-abyss/40 p-4">
             <p className="mb-2 font-body text-sm font-semibold text-ink">Layout da interface</p>
-            <div className="grid grid-cols-4 gap-2">
-              {(["pc", "ios", "android", "tablet"] as const).map((l) => (
-                <button
-                  key={l}
-                  onClick={() => updateProfile({ layout: l })}
-                  className={`rounded-lg border px-2 py-2 font-display text-[10px] font-bold tracking-widest uppercase transition-all ${
-                    me.layout === l
-                      ? "border-neon-cyan bg-neon-cyan/15 text-neon-cyan"
-                      : "border-edge text-ink-dim hover:border-neon-cyan/40 hover:text-ink"
-                  }`}
-                >
-                  {l === "pc" ? "PC" : l === "ios" ? "iOS" : l === "android" ? "Android" : "Tablet"}
-                </button>
-              ))}
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 px-3 py-2">
+              <span className="font-display text-[10px] font-bold tracking-widest text-neon-cyan uppercase">PC (desktop)</span>
+              <span className="font-body text-[11px] text-ink-dim">Layout único ativo</span>
             </div>
           </div>
           {(

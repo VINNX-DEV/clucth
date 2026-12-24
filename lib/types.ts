@@ -73,7 +73,10 @@ export type User = {
   twofaEnabled?: boolean; // 2FA ativo na conta
   twofaCode?: string | null; // código 2FA do usuário
   activeTag?: string | null; // serverId da tag de clã equipada (global — aparece em qualquer servidor)
-  layout?: "pc" | "ios" | "android" | "tablet" | null; // layout escolhido pelo usuário
+  layout?: "pc" | null; // layout fixo (PC)
+  privacyFriendRequests?: "everyone" | "none";
+  privacyDms?: "everyone" | "friends" | "none";
+  privacyShowActivity?: boolean;
 };
 
 export type Role = {
@@ -91,6 +94,7 @@ export type Invite = {
   createdBy: string;
   uses: number;
   maxUses: number | null;
+  expiresAt?: number | null;
   createdAt: number;
 };
 
@@ -245,5 +249,5 @@ export type UserSettings = {
   autoGainControl: boolean;
   voiceSound?: string; // som personalizado da chamada (default, neon, bell, retro, none)
   devMode?: boolean;
-  layout?: "default" | "compact" | "pc" | "ios" | "android" | "tablet";
+  layout?: "default" | "compact";
 };
