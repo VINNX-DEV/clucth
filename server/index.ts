@@ -435,8 +435,13 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
       return srv && hasPerm(srv, uid, "manageChannels") ? null : deny;
     }
     case "createPoll":
-    case "forwardMessage":
       return channelAccess(args[0]) === "ok" ? null : deny;
+    case "forwardMessage": {
+      // args[0] = messageId, args[1] = canal destino
+      const ctx = messageCtx(args[0]);
+      if (!ctx) return deny;
+      return channelAccess(ctx.cid) === "ok" && channelAccess(args[1]) === "ok" ? null : deny;
+    }
     case "votePoll":
       return null;
     case "timeoutMember":
