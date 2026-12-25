@@ -943,30 +943,37 @@ export default function ChatPanel({
             className="w-full bg-transparent font-body text-[15px] text-ink placeholder:text-ink-dim/50 focus:outline-none"
           />
           {slashMode && slashCandidates.length > 0 && (
-            <div className="glass absolute bottom-12 left-0 z-50 w-[min(420px,calc(100vw-2rem))] rounded-xl p-1.5">
-              <p className="px-2 py-1 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Comandos</p>
+            <div className="glass absolute bottom-12 left-0 z-50 w-[min(460px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-neon-cyan/20 p-1.5 shadow-2xl">
+              <div className="flex items-center justify-between px-2 py-1.5">
+                <p className="font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Comandos</p>
+                <p className="font-body text-[10px] text-ink-dim/50">TAB para completar</p>
+              </div>
               {slashCandidates.map((c: any, i: number) => (
                 <button
                   key={c.id}
                   onMouseDown={(e) => { e.preventDefault(); pickSlash(c.name); }}
-                  className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors ${i === slashIdx ? "bg-neon-cyan/15" : "hover:bg-panel-2"}`}
+                  className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors ${i === slashIdx ? "bg-neon-cyan/12 ring-1 ring-neon-cyan/25" : "hover:bg-panel-2"}`}
                 >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-edge bg-panel-2">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-edge bg-panel-2">
                     {c.botAvatar ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={c.botAvatar} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <span className="font-display text-[10px] font-bold text-neon-purple">/</span>
+                      <span className="font-display text-[11px] font-bold text-neon-purple">/</span>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">
-                      <span className="font-display text-sm font-bold text-neon-cyan">/{c.name}</span>
-                      {c.usage && <span className="truncate font-body text-[10px] text-ink-dim/60">{c.usage}</span>}
+                      <span className="font-display text-[15px] font-bold tracking-wide text-neon-cyan">/{c.name}</span>
+                      {c.usage && <span className="truncate font-mono text-[10px] text-ink-dim/50">{c.usage}</span>}
                     </div>
-                    {c.description && <p className="truncate font-body text-[11px] text-ink-dim">{c.description}</p>}
+                    {c.description ? (
+                      <p className="truncate font-body text-[11px] text-ink-dim/70">{c.description}</p>
+                    ) : (
+                      <p className="truncate font-body text-[11px] text-ink-dim/40">Sem descrição</p>
+                    )}
                   </div>
-                  <span className="shrink-0 font-body text-[10px] text-ink-dim/60">{c.botName}</span>
+                  <span className="shrink-0 rounded-md bg-panel-2 px-2 py-1 font-body text-[10px] text-ink-dim/70">{c.botName}</span>
                 </button>
               ))}
             </div>

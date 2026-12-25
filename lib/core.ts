@@ -604,11 +604,39 @@ export function coreCreator(set: any, get: any) {
           const me = users.find((u) => u.id === sessionId);
           if (!me) return "Usuário não encontrado";
           const item = SHOP_ITEMS.find((i) => i.id === itemId);
-          if (!item) return "Item não encontrado";
-          const price = item.cost;
+          const cosmetic = !item ? COSMETICS.find((c) => c.id === itemId) : null;
+          if (!item && !cosmetic) return "Item n?o encontrado";
+          const price = item?.cost ?? cosmetic!.price;
           if ((me.coins ?? 0) < price) return "Coins insuficientes";
           const now = Date.now();
-          // caixa misteriosa: prêmio aleatório
+          if (!item && cosmetic) {
+            const owned = (me.decorations ?? []).includes(cosmetic.id) || cosmetic.price === 0;
+            if (owned) {
+              set({ users: users.map((u) => {
+                if (u.id !== sessionId) return u;
+                const next: User = { ...u };
+                if (cosmetic.kind === "decoration") next.decoOverlay = next.decoOverlay === cosmetic.id ? null : cosmetic.id;
+                if (cosmetic.kind === "frame") next.frame = next.frame === cosmetic.id ? null : cosmetic.id;
+                if (cosmetic.kind === "profileEffect") next.profileEffect = next.profileEffect === cosmetic.id ? null : cosmetic.id;
+                if (cosmetic.kind === "nameplate") next.nameplate = next.nameplate === cosmetic.id ? null : cosmetic.id;
+                return next;
+              }) });
+              return null;
+            }
+            if ((me.coins ?? 0) < price) return "Coins insuficientes";
+            set({
+              users: users.map((u) => {
+                if (u.id !== sessionId) return u;
+                const next: User = { ...u, coins: (u.coins ?? 0) - price, decorations: [...new Set([...(u.decorations ?? []), cosmetic.id])] };
+                if (cosmetic.kind === "decoration") next.decoOverlay = cosmetic.id;
+                if (cosmetic.kind === "frame") next.frame = cosmetic.id;
+                if (cosmetic.kind === "profileEffect") next.profileEffect = cosmetic.id;
+                if (cosmetic.kind === "nameplate") next.nameplate = cosmetic.id;
+                return next;
+              }),
+            });
+            return null;
+          }
           if (item.kind === "lootbox") {
             const roll = Math.random();
             set({
@@ -792,6 +820,7 @@ export function coreCreator(set: any, get: any) {
             "banner", "bannerUrl", "accent", "status", "avatar",
             "entranceEffect", "profileStyle", "iconEffect", "blurColor", "dmEffect", "profileFont", "activeTag", "layout",
             "decoOverlay", "bannerPos", "bannerScale", "cardStyle",
+            "profileEffect", "nameplate", "nameColor", "pronouns",
             "privacyFriendRequests", "privacyDms", "privacyShowActivity",
           ];
           const safe = Object.fromEntries(

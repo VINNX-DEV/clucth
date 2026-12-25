@@ -390,7 +390,7 @@ export default function ChatApp() {
       )}
       {modal === "discover" && <DiscoverModal onClose={() => setModal(null)} />}
       {modal === "user" && <UserSettingsModal onClose={() => setModal(null)} />}
-      {showProfile && <ProfileModal onClose={() => setShowProfile(false)} />}
+      {showProfile && <ProfileModal onClose={() => setShowProfile(false)} onOpenStore={() => { setShowProfile(false); setShowStore(true); }} />}
       {adminModal === "owner" && <OwnerPanelModal onClose={() => setAdminModal(null)} />}
       {adminModal === "dev" && <DevPanelModal onClose={() => setAdminModal(null)} />}
       {showStore && <StoreModal onClose={() => setShowStore(false)} />}

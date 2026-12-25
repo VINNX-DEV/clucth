@@ -62,13 +62,17 @@ export type User = {
   profileStyle?: string | null; // estilo de perfil (loja)
   iconEffect?: string | null; // efeito do ícone/avatar (glow, pulse, spin, rainbow)
   blurColor?: string | null; // cor do blur/brilho do perfil
-  decoOverlay?: string | null; // GIF/imagem overlay sobre o avatar (moldura animada)
+  decoOverlay?: string | null; // GIF/imagem overlay sobre o avatar (decoração)
   bannerPos?: string | null; // posição do banner ex.: "50% 30%"
   bannerScale?: number | null; // escala do banner 1 = normal
   cardStyle?: string | null; // cartão de perfil: classic, neon, premium, minimal, cyber, royal, dark, animated
   dmEffect?: string | null; // pack de efeito da DM/perfil (glitch, lgbtqi, hacker, sad, fogo, chuva, raio)
   clutchPassUntil?: number | null; // Clutch Pass ativo até
   profileFont?: string | null; // fonte especial do perfil (VIP Ouro+)
+  profileEffect?: string | null; // efeito visual do perfil (asset)
+  nameplate?: string | null; // placa de identificação (asset)
+  nameColor?: string | null; // cor/gradiente do nome exibido
+  pronouns?: string | null; // pronomes
   twofaVerified?: boolean; // 2FA do owner confirmado
   twofaEnabled?: boolean; // 2FA ativo na conta
   twofaCode?: string | null; // código 2FA do usuário

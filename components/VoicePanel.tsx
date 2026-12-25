@@ -243,104 +243,85 @@ export default function VoicePanel({
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto p-6">
-          <p className="mb-5 font-body text-xs tracking-[0.25em] text-ink-dim uppercase">
-            Conectados
-          </p>
-          {(() => {
-            const screenIds = allIds.filter((uid) => uid !== sessionId && (mediaOf(uid)?.screen || stateOf(uid).screen));
-            if (screenIds.length === 0) return null;
-            const mainId = mainScreen && screenIds.includes(mainScreen) ? mainScreen : screenIds[0];
-            const mainUser = users.find((x) => x.id === mainId);
-            return (
-              <div className="-mx-6 -mt-6 mb-4 flex min-h-[60vh] flex-1 flex-col bg-black">
-                <div className="group relative overflow-hidden border-b border-neon-pink/40 bg-black">
-                  <video
-                    ref={(el) => { screenRefs.current[mainId] = el; }}
-                    autoPlay
-                    playsInline
-                    className="aspect-video w-full object-contain"
-                    onLoadedData={() => setVideoError((m) => ({ ...m, [mainId]: null }))}
-                    onError={() => setVideoError((m) => ({ ...m, [mainId]: "Seu dispositivo nÃ£o conseguiu reproduzir este vÃ­deo nessa qualidade." }))}
-                  />
-                  {videoError[mainId] && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-4">
-                      <div className="max-w-sm rounded-xl border border-neon-amber/40 bg-panel/95 p-4 text-center">
-                        <p className="font-display text-[11px] font-bold tracking-widest text-neon-amber uppercase">VÃ­deo incompatÃ­vel</p>
-                        <p className="mt-2 font-body text-xs text-ink-dim">{videoError[mainId]}</p>
-                        <div className="mt-3 flex flex-wrap justify-center gap-2">
-                          <button
-                            onClick={() => {
-                              const el = screenRefs.current[mainId];
-                              const s = mediaOf(mainId)?.screen ?? null;
-                              if (el && s) { el.srcObject = s; void el.play().catch(() => {}); }
-                              setVideoError((m) => ({ ...m, [mainId]: null }));
-                              setCompatMode((m) => ({ ...m, [mainId]: true }));
-                            }}
-                            className="rounded-lg border border-neon-cyan/60 bg-neon-cyan/10 px-3 py-2 font-display text-[10px] font-bold tracking-widest text-neon-cyan uppercase"
-                          >
-                            Tentar modo compatÃ­vel
-                          </button>
-                          <button
-                            onClick={() => {
-                              const el = screenRefs.current[mainId];
-                              if (el) void el.play().catch(() => {});
-                            }}
-                            className="rounded-lg border border-edge px-3 py-2 font-display text-[10px] font-bold tracking-widest text-ink-dim uppercase"
-                          >
-                            Tentar novamente
-                          </button>
-                        </div>
+        {(() => {
+          const screenIds = allIds.filter((uid) => uid !== sessionId && (mediaOf(uid)?.screen || stateOf(uid).screen));
+          const mainId = mainScreen && screenIds.includes(mainScreen) ? mainScreen : (screenIds[0] ?? null);
+          const mainUser = mainId ? users.find((x) => x.id === mainId) : null;
+          const hasScreen = !!mainId;
+
+          const stage = hasScreen && mainId ? (
+            <div className="flex min-h-0 flex-1 flex-col bg-black">
+              <div className="group relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black">
+                <video
+                  ref={(el) => { screenRefs.current[mainId] = el; }}
+                  autoPlay
+                  playsInline
+                  className="h-full max-h-full w-full object-contain"
+                  onLoadedData={() => setVideoError((m) => ({ ...m, [mainId]: null }))}
+                  onError={() => setVideoError((m) => ({ ...m, [mainId]: "Seu dispositivo n?o conseguiu reproduzir este v?deo nessa qualidade." }))}
+                />
+                {videoError[mainId] && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/85 p-4">
+                    <div className="max-w-sm rounded-xl border border-neon-amber/40 bg-panel/95 p-4 text-center">
+                      <p className="font-display text-[11px] font-bold tracking-widest text-neon-amber uppercase">V?deo incompat?vel</p>
+                      <p className="mt-2 font-body text-xs text-ink-dim">{videoError[mainId]}</p>
+                      <div className="mt-3 flex flex-wrap justify-center gap-2">
+                        <button
+                          onClick={() => {
+                            const el = screenRefs.current[mainId];
+                            const s = mediaOf(mainId)?.screen ?? null;
+                            if (el && s) { el.srcObject = s; void el.play().catch(() => {}); }
+                            setVideoError((m) => ({ ...m, [mainId]: null }));
+                            setCompatMode((m) => ({ ...m, [mainId]: true }));
+                          }}
+                          className="rounded-lg border border-neon-cyan/60 bg-neon-cyan/10 px-3 py-2 font-display text-[10px] font-bold tracking-widest text-neon-cyan uppercase"
+                        >
+                          Tentar modo compat?vel
+                        </button>
+                        <button onClick={() => { const el = screenRefs.current[mainId]; if (el) void el.play().catch(() => {}); }} className="rounded-lg border border-edge px-3 py-2 font-display text-[10px] font-bold tracking-widest text-ink-dim uppercase">Tentar novamente</button>
                       </div>
                     </div>
-                  )}
-                  <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-md bg-black/70 px-2 py-1">
-                    <Icon src="screen_share" size={12} className="opacity-80" />
-                    <span className="font-body text-[11px] text-white/90">{mainUser?.displayName ?? "tela"}</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      const el = screenRefs.current[mainId];
-                      if (!el) return;
-                      if (document.fullscreenElement) void document.exitFullscreen();
-                      else void el.requestFullscreen?.();
-                    }}
-                    className="absolute top-2 right-2 rounded-lg border border-white/20 bg-black/70 px-2.5 py-1.5 font-body text-[11px] font-semibold text-white/90 opacity-0 transition-opacity hover:bg-black/90 group-hover:opacity-100"
-                    title="Tela cheia"
-                  >
-                    â›¶ Tela cheia
-                  </button>
-                </div>
-                {screenIds.length > 1 && (
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {screenIds.map((sid) => {
-                      const su = users.find((x) => x.id === sid);
-                      return (
-                        <button
-                          key={sid}
-                          onClick={() => setMainScreen(sid)}
-                          className={`relative w-40 shrink-0 overflow-hidden rounded-xl border transition-all ${
-                            sid === mainId ? "border-neon-pink glow-pink" : "border-edge hover:border-neon-pink/50"
-                          }`}
-                        >
-                          <video
-                            ref={(el) => { if (sid !== mainId) screenRefs.current[sid] = el; }}
-                            autoPlay
-                            playsInline
-                            className="aspect-video w-full bg-black object-contain"
-                          />
-                          <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 font-body text-[9px] text-white/80">
-                            {su?.displayName ?? "tela"}
-                          </span>
-                        </button>
-                      );
-                    })}
                   </div>
                 )}
+                <div className="absolute top-2 left-2 flex items-center gap-2 rounded-lg bg-black/70 px-2.5 py-1.5">
+                  <Icon src="screen_share" size={13} className="opacity-90" />
+                  <span className="font-body text-xs text-white/95">{mainUser?.displayName ?? "tela"}</span>
+                  <span className="rounded bg-neon-pink/20 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-widest text-neon-pink uppercase">ao vivo</span>
+                </div>
+                <button
+                  onClick={() => {
+                    const el = screenRefs.current[mainId];
+                    const container = el?.parentElement;
+                    if (!container) return;
+                    if (document.fullscreenElement) void document.exitFullscreen();
+                    else void ((container as any).requestFullscreen?.() ?? (el as any).requestFullscreen?.());
+                  }}
+                  className="absolute top-2 right-2 rounded-lg border border-white/25 bg-black/75 px-3 py-2 font-body text-[11px] font-bold text-white shadow-lg transition hover:bg-black"
+                  title="Tela cheia"
+                >
+                  ? Tela cheia
+                </button>
               </div>
-            );
-          })()}
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              {screenIds.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto border-t border-edge/40 bg-abyss/70 p-2">
+                  {screenIds.map((sid) => {
+                    const su = users.find((x) => x.id === sid);
+                    return (
+                      <button key={sid} onClick={() => setMainScreen(sid)} className={`relative w-40 shrink-0 overflow-hidden rounded-xl border transition-all ${sid === mainId ? "border-neon-pink glow-pink" : "border-edge hover:border-neon-pink/50"}`}>
+                        <video ref={(el) => { if (sid !== mainId) screenRefs.current[sid] = el; }} autoPlay playsInline className="aspect-video w-full bg-black object-contain" />
+                        <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 font-body text-[9px] text-white/80">{su?.displayName ?? "tela"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : null;
+
+          const participants = (
+            <div className={hasScreen ? "border-t border-edge/60 bg-panel/40 p-3" : "p-6"}>
+              <p className={`font-body text-xs tracking-[0.25em] text-ink-dim uppercase ${hasScreen ? "mb-2" : "mb-5"}`}>Conectados</p>
+              <div className={hasScreen ? "flex gap-3 overflow-x-auto pb-1" : "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"}>
             {allIds.map((uid) => {
               const u = users.find((x) => x.id === uid);
               if (!u) return null;
@@ -351,7 +332,7 @@ export default function VoicePanel({
               const camStream = isMe ? localCam : media?.cam ?? null;
               const screen = !isMe ? media?.screen ?? null : null;
               const hasCam = isMe ? camOn : !!camStream || st.cam;
-              const hasScreen = !isMe && (!!screen || st.screen);
+              const peerScreen = !isMe && (!!screen || st.screen);
               return (
                 <div key={uid} className="space-y-2">
                   <div
@@ -406,7 +387,7 @@ export default function VoicePanel({
                       {hasCam && (
                         <Icon src="camera" size={12} className="opacity-70" />
                       )}
-                      {hasScreen && (
+                      {peerScreen && (
                         <Icon src="screen_share" size={12} className="opacity-70" />
                       )}
                     </div>
@@ -424,6 +405,19 @@ export default function VoicePanel({
             })}
           </div>
         </div>
+          );
+
+          return hasScreen ? (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              {stage}
+              {participants}
+            </div>
+          ) : (
+            <div className="flex-1 overflow-y-auto">
+              {participants}
+            </div>
+          );
+        })()}
 
         {/* controle de voz */}
         <div className="relative flex items-center justify-center gap-3 border-t border-edge/60 bg-panel/60 px-4 py-4 backdrop-blur">

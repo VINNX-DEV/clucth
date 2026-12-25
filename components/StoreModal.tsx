@@ -2,325 +2,204 @@
 
 import { useState } from "react";
 import { useStore, isVipActive } from "@/lib/store";
-import { DAILY_COINS, DECORATIONS, LOGIN_STREAK_BONUS, SERVER_TEMPLATES, SHOP_ITEMS, type ShopItem } from "@/lib/shop";
-import type { ServerTemplate } from "@/lib/shop";
+import { DAILY_COINS, LOGIN_STREAK_BONUS, SERVER_TEMPLATES, SHOP_ITEMS, type ShopItem } from "@/lib/shop";
+import { COSMETICS, cosmeticById, cosmeticsByKind, type CosmeticItem, type CosmeticKind } from "@/lib/cosmetics";
 import { Modal } from "./Modals";
 import { Avatar } from "./Avatar";
-import { Coins, Crown, Eye, Flame, Gift, Sparkles, Timer, TrendingUp, X, Zap } from "lucide-react";
+import { Coins, Crown, Flame, Gift, Sparkles, Timer, TrendingUp, X, Zap } from "lucide-react";
 
-type Tab = "vip" | "pass" | "fidelidade" | "tpl" | "cosmeticos";
+type Tab = "decorations" | "profileEffects" | "frames" | "nameplates" | "vip" | "fidelidade" | "templates";
 
-const TABS: { id: Tab; label: string; icon: typeof Crown }[] = [
-  { id: "vip", label: "VIP", icon: Crown },
-  { id: "pass", label: "Clutch Pass", icon: Zap },
-  { id: "fidelidade", label: "Fidelidade", icon: TrendingUp },
-  { id: "cosmeticos", label: "Cosméticos", icon: Sparkles },
-  { id: "tpl", label: "Templates", icon: Gift },
+const TABS: { id: Tab; label: string }[] = [
+  { id: "decorations", label: "Decorações" },
+  { id: "profileEffects", label: "Efeitos de perfil" },
+  { id: "frames", label: "Molduras" },
+  { id: "nameplates", label: "Placas" },
+  { id: "vip", label: "VIP / Pass" },
+  { id: "fidelidade", label: "Fidelidade" },
+  { id: "templates", label: "Templates" },
 ];
 
-const CHANNEL_ICON: Record<string, string> = {
-  text: "#", voice: "🔊", announcement: "📢", stage: "🎙️", forum: "📋",
-};
-
-function TemplatePreview({ tpl, onClose }: { tpl: ServerTemplate; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-edge bg-abyss shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-edge/60 px-4 py-3">
-          <div>
-            <p className="font-display text-sm font-bold tracking-wider text-ink uppercase">{tpl.name}</p>
-            <p className="font-body text-[10px] text-ink-dim">{tpl.description}</p>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-ink-dim hover:bg-panel-2 hover:text-ink">
-            <X size={16} />
-          </button>
-        </div>
-        <div className="max-h-[55vh] space-y-4 overflow-y-auto p-4">
-          <div>
-            <p className="mb-1.5 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Cargos</p>
-            <div className="space-y-1">
-              {tpl.roles.map((r) => (
-                <div key={r.name} className="flex items-center gap-2 rounded-lg border border-edge/50 bg-panel/40 px-2.5 py-1.5">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ background: r.color, boxShadow: `0 0 6px ${r.color}` }}
-                  />
-                  <span className="font-body text-xs font-semibold text-ink">{r.emoji} {r.name}</span>
-                  <span className="ml-auto font-body text-[9px] text-ink-dim/60">
-                    {r.permissions.includes("administrator") ? "todas as permissões" : `${r.permissions.length} perms`}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div>
-            <p className="mb-1.5 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Canais</p>
-            <div className="space-y-1">
-              {tpl.channels.map((c) => (
-                <div key={c.name} className="flex items-center gap-2 rounded-lg border border-edge/50 bg-panel/40 px-2.5 py-1.5">
-                  <span className="w-4 text-center text-[11px]">{CHANNEL_ICON[c.type]}</span>
-                  <span className="font-body text-xs font-semibold text-ink">{c.name}</span>
-                  <span className="ml-auto truncate font-body text-[9px] text-ink-dim/60">{c.topic}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+const kindForTab = (t: Tab): CosmeticKind | null =>
+  t === "decorations" ? "decoration" : t === "profileEffects" ? "profileEffect" : t === "frames" ? "frame" : t === "nameplates" ? "nameplate" : null;
 
 export default function StoreModal({ onClose }: { onClose: () => void }) {
   const me = useStore((s) => s.users.find((u) => u.id === s.sessionId));
   const claimDailyCoins = useStore((s) => s.claimDailyCoins);
   const buyItem = useStore((s) => s.buyItem);
   const [msg, setMsg] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("vip");
-  const [preview, setPreview] = useState<ServerTemplate | null>(null);
+  const [tab, setTab] = useState<Tab>("decorations");
+  const [previewTpl, setPreviewTpl] = useState<string | null>(null);
 
   if (!me) return null;
   const coins = me.coins ?? 0;
   const vip = isVipActive(me);
   const streak = me.loginStreak ?? 0;
-  const vipLeft = me.vipCoinsUntil && me.vipCoinsUntil > Date.now()
-    ? Math.ceil((me.vipCoinsUntil - Date.now()) / 86400000)
-    : 0;
   const canClaim = !me.lastDailyTs || Date.now() - me.lastDailyTs >= 20 * 3600000;
+  const owned = (id: string, price: number) => (me.decorations ?? []).includes(id) || price === 0;
+  const equipped = (item: CosmeticItem) =>
+    (item.kind === "decoration" && me.decoOverlay === item.id) ||
+    (item.kind === "frame" && me.frame === item.id) ||
+    (item.kind === "profileEffect" && me.profileEffect === item.id) ||
+    (item.kind === "nameplate" && me.nameplate === item.id);
 
-  const act = (fn: () => string | null, ok: string) => {
-    const err = fn();
-    setMsg(err ?? ok);
-  };
+  const act = (fn: () => string | null, ok: string) => { const err = fn(); setMsg(err ?? ok); };
 
-  const items = SHOP_ITEMS.filter((i) =>
-    tab === "vip" ? i.kind === "vip"
-      : tab === "pass" ? i.kind === "pass"
-      : tab === "tpl" ? i.kind === "template"
-      : false
-  );
+  const cosmeticKind = kindForTab(tab);
+  const cosmeticItems = cosmeticKind ? cosmeticsByKind(cosmeticKind) : [];
+  const shopItems = SHOP_ITEMS.filter((i) => tab === "vip" ? (i.kind === "vip" || i.kind === "pass") : tab === "templates" ? i.kind === "template" : false);
 
-  const card = (item: ShopItem) => {
-    const afford = coins >= item.cost;
-    const owned = (item.kind === "decoration" || item.kind === "entrance" || item.kind === "profile" || item.kind === "frame") && (me.decorations ?? []).includes(item.id);
-    const equipped =
-      (item.kind === "decoration" && ((item.frame && me.frame === item.id) || (item.nameEffect && me.nameEffect === item.id))) ||
-      (item.kind === "entrance" && !!item.entranceId && me.entranceEffect === item.entranceId) ||
-      (item.kind === "profile" && !!item.profileStyleId && me.profileStyle === item.profileStyleId) ||
-      (item.kind === "frame" && !!item.frameId && me.frame === item.frameId);
-    const deco = item.kind === "decoration" ? DECORATIONS[item.id] : null;
+  const CosmeticCard = ({ item, big = false }: { item: CosmeticItem; big?: boolean }) => {
+    const isOwned = owned(item.id, item.price);
+    const isEq = equipped(item);
     return (
-      <div
-        key={item.id}
-        className={`relative flex flex-col overflow-hidden rounded-2xl border p-4 transition-all ${
-          equipped
-            ? "border-neon-lime/60 bg-neon-lime/5 shadow-[0_0_20px_rgba(74,222,128,0.12)]"
-            : "border-edge bg-panel/50 hover:border-neon-cyan/40"
-        }`}
+      <button
+        onClick={() => act(() => buyItem(item.id), isOwned ? (isEq ? "Desequipado" : `"${item.name}" equipado!`) : `"${item.name}" adquirido!`)}
+        className={`group relative overflow-hidden rounded-2xl border text-left transition ${isEq ? "border-neon-cyan/60 bg-[#171c22] shadow-[0_0_0_1px_rgba(34,211,238,.25)]" : "border-edge bg-[#141418] hover:border-ink-dim/40 hover:bg-[#19191f]"}`}
       >
-        {equipped && (
-          <span className="absolute top-2.5 right-2.5 rounded-full bg-neon-lime/15 px-2 py-0.5 font-display text-[8px] font-bold tracking-widest text-neon-lime uppercase">
-            equipado
-          </span>
-        )}
-        <div className="mb-3 flex items-center gap-3">
-          {item.kind === "decoration" && deco ? (
-            <span
-              className="flex h-11 w-11 items-center justify-center rounded-full text-lg"
-              style={{ background: `${deco.glow}22`, boxShadow: `0 0 14px ${deco.glow}44`, border: `2px solid ${deco.glow}` }}
-            >
-              {item.icon}
-            </span>
-          ) : (
-            <span className="text-2xl">{item.icon}</span>
-          )}
-          <div className="min-w-0">
-            <p className="truncate font-display text-xs font-bold tracking-wider text-ink uppercase">{item.name}</p>
-            <span className="flex items-center gap-1 font-display text-[10px] font-bold text-neon-amber">
-              <Coins size={10} /> {item.cost}
-            </span>
+        <div className={`relative overflow-hidden bg-[radial-gradient(circle_at_50%_30%,#2a2a32,#111114_70%)] ${big ? "aspect-[4/4.8]" : "aspect-square"}`}>
+          <img src={item.image} alt={item.name} className="h-full w-full object-contain p-4 transition duration-300 group-hover:scale-[1.03]" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+          {item.tag && <span className="absolute left-3 top-3 rounded-md bg-neon-cyan/20 px-2 py-1 font-body text-[10px] font-bold text-neon-cyan">{item.tag}</span>}
+          {isEq && <span className="absolute right-3 top-3 rounded-md bg-neon-cyan/20 px-2 py-1 font-body text-[10px] font-bold text-neon-cyan">Equipado</span>}
+          {!isOwned && <span className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white/80">🔒</span>}
+          {isOwned && !isEq && <span className="absolute right-3 top-3 rounded-md bg-white/10 px-2 py-1 font-body text-[10px] font-bold text-ink">Possuído</span>}
+        </div>
+        <div className="p-4">
+          <p className="truncate font-body text-sm font-semibold text-ink">{item.name}</p>
+          <div className="mt-1 flex items-center gap-1.5 font-body text-sm text-ink-dim">
+            <Coins size={14} className="text-neon-amber" />
+            <span className={isOwned ? "text-ink-dim/60 line-through" : "text-neon-amber font-semibold"}>{item.price}</span>
+            {isOwned && <span className="ml-1 text-neon-lime">possui</span>}
           </div>
         </div>
-        <p className="mb-3 flex-1 font-body text-[11px] leading-snug text-ink-dim">{item.desc}</p>
-        {item.kind === "decoration" && deco && (
-          <div className="mb-3 flex items-center gap-2 rounded-lg border border-edge/50 bg-abyss/60 px-2.5 py-2">
-            <Avatar user={{ ...me, frame: item.frame ? item.id : me.frame, nameEffect: item.nameEffect ? item.id : me.nameEffect }} size={26} />
-            <span
-              className={`font-body text-[11px] font-semibold ${item.nameEffect ? "name-chroma" : ""}`}
-              style={item.nameEffect ? undefined : { color: me.color }}
-            >
-              {me.displayName}
-            </span>
-            <span className="ml-auto font-body text-[9px] text-ink-dim/60">prévia</span>
+      </button>
+    );
+  };
+
+  const ShopCard = ({ item }: { item: ShopItem }) => {
+    const afford = coins >= item.cost;
+    const canPreview = item.kind === "template" && !!item.templateId;
+    return (
+      <div className="overflow-hidden rounded-2xl border border-edge bg-[#141418]">
+        <div className="flex items-center gap-3 border-b border-edge/60 p-4">
+          <span className="grid h-12 w-12 place-items-center rounded-xl bg-[#1f1f25] text-2xl">{item.icon}</span>
+          <div className="min-w-0">
+            <p className="truncate font-display text-sm font-bold tracking-wide text-ink uppercase">{item.name}</p>
+            <p className="flex items-center gap-1 font-body text-sm font-semibold text-neon-amber"><Coins size={13} /> {item.cost}</p>
           </div>
-        )}
-        {item.kind === "frame" && item.frameId && (
-          <div className="mb-3 flex items-center gap-2 rounded-lg border border-edge/50 bg-abyss/60 px-2.5 py-2">
-            <Avatar user={{ ...me, frame: item.frameId }} size={30} />
-            <span className="font-body text-[11px] font-semibold" style={{ color: me.color }}>{me.displayName}</span>
-            <span className="ml-auto font-body text-[9px] text-ink-dim/60">prévia</span>
+        </div>
+        <div className="p-4">
+          <p className="min-h-[40px] font-body text-sm text-ink-dim">{item.desc}</p>
+          <div className="mt-4 flex gap-2">
+            {canPreview && <button onClick={() => setPreviewTpl(item.templateId!)} className="rounded-lg border border-edge px-3 py-2 font-body text-xs font-semibold text-ink-dim hover:text-ink">Ver</button>}
+            <button disabled={!afford} onClick={() => act(() => buyItem(item.id), `"${item.name}" adquirido!`)} className="flex-1 rounded-lg bg-neon-cyan/15 px-3 py-2 font-display text-[10px] font-bold tracking-widest text-neon-cyan uppercase ring-1 ring-neon-cyan/25 hover:bg-neon-cyan/20 disabled:opacity-40">{afford ? "Comprar" : "Coins insuficientes"}</button>
           </div>
-        )}
-        {item.kind === "effect" && item.effectId && (
-          <div className={`mb-3 flex items-center justify-center rounded-lg border border-edge/50 bg-abyss/60 px-2.5 py-2 fx-${item.effectId}`}>
-            <span className="font-body text-[11px] font-semibold text-ink">{me.displayName}</span>
-            <span className="ml-2 font-body text-[9px] text-ink-dim/60">prévia</span>
-          </div>
-        )}
-        <div className="mt-auto flex gap-2">
-          {item.kind === "template" && (
-            <button
-              onClick={() => setPreview(SERVER_TEMPLATES[item.templateId!])}
-              className="flex items-center gap-1 rounded-lg border border-edge px-2.5 py-2 font-display text-[9px] font-bold tracking-widest text-ink-dim uppercase transition-colors hover:border-neon-cyan/50 hover:text-neon-cyan"
-            >
-              <Eye size={11} /> Ver
-            </button>
-          )}
-          <button
-            onClick={() => act(() => buyItem(item.id), owned ? "Já equipado!" : `"${item.name}" adquirido!`)}
-            disabled={!afford}
-            className="btn-neon flex-1 rounded-lg py-2 font-display text-[10px] font-bold tracking-widest uppercase disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {owned ? "Possuído" : "Comprar"}
-          </button>
         </div>
       </div>
     );
   };
 
   return (
-    <Modal title="Loja — Clutch Coins" onClose={onClose} xl>
-      <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
-        {/* saldo + fidelidade + resgate */}
-        <div className="grid gap-2 sm:grid-cols-3">
-          <div className="flex items-center gap-2.5 rounded-xl border border-neon-amber/30 bg-gradient-to-br from-neon-amber/10 to-transparent px-4 py-3">
-            <Coins size={18} className="text-neon-amber" />
+    <Modal title="Loja" onClose={onClose} wide xl>
+      <div className="max-h-[80vh] space-y-5 overflow-y-auto pr-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-edge bg-[#151519] p-4">
+          <div className="flex items-center gap-4">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-neon-amber/10 text-neon-amber"><Coins size={24} /></div>
             <div>
-              <p className="font-display text-sm font-bold text-neon-amber">{coins}</p>
-              <p className="font-body text-[9px] tracking-widest text-ink-dim uppercase">clutch coins</p>
+              <p className="font-display text-2xl font-black text-ink">{coins} <span className="text-base font-bold text-ink-dim">coins</span></p>
+              <p className="font-body text-xs text-ink-dim">Saldo disponível para cosméticos e upgrades</p>
             </div>
           </div>
-          <div className="flex items-center gap-2.5 rounded-xl border border-neon-orange/30 bg-gradient-to-br from-neon-orange/10 to-transparent px-4 py-3">
-            <Flame size={18} className="text-neon-orange" />
-            <div>
-              <p className="font-display text-sm font-bold text-neon-orange">{streak} {streak === 1 ? "dia" : "dias"}</p>
-              <p className="font-body text-[9px] tracking-widest text-ink-dim uppercase">sequência de login</p>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 rounded-xl border border-neon-orange/30 bg-neon-orange/10 px-3 py-2 font-body text-xs font-semibold text-neon-orange"><Flame size={14} /> {streak} dias</div>
+            <button onClick={() => act(claimDailyCoins, `+${DAILY_COINS} coins resgatados!`)} disabled={!canClaim} className="flex items-center gap-2 rounded-xl border border-neon-lime/30 bg-neon-lime/10 px-4 py-2 font-body text-xs font-bold text-neon-lime disabled:opacity-40">
+              <Timer size={14} /> {canClaim ? `Resgatar +${DAILY_COINS}` : "Já resgatado"}
+            </button>
           </div>
-          <button
-            onClick={() => act(claimDailyCoins, "+" + DAILY_COINS + " coins resgatados!")}
-            disabled={!canClaim}
-            className="flex items-center justify-between rounded-xl border border-neon-lime/40 bg-neon-lime/10 px-4 py-3 transition-all hover:bg-neon-lime/20 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <div className="flex items-center gap-2">
-              <Timer size={16} className="text-neon-lime" />
-              <div className="text-left">
-                <p className="font-display text-[11px] font-bold tracking-wider text-neon-lime uppercase">Resgatar diário</p>
-                <p className="font-body text-[9px] text-ink-dim">+{DAILY_COINS} coins</p>
-              </div>
-            </div>
-            <span className={`font-body text-[9px] font-semibold ${canClaim ? "text-neon-lime" : "text-ink-dim/60"}`}>
-              {canClaim ? "pronto" : "cooldown"}
-            </span>
-          </button>
         </div>
 
         {vip && (
-          <div className="flex items-center gap-2 rounded-xl border border-neon-amber/40 bg-neon-amber/10 px-4 py-2.5">
-            <Crown size={15} className="fill-neon-amber text-neon-amber" />
-            <p className="font-body text-xs font-semibold text-neon-amber">
-              VIP ativo{vipLeft > 0 ? ` — ${vipLeft} dia(s) restantes` : ""}
-            </p>
-            <Zap size={12} className="ml-auto text-neon-amber" />
-          </div>
+          <div className="flex items-center gap-2 rounded-xl border border-neon-amber/30 bg-neon-amber/10 px-4 py-3 font-body text-sm font-semibold text-neon-amber"><Crown size={16} /> VIP ativo — benefícios liberados.</div>
         )}
 
-        {/* abas */}
-        <div className="flex gap-1 rounded-xl border border-edge/60 bg-abyss/60 p-1">
+        <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 font-display text-[10px] font-bold tracking-widest uppercase transition-all ${
-                tab === t.id ? "bg-neon-cyan/15 text-neon-cyan shadow-[inset_0_0_0_1px_rgba(34,211,238,0.3)]" : "text-ink-dim hover:text-ink"
-              }`}
-            >
-              <t.icon size={12} /> {t.label}
+            <button key={t.id} onClick={() => { setTab(t.id); setMsg(null); }} className={`rounded-xl px-4 py-2.5 font-body text-sm font-semibold transition ${tab === t.id ? "bg-neon-cyan/15 text-neon-cyan ring-1 ring-neon-cyan/30" : "bg-[#1a1a1f] text-ink-dim hover:text-ink"}`}>
+              {t.label}
             </button>
           ))}
         </div>
 
-        {msg && (
-          <p className={`rounded-lg border px-3 py-2 font-body text-xs ${msg.includes("!") || msg.includes("resgatados") || msg.includes("Possuído") ? "border-neon-lime/40 bg-neon-lime/10 text-neon-lime" : "border-neon-red/40 bg-neon-red/10 text-neon-red"}`}>
-            {msg}
-          </p>
-        )}
+        {msg && <p className={`rounded-xl border px-4 py-3 font-body text-sm ${/insuficientes|encontrado|Erro/i.test(msg) ? "border-neon-red/30 bg-neon-red/10 text-neon-red" : "border-neon-lime/30 bg-neon-lime/10 text-neon-lime"}`}>{msg}</p>}
 
-        {tab === "cosmeticos" ? (
-          <div className="space-y-3">
-            <div className="rounded-2xl border border-neon-cyan/25 bg-gradient-to-br from-neon-cyan/10 via-transparent to-neon-purple/10 p-5">
-              <p className="font-display text-sm font-bold tracking-widest text-ink uppercase">Cosméticos (nova geração)</p>
-              <p className="mt-2 font-body text-sm text-ink-dim">Os efeitos antigos codados foram removidos. A próxima loja vai usar assets PNG/VFX de verdade (decorações de avatar, efeitos de perfil, molduras e nameplates) no estilo das referências.</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {[
-                  { name: "Decoração de Avatar", desc: "PNG/GIF animado sobre o avatar (asset)." },
-                  { name: "Efeito de Perfil", desc: "VFX/asset visual no perfil (sem CSS fake)." },
-                  { name: "Moldura / Nameplate", desc: "Molduras e placas com assets prontos." },
-                ].map((c) => (
-                  <div key={c.name} className="rounded-2xl border border-edge bg-panel/50 p-4">
-                    <div className="mb-3 h-24 rounded-xl border border-edge/70 bg-black/30" />
-                    <p className="font-display text-xs font-bold tracking-wider text-ink uppercase">{c.name}</p>
-                    <p className="mt-1 font-body text-[11px] text-ink-dim">{c.desc}</p>
-                    <p className="mt-3 font-body text-[10px] font-bold tracking-widest text-neon-amber uppercase">Em breve</p>
-                  </div>
-                ))}
+        {cosmeticKind && (
+          <>
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="font-display text-2xl font-black tracking-wide text-ink">{TABS.find((t) => t.id === tab)?.label}</p>
+                <p className="mt-1 font-body text-sm text-ink-dim">Cosméticos em estilo asset (PNG/VFX). Depois você sobe as imagens reais e eles aparecem aqui.</p>
               </div>
             </div>
-          </div>
-        ) : tab === "fidelidade" ? (
-          <div className="space-y-3">
-            <div className="rounded-2xl border border-neon-amber/30 bg-gradient-to-br from-neon-amber/10 via-transparent to-neon-orange/10 p-5 text-center">
-              <Flame size={28} className="mx-auto mb-2 text-neon-orange" />
-              <p className="font-display text-2xl font-black text-neon-amber">{streak} {streak === 1 ? "dia" : "dias"}</p>
-              <p className="font-body text-[11px] tracking-widest text-ink-dim uppercase">sequência de login</p>
-              <p className="mt-2 font-body text-xs text-ink-dim">{LOGIN_STREAK_BONUS}</p>
-              <button
-                onClick={() => act(claimDailyCoins, "+" + DAILY_COINS + " coins resgatados!")}
-                disabled={!canClaim}
-                className="btn-neon mt-4 rounded-xl px-6 py-2.5 font-display text-[11px] font-bold tracking-widest uppercase disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {canClaim ? `Resgatar +${DAILY_COINS} coins` : "Já resgatado hoje"}
-              </button>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {cosmeticItems.map((item) => <CosmeticCard key={item.id} item={item} big />)}
             </div>
-            <div className="grid gap-2 sm:grid-cols-3">
+          </>
+        )}
+
+        {tab === "vip" && (
+          <div className="space-y-4">
+            <div>
+              <p className="font-display text-2xl font-black tracking-wide text-ink">VIP & Pass</p>
+              <p className="mt-1 font-body text-sm text-ink-dim">Upgrades de conta e benefícios.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {shopItems.map((item) => <ShopCard key={item.id} item={item} />)}
+            </div>
+          </div>
+        )}
+
+        {tab === "fidelidade" && (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-neon-amber/30 bg-gradient-to-br from-neon-amber/10 via-transparent to-neon-orange/10 p-6 text-center">
+              <Flame size={30} className="mx-auto mb-2 text-neon-orange" />
+              <p className="font-display text-3xl font-black text-neon-amber">{streak} {streak === 1 ? "dia" : "dias"}</p>
+              <p className="font-body text-xs tracking-widest text-ink-dim uppercase">sequência de login</p>
+              <p className="mt-2 font-body text-sm text-ink-dim">{LOGIN_STREAK_BONUS}</p>
+              <button onClick={() => act(claimDailyCoins, `+${DAILY_COINS} coins resgatados!`)} disabled={!canClaim} className="mt-4 rounded-xl bg-neon-cyan/15 px-6 py-3 font-display text-[11px] font-bold tracking-widest text-neon-cyan uppercase ring-1 ring-neon-cyan/25 disabled:opacity-40">{canClaim ? `Resgatar +${DAILY_COINS} coins` : "Já resgatado"}</button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {[1, 3, 7, 14, 30].map((d) => (
-                <div key={d} className={`rounded-xl border px-3 py-2 text-center ${streak >= d ? "border-neon-lime/50 bg-neon-lime/10" : "border-edge bg-abyss/40"}`}>
-                  <p className="font-display text-sm font-bold text-ink">{d} {d === 1 ? "dia" : "dias"}</p>
-                  <p className="font-body text-[10px] text-ink-dim">+{Math.min(300, 50 + 25 * d)} coins</p>
+                <div key={d} className={`rounded-xl border px-4 py-4 text-center ${streak >= d ? "border-neon-lime/50 bg-neon-lime/10" : "border-edge bg-[#141418]"}`}>
+                  <p className="font-display text-lg font-bold text-ink">{d}d</p>
+                  <p className="font-body text-xs text-ink-dim">+{Math.min(300, 50 + 25 * d)} coins</p>
                 </div>
               ))}
             </div>
           </div>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map(card)}
-          </div>
         )}
 
-        {tab === "vip" && (
-          <div className="flex items-start gap-2 rounded-xl border border-neon-cyan/20 bg-neon-cyan/5 px-3.5 py-2.5">
-            <TrendingUp size={13} className="mt-0.5 shrink-0 text-neon-cyan" />
-            <p className="font-body text-[10px] leading-relaxed text-ink-dim">
-              {LOGIN_STREAK_BONUS}. VIP comprado acumula com VIP de admin e libera até 2 servidores impulsionados.
-            </p>
+        {tab === "templates" && (
+          <div className="space-y-4">
+            <div>
+              <p className="font-display text-2xl font-black tracking-wide text-ink">Templates de servidor</p>
+              <p className="mt-1 font-body text-sm text-ink-dim">Modelos prontos para criar sua comunidade.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {shopItems.map((item) => <ShopCard key={item.id} item={item} />)}
+            </div>
+            {previewTpl && SERVER_TEMPLATES[previewTpl] && (
+              <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={() => setPreviewTpl(null)}>
+                <div className="w-full max-w-lg rounded-2xl border border-edge bg-[#151519] p-5" onClick={(e) => e.stopPropagation()}>
+                  <div className="mb-4 flex items-center justify-between"><p className="font-display text-lg font-bold text-ink">{SERVER_TEMPLATES[previewTpl].name}</p><button onClick={() => setPreviewTpl(null)} className="text-ink-dim hover:text-ink"><X size={18} /></button></div>
+                  <p className="mb-4 font-body text-sm text-ink-dim">{SERVER_TEMPLATES[previewTpl].description}</p>
+                  <div className="space-y-2">{SERVER_TEMPLATES[previewTpl].channels.map((c) => <div key={c.name} className="rounded-lg border border-edge bg-[#111114] px-3 py-2 font-body text-sm text-ink"><span className="text-ink-dim">#</span> {c.name} <span className="ml-2 text-xs text-ink-dim">{c.topic}</span></div>)}</div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
-
-      {preview && <TemplatePreview tpl={preview} onClose={() => setPreview(null)} />}
     </Modal>
   );
 }

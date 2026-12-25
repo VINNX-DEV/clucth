@@ -3,42 +3,28 @@
 import { useRef, useState } from "react";
 import { useStore, publicId } from "@/lib/store";
 import { BANNERS } from "@/lib/banners";
-import { giftById } from "@/lib/gifts";
-import { Bot, Check, Code2, Copy, Crown, Film, Gem, ImagePlus, Link2, Rocket, Zap } from "lucide-react";
+import { Bot, Check, ChevronRight, Code2, Crown, Film, Gem, ImagePlus, Link2, Pencil, Rocket, X } from "lucide-react";
 import { Avatar } from "./Avatar";
 import { Modal } from "./Modals";
 import { activeVipTier } from "@/lib/vip";
 import { computeAchievements } from "@/lib/achievements";
+import { COSMETICS, NAME_COLORS, NAME_EFFECTS, NAME_FONTS, cosmeticById, cosmeticsByKind, type CosmeticItem, type CosmeticKind } from "@/lib/cosmetics";
 import "./fonts.css";
 
 const STATUSES = [
-  { id: "online", label: "Online", color: "#e8e8e8" },
-  { id: "idle", label: "Ausente", color: "#8a8a8a" },
-  { id: "dnd", label: "Ocupado", color: "#ff4d5e" },
-  { id: "offline", label: "Offline", color: "#333333" },
+  { id: "online", label: "Online", color: "#3ba55d" },
+  { id: "idle", label: "Ausente", color: "#f0b232" },
+  { id: "dnd", label: "Ocupado", color: "#ed4245" },
+  { id: "offline", label: "Invisível", color: "#80848e" },
 ] as const;
 
-const CARD_STYLES = [
-  { id: "classic", label: "Classic" },
-  { id: "neon", label: "Neon" },
-  { id: "premium", label: "Premium" },
-  { id: "minimal", label: "Minimal" },
-  { id: "cyber", label: "Cyber" },
-  { id: "royal", label: "Royal" },
-  { id: "dark", label: "Dark" },
-  { id: "animated", label: "Animated" },
-];
+type Sub = null | "nameStyle" | "decoration" | "profileEffect" | "frame" | "nameplate";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-edge bg-abyss/40 p-4">
-      <p className="mb-3 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">{title}</p>
-      {children}
-    </div>
-  );
-}
+function rowCls() { return "flex w-full items-center justify-between gap-4 rounded-xl border border-edge/80 bg-[#1a1a1f] px-4 py-3 text-left transition hover:border-edge hover:bg-[#202026]"; }
+function labelCls() { return "mb-2 block font-body text-[12px] font-bold text-ink/90"; }
+function inputCls() { return "w-full rounded-xl border border-edge bg-[#111114] px-4 py-3 font-body text-sm text-ink outline-none transition focus:border-neon-cyan/60"; }
 
-export default function ProfileModal({ onClose }: { onClose: () => void }) {
+export default function ProfileModal({ onClose, onOpenStore }: { onClose: () => void; onOpenStore?: () => void }) {
   const sessionId = useStore((s) => s.sessionId);
   const users = useStore((s) => s.users);
   const servers = useStore((s) => s.servers);
@@ -48,96 +34,39 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const toggleServerTag = useStore((s) => s.toggleServerTag);
   const messages = useStore((s) => s.messages);
   const friends = useStore((s) => s.friends);
+  const buyItem = useStore((s) => s.buyItem);
   const me = users.find((u) => u.id === sessionId);
   const vipInfo = activeVipTier(me);
   const canFont = !!vipInfo?.animatedGifts;
-  const myAchievements = me
-    ? computeAchievements(me, {
-        msgCount: Object.values(messages).flat().filter((m) => m.authorId === me.id).length,
-        friendCount: (friends[me.id] ?? []).length,
-      })
-    : [];
+  const myAchievements = me ? computeAchievements(me, { msgCount: Object.values(messages).flat().filter((m) => m.authorId === me.id).length, friendCount: (friends[me.id] ?? []).length }) : [];
 
   const [displayName, setDisplayName] = useState(me?.displayName ?? "");
   const [bio, setBio] = useState(me?.bio ?? "");
   const [customStatus, setCustomStatus] = useState(me?.customStatus ?? "");
-  const [tags, setTags] = useState(me?.tags.join(", ") ?? "");
-  const [vip] = useState(me?.vip ?? false);
+  const [pronouns, setPronouns] = useState(me?.pronouns ?? "");
   const [banner, setBanner] = useState(me?.banner ?? "void");
   const [bannerUrl, setBannerUrl] = useState<string | null>(me?.bannerUrl ?? null);
-  const [accent, setAccent] = useState(me?.accent ?? me?.color ?? "#e8e8e8");
+  const [accent, setAccent] = useState(me?.accent ?? me?.color ?? "#7c3aed");
+  const [nameColor, setNameColor] = useState<string>(me?.nameColor ?? "");
   const [status, setStatus] = useState(me?.status ?? "online");
-  const [entranceEffect, setEntranceEffect] = useState<string | null>(me?.entranceEffect ?? null);
-  const [iconEffect, setIconEffect] = useState<string | null>(me?.iconEffect ?? null);
-  const [blurColor, setBlurColor] = useState<string>(me?.blurColor ?? "#22d3ee");
   const [avatar, setAvatar] = useState<string | null>(me?.avatar ?? null);
   const [profileFont, setProfileFont] = useState<string | null>(me?.profileFont ?? null);
-  const [bannerPos, setBannerPos] = useState<string>(me?.bannerPos ?? "50% 50%");
-  const [bannerScale, setBannerScale] = useState<number>(me?.bannerScale ?? 1);
-  const [cardStyle, setCardStyle] = useState<string>(me?.cardStyle ?? "classic");
+  const [nameEffect, setNameEffect] = useState<string | null>(me?.nameEffect ?? "solid");
   const [decoOverlay, setDecoOverlay] = useState<string | null>(me?.decoOverlay ?? null);
-  const overlayRef = useRef<HTMLInputElement>(null);
-  const [avatarDraft, setAvatarDraft] = useState<string | null>(null);
-  const [avatarZoom, setAvatarZoom] = useState(1);
-  const [avatarAngle, setAvatarAngle] = useState(0);
-  const [avatarFx, setAvatarFx] = useState("none");
-  const [tagInfo, setTagInfo] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [frame, setFrame] = useState<string | null>(me?.frame ?? null);
+  const [profileEffect, setProfileEffect] = useState<string | null>(me?.profileEffect ?? null);
+  const [nameplate, setNameplate] = useState<string | null>(me?.nameplate ?? null);
+  const [sub, setSub] = useState<Sub>(null);
   const [copiedId, setCopiedId] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [profileTab, setProfileTab] = useState<"main"|"server">("main");
   const bannerRef = useRef<HTMLInputElement>(null);
-
-  const onMediaFile = (file: File | undefined, cb: (dataUrl: string) => void) => {
-    if (!file || file.size > 5 * 1024 * 1024) return;
-    const reader = new FileReader();
-    reader.onload = () => cb(String(reader.result));
-    reader.readAsDataURL(file);
-  };
-
-  const onAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.type.startsWith("video/") || file.type === "image/gif") {
-      onMediaFile(file, setAvatar);
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setAvatarDraft(String(reader.result));
-      setAvatarZoom(1);
-      setAvatarAngle(0);
-      setAvatarFx("none");
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const applyAvatarDraft = () => {
-    if (!avatarDraft) return;
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 128;
-      const ctx = canvas.getContext("2d")!;
-      const filters: Record<string, string> = {
-        none: "none", glitch: "hue-rotate(90deg) contrast(1.4)", lgbtqi: "hue-rotate(180deg) saturate(2)",
-        hacker: "hue-rotate(90deg) saturate(2) brightness(0.9)", sad: "grayscale(1) brightness(0.8)",
-        fogo: "sepia(1) saturate(4) hue-rotate(-20deg)", chuva: "hue-rotate(200deg) brightness(0.9)", raio: "contrast(1.8) brightness(1.2)",
-      };
-      ctx.filter = filters[avatarFx] ?? "none";
-      ctx.translate(64, 64);
-      ctx.rotate((avatarAngle * Math.PI) / 180);
-      ctx.scale(avatarZoom, avatarZoom);
-      const s = Math.min(img.width, img.height);
-      ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, -64, -64, 128, 128);
-      setAvatar(canvas.toDataURL("image/png"));
-      setAvatarDraft(null);
-    };
-    img.src = avatarDraft;
-  };
+  const avatarRef = useRef<HTMLInputElement>(null);
 
   if (!me) return null;
 
   const badges: { icon: typeof Crown; label: string; color: string }[] = [
-    ...(me.isOwner ? [{ icon: Crown, label: "Owner", color: "#f0f0f0" }] : []),
+    ...(me.isOwner ? [{ icon: Crown, label: "Owner", color: "#f0c75e" }] : []),
     ...(me.isDev ? [{ icon: Code2, label: "Dev", color: "#22d3ee" }] : []),
     ...(me.username === "clutchbot" ? [{ icon: Bot, label: "Bot", color: "#a78bfa" }] : []),
     ...(me.vip ? [{ icon: Gem, label: "VIP", color: "#facc15" }] : []),
@@ -145,302 +74,352 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   ];
 
   const myTags = servers.filter((s) => s.tag && s.memberIds.includes(me.id));
-  const tagSrv = myTags.find((s) => s.id === tagInfo) ?? null;
-  const tagInvite = tagSrv?.invites[0]?.code ?? null;
-  const tagLink = tagInvite ? `${typeof window !== "undefined" ? window.location.origin : ""}/invite/${tagInvite}` : null;
   const bannerIsVideo = !!bannerUrl?.startsWith("data:video");
-  const memberSince = me.createdAt ? new Date(me.createdAt).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : null;
-  const previewUser = { ...me, displayName: displayName || me.username, bio, customStatus, color: me.color, status, avatar, banner, bannerUrl, accent, blurColor, iconEffect, profileFont, bannerPos, bannerScale, cardStyle, decoOverlay };
+  const previewUser = { ...me, displayName: displayName || me.username, bio, customStatus, pronouns, color: me.color, status, avatar, banner, bannerUrl, accent, profileFont, decoOverlay, frame, nameEffect, nameColor, nameplate, profileEffect } as any;
 
   const save = () => {
-    updateProfile({
-      displayName: displayName.trim() || me.username,
-      bio: bio.trim(),
-      customStatus: customStatus.trim(),
-      tags: tags.split(",").map((t) => t.trim().toUpperCase()).filter(Boolean).slice(0, 4),
-      vip, banner, bannerUrl, accent, status, avatar, entranceEffect, iconEffect, blurColor, profileFont, bannerPos, bannerScale, cardStyle, decoOverlay,
-    });
+    updateProfile({ displayName: displayName.trim() || me.username, bio: bio.trim(), customStatus: customStatus.trim(), pronouns: pronouns.trim(), banner, bannerUrl, accent, nameColor, status, avatar, profileFont, nameEffect, decoOverlay, frame, profileEffect, nameplate } as any);
     onClose();
   };
 
-  return (
-    <Modal title="Seu perfil" onClose={onClose} xl>
-      <div className="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
-        {/* Preview ao vivo */}
-        <div className="space-y-3 lg:sticky lg:top-0 lg:self-start">
-          <p className="font-body text-[10px] font-bold tracking-[0.2em] text-ink-dim uppercase">PrÃ©-visualizaÃ§Ã£o</p>
-          <div className="overflow-hidden rounded-2xl border border-edge bg-panel">
-            <div className="relative h-40 overflow-hidden">
-              {bannerUrl ? (
-                bannerIsVideo ? (
-                  <video src={bannerUrl} autoPlay muted loop playsInline className="h-full w-full object-cover" style={{ objectPosition: bannerPos, transform: `scale(${bannerScale})` }} />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={bannerUrl} alt="banner" className="h-full w-full object-cover" style={{ objectPosition: bannerPos, transform: `scale(${bannerScale})` }} />
-                )
-              ) : (
-                <div className="h-full w-full" style={{ background: BANNERS[banner]?.css ?? BANNERS.void.css }} />
-              )}
-              <div className="pointer-events-none absolute inset-0 opacity-60" style={{ background: `radial-gradient(ellipse at 50% 100%, ${blurColor}55, transparent 70%)` }} />
-              <div className="absolute inset-0 bg-gradient-to-t from-panel via-transparent to-transparent" />
-              <button type="button" onClick={() => bannerRef.current?.click()} className="absolute right-2 bottom-2 flex items-center gap-1 rounded-lg border border-edge bg-abyss/80 px-2 py-1 font-display text-[9px] font-bold tracking-widest text-ink-dim uppercase backdrop-blur transition-colors hover:border-neon-cyan/50 hover:text-neon-cyan">
-                <Film size={10} /> trocar banner
-              </button>
-              <input ref={bannerRef} type="file" accept="image/*,video/mp4,video/webm" className="hidden" onChange={(e) => { onMediaFile(e.target.files?.[0], setBannerUrl); e.target.value = ""; }} />
+  const onFile = (file: File | undefined, cb: (v: string) => void) => {
+    if (!file || file.size > 6 * 1024 * 1024) return;
+    const r = new FileReader();
+    r.onload = () => cb(String(r.result));
+    r.readAsDataURL(file);
+  };
+
+  const equip = (kind: CosmeticKind, id: string | null) => {
+    if (kind === "decoration") setDecoOverlay(id);
+    if (kind === "frame") setFrame(id);
+    if (kind === "profileEffect") setProfileEffect(id);
+    if (kind === "nameplate") setNameplate(id);
+  };
+
+  const ownOrBuy = (item: CosmeticItem) => {
+    const owned = (me.decorations ?? []).includes(item.id) || item.price === 0;
+    if (owned) { equip(item.kind, item.id); setMsg(null); return; }
+    const err = buyItem(item.id);
+    if (err) setMsg(err); else { equip(item.kind, item.id); setMsg(`"${item.name}" equipado!`); }
+  };
+
+  const nameStyle = (): React.CSSProperties => {
+    const base = nameColor || accent || me.color;
+    const style: React.CSSProperties = { color: base };
+    if (nameEffect === "gradient") { style.backgroundImage = `linear-gradient(90deg, ${base}, #ffffff, ${base})`; style.WebkitBackgroundClip = "text"; style.color = "transparent"; }
+    if (nameEffect === "neon") { style.textShadow = `0 0 10px ${base}, 0 0 24px ${base}`; }
+    if (nameEffect === "pop") { style.textShadow = `2px 2px 0 #000, 0 0 12px ${base}55`; style.letterSpacing = "0.02em"; }
+    if (nameEffect === "gummy") { style.textShadow = `0 2px 0 ${base}88, 0 6px 18px ${base}55`; }
+    if (nameEffect === "toon") { style.WebkitTextStroke = `1px ${base}55`; style.textShadow = "2px 2px 0 #000"; }
+    if (nameEffect === "prism") { style.backgroundImage = `linear-gradient(90deg, #ff5ea8, #ffd36a, #7dffb2, #7dd3ff, #c084fc)`; style.WebkitBackgroundClip = "text"; style.color = "transparent"; }
+    return style;
+  };
+
+  const PreviewCard = ({ big = false }: { big?: boolean }) => (
+    <div className={`overflow-hidden rounded-2xl border border-edge bg-[#18181c] shadow-2xl ${big ? "" : ""}`}>
+      <div className={`relative overflow-hidden ${big ? "h-52" : "h-40"}`}>
+        {bannerUrl ? (
+          bannerIsVideo ? <video src={bannerUrl} autoPlay muted loop playsInline className="h-full w-full object-cover" /> : <img src={bannerUrl} alt="banner" className="h-full w-full object-cover" />
+        ) : (
+          <div className="h-full w-full" style={{ background: BANNERS[banner]?.css ?? BANNERS.void.css }} />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#18181c] via-transparent to-transparent" />
+        {profileEffect && cosmeticById(profileEffect)?.image && (
+          <img src={cosmeticById(profileEffect)!.image} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-70 mix-blend-screen" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+        )}
+        <button type="button" onClick={() => bannerRef.current?.click()} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white backdrop-blur hover:bg-black/75" title="Trocar banner"><Pencil size={14} /></button>
+        <input ref={bannerRef} type="file" accept="image/*,video/mp4,video/webm" className="hidden" onChange={(e) => { onFile(e.target.files?.[0], setBannerUrl); e.target.value = ""; }} />
+      </div>
+      <div className="px-5 pb-5">
+        <div className="-mt-12 mb-3 flex items-end justify-between">
+          <div className="relative">
+            <div className="rounded-full border-[6px] border-[#18181c] bg-[#111114]">
+              <Avatar user={previewUser} size={big ? 112 : 92} />
             </div>
-            <div className="px-5 pb-5">
-              <div className="-mt-12 mb-3 flex items-end justify-between gap-3">
-                <div className={`rounded-full border-4 border-panel bg-void p-1 ${iconEffect === "pulse" ? "animate-pulse" : iconEffect === "spin" ? "animate-spin" : ""}`} style={{ boxShadow: iconEffect === "glow" || iconEffect === "pulse" || iconEffect === "spin" ? `0 0 24px ${blurColor}, 0 0 48px ${blurColor}66` : iconEffect === "rainbow" ? "0 0 24px #f472b6, 0 0 48px #22d3ee" : undefined }}>
-                  <Avatar user={previewUser} size={96} />
-                </div>
-                <span className="mb-1 rounded-full border border-edge bg-abyss/70 px-2.5 py-1 font-body text-[10px] font-bold tracking-widest uppercase" style={{ color: STATUSES.find((s) => s.id === status)?.color ?? "#888" }}>
-                  {STATUSES.find((s) => s.id === status)?.label ?? status}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <label className="btn-ghost cursor-pointer rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase">
-                  <ImagePlus size={12} className="mr-1 inline" /> Trocar avatar
-                  <input type="file" accept="image/*,video/mp4,video/webm" className="hidden" onChange={onAvatarFile} />
-                </label>
-                {avatar && <button onClick={() => setAvatar(null)} className="font-body text-[11px] text-ink-dim hover:text-neon-red">remover avatar</button>}
-                {avatar?.startsWith("data:video") && <span className="self-center font-body text-[10px] text-neon-cyan">avatar em vÃ­deo</span>}
-              </div>
+            {decoOverlay && cosmeticById(decoOverlay)?.image && (
+              <img src={cosmeticById(decoOverlay)!.image} alt="" className="pointer-events-none absolute -inset-3 h-[calc(100%+24px)] w-[calc(100%+24px)] max-w-none object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+            )}
+            <button type="button" onClick={() => avatarRef.current?.click()} className="absolute bottom-1 right-1 grid h-8 w-8 place-items-center rounded-full bg-[#2b2d31] text-white ring-4 ring-[#18181c] hover:bg-[#3a3c42]" title="Trocar avatar"><ImagePlus size={14} /></button>
+            <input ref={avatarRef} type="file" accept="image/*,video/mp4,video/webm" className="hidden" onChange={(e) => { onFile(e.target.files?.[0], setAvatar); e.target.value = ""; }} />
+          </div>
+          <button type="button" onClick={() => setSub("decoration")} className="mb-2 rounded-full border border-edge bg-[#2b2d31] px-4 py-2 font-body text-xs font-semibold text-ink hover:bg-[#34363c]">+ Adicionar status</button>
+        </div>
+        <div className="relative inline-block max-w-full rounded-xl px-1 py-1">
+          {nameplate && cosmeticById(nameplate)?.image && (
+            <img src={cosmeticById(nameplate)!.image} alt="" className="pointer-events-none absolute inset-0 h-full w-full rounded-xl object-cover opacity-70" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+          )}
+          <div className="relative">
+            <p className={`font-display text-2xl font-black tracking-wide ${profileFont ? `pf-font-${profileFont}` : ""}`} style={nameStyle()}>{displayName || me.username}</p>
+            <p className="mt-0.5 font-body text-sm text-ink-dim">{me.username} • {pronouns || "sem pronomes"}</p>
+          </div>
+        </div>
+        {badges.length > 0 && (
+          <div className="mt-3 inline-flex flex-wrap items-center gap-2 rounded-lg border border-edge/70 bg-[#111114] px-2.5 py-2">
+            {badges.map((b) => { const Icon = b.icon; return <span key={b.label} title={b.label} style={{ color: b.color }}><Icon size={18} /></span>; })}
+          </div>
+        )}
+        {bio && <p className="mt-3 whitespace-pre-wrap font-body text-sm text-ink/85">{bio}</p>}
+      </div>
+    </div>
+  );
 
-              {avatarDraft && (
-                <div className="mt-3 rounded-xl border border-neon-cyan/30 bg-abyss/60 p-3">
-                  <p className="mb-2 text-center font-body text-[10px] font-bold tracking-widest text-neon-cyan uppercase">Ajustar foto</p>
-                  <div className="mb-3 flex justify-center">
-                    <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-edge">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={avatarDraft} alt="preview" className="h-full w-full object-cover" style={{ transform: `scale(${avatarZoom}) rotate(${avatarAngle}deg)`, filter: avatarFx === "none" ? undefined : avatarFx === "sad" ? "grayscale(1) brightness(0.8)" : avatarFx === "fogo" ? "sepia(1) saturate(4) hue-rotate(-20deg)" : avatarFx === "lgbtqi" ? "hue-rotate(180deg) saturate(2)" : avatarFx === "hacker" ? "hue-rotate(90deg) saturate(2)" : avatarFx === "chuva" ? "hue-rotate(200deg)" : avatarFx === "raio" ? "contrast(1.8) brightness(1.2)" : "hue-rotate(90deg) contrast(1.4)" }} />
-                    </div>
-                  </div>
-                  <label className="mb-1 block font-body text-[10px] text-ink-dim">Zoom {avatarZoom.toFixed(1)}x</label>
-                  <input type="range" min={1} max={2.5} step={0.1} value={avatarZoom} onChange={(e) => setAvatarZoom(Number(e.target.value))} className="mb-2 w-full accent-neon-cyan" />
-                  <label className="mb-1 block font-body text-[10px] text-ink-dim">Ã‚ngulo {avatarAngle}Â°</label>
-                  <input type="range" min={-180} max={180} step={5} value={avatarAngle} onChange={(e) => setAvatarAngle(Number(e.target.value))} className="mb-2 w-full accent-neon-cyan" />
-                  <label className="mb-1 block font-body text-[10px] text-ink-dim">Efeito</label>
-                  <select value={avatarFx} onChange={(e) => setAvatarFx(e.target.value)} className="neon-input mb-3 w-full rounded-lg px-2 py-1.5 font-body text-xs text-ink">
-                    {["none","glitch","lgbtqi","hacker","sad","fogo","chuva","raio"].map((fx) => <option key={fx} value={fx}>{fx === "none" ? "Nenhum" : fx}</option>)}
-                  </select>
-                  <div className="flex gap-2">
-                    <button type="button" onClick={applyAvatarDraft} className="btn-neon flex-1 rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase">Aplicar</button>
-                    <button type="button" onClick={() => setAvatarDraft(null)} className="btn-ghost rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase">Cancelar</button>
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-4">
-                <p className={`font-display text-xl font-bold tracking-wider ${profileFont ? `pf-font-${profileFont}` : ""}`} style={{ color: me.color }}>{displayName || me.username}</p>
-                <button
-                  onClick={async () => { const link = `${window.location.origin}/add?u=${encodeURIComponent(me.username)}&t=${encodeURIComponent(me.tag ?? "0000")}`; try { await navigator.clipboard.writeText(link); } catch {} setCopiedId(true); setTimeout(() => setCopiedId(false), 1500); }}
-                  title="Copiar link de amigo"
-                  className="group mt-0.5 flex items-center gap-1.5 font-mono text-[10px] text-ink-dim transition-colors hover:text-neon-cyan"
-                >
-                  {publicId(me)}
-                  {copiedId ? <Check size={10} className="text-neon-lime" /> : <Link2 size={10} className="opacity-0 transition-opacity group-hover:opacity-100" />}
-                </button>
-              </div>
-
-              {(badges.length > 0 || myAchievements.length > 0) && (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {badges.map((b) => { const Icon = b.icon; return (
-                    <span key={b.label} title={b.label} className="grid h-8 w-8 place-items-center rounded-full border border-edge bg-abyss/70" style={{ color: b.color }}>
-                      <Icon size={14} />
-                    </span>
-                  ); })}
-                  {myAchievements.map((a) => { const Icon = a.icon; return (
-                    <span key={a.id} title={`${a.label} â€” ${a.desc}`} className="grid h-8 w-8 place-items-center rounded-full border" style={{ borderColor: `${a.color}66`, background: `${a.color}18`, color: a.color }}>
-                      <Icon size={14} />
-                    </span>
-                  ); })}
-                </div>
-              )}
-
-              <div className="mt-3 space-y-1.5 font-body text-[11px] text-ink-dim">
-                <p className="flex items-center gap-1"><Zap size={11} className="fill-neon-amber text-neon-amber" /> clutch impulse: <b className="text-ink">{me.impulse ?? 0}</b>{(me.boosts?.length ?? 0) > 0 && <span className="text-ink-dim/60">Â· {me.boosts!.length} boost(s)</span>}</p>
-                {memberSince && <p>Membro desde <span className="text-ink">{memberSince}</span></p>}
-              </div>
-
-              {customStatus.trim() && <p className="mt-3 rounded-lg border border-edge bg-abyss/50 px-3 py-2 font-body text-xs text-ink-dim italic">â€œ{customStatus}â€</p>}
-              {bio.trim() && <p className="mt-3 whitespace-pre-wrap font-body text-sm leading-relaxed text-ink/90">{bio}</p>}
+  const CosmeticPicker = ({ kind, title }: { kind: CosmeticKind; title: string }) => {
+    const items = cosmeticsByKind(kind);
+    const selected = kind === "decoration" ? decoOverlay : kind === "frame" ? frame : kind === "profileEffect" ? profileEffect : nameplate;
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <button onClick={() => setSub(null)} className="grid h-9 w-9 place-items-center rounded-lg border border-edge bg-panel-2 text-ink-dim hover:text-ink"><X size={16} /></button>
+          <div><p className="font-display text-lg font-bold text-ink">{title}</p><p className="font-body text-xs text-ink-dim">Escolha, equipe ou compre (assets PNG/VFX).</p></div>
+        </div>
+        <div className="grid gap-5 xl:grid-cols-[420px_minmax(0,1fr)]">
+          <div className="space-y-3">
+            <PreviewCard big />
+            <div className="rounded-xl border border-edge bg-[#1a1a1f] p-4">
+              <p className="font-body text-sm font-semibold text-ink">{cosmeticById(selected)?.name ?? "Nenhum"}</p>
+              <p className="mt-1 font-body text-xs text-ink-dim">{selected ? "Selecionado no seu perfil." : "Usando o padrão."}</p>
             </div>
           </div>
-
-          {bannerUrl && <button type="button" onClick={() => setBannerUrl(null)} className="font-body text-[11px] text-ink-dim hover:text-neon-red">remover banner personalizada (volta pro gradiente)</button>}
-        </div>
-
-        {/* Editor */}
-        <div className="space-y-4">
-          <Section title="Identidade">
-            <div className="space-y-3">
-              <div>
-                <label className="mb-1 block font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Nome de exibiÃ§Ã£o</label>
-                <input className="neon-input w-full rounded-lg px-3 py-2 font-body text-base text-ink" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={24} />
-              </div>
-              <div>
-                <label className="mb-1 block font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Bio</label>
-                <textarea className="neon-input w-full resize-none rounded-lg px-3 py-2 font-body text-base text-ink" rows={3} placeholder="conte algo sobre vocÃªâ€¦" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={140} />
-                <p className="mt-1 text-right font-body text-[10px] text-ink-dim/60">{bio.length}/140</p>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Status personalizado</label>
-                  <input className="neon-input w-full rounded-lg px-3 py-2 font-body text-base text-ink" placeholder="ex: transmitindo, no grindâ€¦" value={customStatus} onChange={(e) => setCustomStatus(e.target.value)} maxLength={40} />
-                </div>
-                <div>
-                  <label className="mb-1 block font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Tags (vÃ­rgula)</label>
-                  <input className="neon-input w-full rounded-lg px-3 py-2 font-body text-base text-ink" placeholder="DEV, MEMES, VIP" value={tags} onChange={(e) => setTags(e.target.value)} />
-                </div>
-              </div>
+          <div>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="font-body text-sm font-bold text-ink">Suas opções / Loja</p>
+              {onOpenStore && <button onClick={() => { onOpenStore(); onClose(); }} className="rounded-lg bg-neon-cyan/15 px-3 py-2 font-body text-xs font-bold text-neon-cyan ring-1 ring-neon-cyan/25 hover:bg-neon-cyan/20">Ir para a Loja</button>}
             </div>
-          </Section>
-
-          <Section title="Status e presenÃ§a">
-            <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-edge bg-black/20 px-3 py-2">
-              <div>
-                <p className="font-body text-xs font-semibold text-ink">PresenÃ§a automÃ¡tica</p>
-                <p className="font-body text-[10px] text-ink-dim">Aberto = online â€¢ segundo plano = ausente â€¢ foco fora = ocupado â€¢ fechou = offline</p>
-              </div>
-              <button type="button" onClick={() => updateSettings({ presenceMode: settings.presenceMode === "manual" ? "auto" : "manual" })} className={`relative h-6 w-11 rounded-full transition-colors ${settings.presenceMode !== "manual" ? "bg-neon-cyan/80" : "bg-edge"}`}>
-                <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${settings.presenceMode !== "manual" ? "left-[22px]" : "left-0.5"}`} />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <button onClick={() => equip(kind, null)} className={`group rounded-2xl border p-3 text-left transition ${!selected ? "border-neon-cyan/60 bg-neon-cyan/5" : "border-edge bg-[#1a1a1f] hover:border-ink-dim/40"}`}>
+                <div className="mb-3 grid aspect-square place-items-center rounded-xl bg-[#111114] text-ink-dim"><X size={28} /></div>
+                <p className="font-body text-sm font-semibold text-ink">Usar padrão</p>
+                <p className="font-body text-[11px] text-ink-dim">Nenhum</p>
               </button>
+              {items.map((item) => {
+                const owned = (me.decorations ?? []).includes(item.id) || item.price === 0;
+                const active = selected === item.id;
+                return (
+                  <button key={item.id} onClick={() => ownOrBuy(item)} className={`group rounded-2xl border p-3 text-left transition ${active ? "border-neon-cyan/60 bg-neon-cyan/5" : "border-edge bg-[#1a1a1f] hover:border-ink-dim/40"}`}>
+                    <div className="relative mb-3 aspect-square overflow-hidden rounded-xl bg-[#111114]">
+                      <img src={item.image} alt={item.name} className="h-full w-full object-contain p-2" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                      {!owned && <span className="absolute right-2 top-2 rounded-md bg-black/70 px-1.5 py-1 font-body text-[10px] font-bold text-neon-amber">{item.price}</span>}
+                      {item.tag && <span className="absolute left-2 top-2 rounded-md bg-neon-cyan/20 px-1.5 py-0.5 font-body text-[9px] font-bold text-neon-cyan">{item.tag}</span>}
+                    </div>
+                    <p className="truncate font-body text-sm font-semibold text-ink">{item.name}</p>
+                    <p className="font-body text-[11px] text-ink-dim">{owned ? (active ? "Equipado" : "Possuído") : `Comprar • ${item.price} coins`}</p>
+                  </button>
+                );
+              })}
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {STATUSES.map((s) => (
-                <button key={s.id} onClick={() => { setStatus(s.id as any); updateSettings({ presenceMode: "manual" }); }} className={`rounded-lg border px-2 py-2 font-body text-[11px] font-semibold transition-all ${status === s.id ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"}`}>
-                  <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: s.color }} />{s.label}
+            {msg && <p className="mt-3 font-body text-xs text-neon-amber">{msg}</p>}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const NameStyleScreen = () => (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <button onClick={() => setSub(null)} className="grid h-9 w-9 place-items-center rounded-lg border border-edge bg-panel-2 text-ink-dim hover:text-ink"><X size={16} /></button>
+        <div><p className="font-display text-lg font-bold text-ink">Estilo do nome exibido</p><p className="font-body text-xs text-ink-dim">Fonte, efeito e cor (preview ao vivo).</p></div>
+      </div>
+      <div className="grid gap-5 xl:grid-cols-[420px_minmax(0,1fr)]">
+        <div className="space-y-4">
+          <PreviewCard big />
+          <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-4">
+            <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Preview em mensagem</p>
+            <div className="flex items-start gap-3 rounded-xl bg-[#111114] p-3">
+              <Avatar user={previewUser} size={40} />
+              <div>
+                <p className={`font-display text-base font-bold ${profileFont ? `pf-font-${profileFont}` : ""}`} style={nameStyle()}>{displayName || me.username}</p>
+                <p className="font-body text-sm text-ink-dim">será que alguém lê isso?</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="space-y-5">
+          <div>
+            <p className="mb-3 font-body text-sm font-bold text-ink">Fonte</p>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+              {NAME_FONTS.map((f) => (
+                <button key={f.id} disabled={f.id !== "default" && !canFont} onClick={() => setProfileFont(f.id === "default" ? null : f.id)} className={`rounded-xl border px-2 py-3 text-center transition ${ (profileFont ?? "default") === f.id ? "border-neon-cyan/60 bg-neon-cyan/10" : "border-edge bg-[#1a1a1f] hover:border-ink-dim/40"} ${f.id !== "default" && !canFont ? "opacity-40" : ""}`}>
+                  <span className={`block text-xl text-ink ${f.id !== "default" ? `pf-font-${f.id}` : ""}`}>Gg</span>
+                  <span className="mt-1 block font-body text-[10px] text-ink-dim">{f.label}</span>
                 </button>
               ))}
             </div>
-            <p className="mt-2 font-body text-[10px] text-ink-dim">{settings.presenceMode === "manual" ? "Modo manual ativo: seu status nÃ£o muda sozinho." : "Modo automÃ¡tico ativo: o status segue sua atividade no app."}</p>
-          </Section>
-
-          <Section title="Tags de servidor">
-            {myTags.length === 0 ? (
-              <p className="rounded-lg border border-edge/60 bg-abyss/30 px-3 py-2 font-body text-[11px] text-ink-dim/60">nenhum servidor com tag â€” impulsione um servidor atÃ© o nÃ­vel 2 pra desbloquear</p>
-            ) : (
-              <div className="space-y-2">
-                <div className="flex flex-wrap gap-1.5">
-                  {myTags.map((s) => {
-                    const equipped = me.activeTag === s.id;
-                    const tc = s.tagColor ?? "#22d3ee";
-                    return (
-                      <button key={s.id} onClick={() => setTagInfo(tagInfo === s.id ? null : s.id)} className={`rounded-md border px-2 py-1 font-mono text-[11px] font-bold tracking-wider transition-all ${equipped ? "border-neon-lime/70 bg-neon-lime/15 text-neon-lime" : tagInfo === s.id ? "border-neon-amber/70 bg-neon-amber/15 text-neon-amber" : "border-edge bg-abyss/50 text-ink-dim hover:border-neon-amber/40 hover:text-ink"}`} style={equipped ? { borderColor: tc, color: tc, background: `${tc}22` } : undefined}>
-                        {s.tagEmoji ? `${s.tagEmoji} ` : ""}[{s.tag}]
-                      </button>
-                    );
-                  })}
-                </div>
-                {tagSrv && (
-                  <div className="rounded-xl border border-neon-amber/30 bg-neon-amber/5 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate font-display text-xs font-bold tracking-wider text-ink uppercase">{tagSrv.name}</p>
-                        <p className="font-body text-[10px] text-ink-dim">{tagSrv.memberIds.length} membros Â· Nv {tagSrv.level ?? 0}</p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button onClick={() => toggleServerTag(tagSrv.id)} className={`rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase transition-all ${me.activeTag === tagSrv.id ? "border border-neon-lime/60 bg-neon-lime/15 text-neon-lime" : "btn-ghost"}`}>
-                          {me.activeTag === tagSrv.id ? "equipada âœ“" : "equipar"}
-                        </button>
-                        {tagLink && (
-                          <button onClick={() => { navigator.clipboard?.writeText(tagLink).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="btn-ghost flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase">
-                            {copied ? <Check size={10} className="text-neon-lime" /> : <Copy size={10} />} {copied ? "copiado" : "copiar convite"}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    {tagLink && <a href={tagLink} target="_blank" rel="noreferrer" className="mt-2 block truncate font-mono text-[10px] text-neon-cyan hover:underline">{tagLink}</a>}
-                  </div>
-                )}
-              </div>
-            )}
-          </Section>
-
-          <Section title="Banner e cores">
-            <div className="space-y-3">
-              <div>
-                <p className="mb-2 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Presets de banner</p>
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                  {Object.entries(BANNERS).map(([key, b]) => (
-                    <button key={key} onClick={() => setBanner(key)} className={`h-10 rounded-lg transition-all ${banner === key ? "ring-2 ring-neon-cyan glow-cyan scale-105" : "opacity-70 hover:opacity-100"}`} style={{ background: b.css }} title={b.label} />
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="mb-2 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Cor de destaque</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {["#e8e8e8","#f87171","#fb923c","#facc15","#4ade80","#22d3ee","#60a5fa","#a78bfa","#f472b6","#f0f0f0"].map((c) => (
-                    <button key={c} type="button" onClick={() => setAccent(c)} className={`h-7 w-7 rounded-full transition-transform ${accent === c ? "scale-110 ring-2 ring-white/70" : "opacity-70 hover:opacity-100"}`} style={{ background: c, boxShadow: `0 0 8px ${c}66` }} title={c} />
-                  ))}
-                </div>
-              </div>
+            {!canFont && <p className="mt-2 font-body text-[11px] text-neon-amber">Fontes especiais: VIP Ouro+.</p>}
+          </div>
+          <div>
+            <p className="mb-3 font-body text-sm font-bold text-ink">Efeitos</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+              {NAME_EFFECTS.map((fx) => (
+                <button key={fx.id} onClick={() => setNameEffect(fx.id)} className={`rounded-xl border px-3 py-4 text-center font-display text-sm font-bold transition ${(nameEffect ?? "solid") === fx.id ? "border-neon-cyan/60 bg-neon-cyan/10" : "border-edge bg-[#1a1a1f] hover:border-ink-dim/40"}`}>
+                  <span style={(() => { const base = nameColor || accent; const st: React.CSSProperties = { color: base }; if (fx.id === "gradient") { st.backgroundImage = `linear-gradient(90deg,${base},#fff)`; st.WebkitBackgroundClip = "text"; st.color = "transparent"; } if (fx.id === "neon") st.textShadow = `0 0 10px ${base}`; if (fx.id === "prism") { st.backgroundImage = "linear-gradient(90deg,#ff5ea8,#ffd36a,#7dffb2,#7dd3ff,#c084fc)"; st.WebkitBackgroundClip = "text"; st.color = "transparent"; } return st; })()}>{fx.label}</span>
+                </button>
+              ))}
             </div>
-          </Section>
-
-          <Section title="Banner">
-            <div className="space-y-3">
-              <div>
-                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">PosiÃ§Ã£o do banner</label>
-                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-                  {["0% 50%","50% 50%","100% 50%","50% 0%","50% 100%"].map((p) => (
-                    <button key={p} type="button" onClick={() => setBannerPos(p)} className={`rounded-lg border px-2 py-1.5 font-body text-[10px] transition-all ${bannerPos === p ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"}`}>{p}</button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Escala do banner ({bannerScale.toFixed(1)}x)</label>
-                <input type="range" min={1} max={2} step={0.1} value={bannerScale} onChange={(e) => setBannerScale(Number(e.target.value))} className="w-full accent-neon-cyan" />
-              </div>
+          </div>
+          <div>
+            <p className="mb-3 font-body text-sm font-bold text-ink">Cor</p>
+            <div className="flex flex-wrap gap-2">
+              {NAME_COLORS.map((c) => (
+                <button key={c.id} onClick={() => setNameColor(c.value)} className={`h-10 w-10 rounded-full border-2 transition ${(nameColor || "") === c.value ? "border-white scale-110" : "border-edge hover:scale-105"}`} style={{ background: c.value || "linear-gradient(135deg,#666,#999)" }} title={c.label} />
+              ))}
+              <label className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border-2 border-edge bg-[#1a1a1f] text-ink-dim hover:text-ink">
+                +
+                <input type="color" value={nameColor || accent} onChange={(e) => setNameColor(e.target.value)} className="hidden" />
+              </label>
             </div>
-          </Section>
-
-          <Section title="DecoraÃ§Ã£o do perfil (assets)">
-            <div className="space-y-3">
-              <p className="font-body text-[11px] text-ink-dim">Efeitos antigos codados foram removidos. Use assets (PNG/GIF/WebM) aqui. Loja/efeitos VFX entram na prÃ³xima etapa.</p>
-              <div>
-                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">DecoraÃ§Ã£o do avatar (asset)</label>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => overlayRef.current?.click()} className="btn-ghost rounded-lg px-2.5 py-1.5 font-display text-[9px] font-bold tracking-widest uppercase">Enviar PNG/GIF</button>
-                  {decoOverlay && <button type="button" onClick={() => setDecoOverlay(null)} className="btn-ghost rounded-lg px-2.5 py-1.5 font-display text-[9px] font-bold tracking-widest uppercase">Remover</button>}
-                </div>
-                <p className="mt-1 font-body text-[10px] text-ink-dim/60">Use PNG/GIF com transparÃªncia (mÃ¡x 500KB). Base pronta para VFX/assets.</p>
-              </div>
-              <div>
-                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Cor do brilho do perfil</label>
-                <div className="flex items-center gap-2">
-                  <input type="color" value={blurColor} onChange={(e) => setBlurColor(e.target.value)} className="h-8 w-12 cursor-pointer rounded-lg border border-edge bg-abyss/60" />
-                  <span className="font-mono text-[11px] text-ink-dim">{blurColor}</span>
-                </div>
-              </div>
-            </div>
-          </Section>
-
-          {(me.gifts?.length ?? 0) > 0 && (
-            <Section title={`Presentes recebidos (${me.gifts!.length})`}>
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                {me.gifts!.slice(-12).reverse().map((g) => {
-                  const def = giftById(g.giftId);
-                  if (!def) return null;
-                  const from = users.find((u) => u.id === g.fromId);
-                  const Icon = def.icon;
-                  const animated = "animated" in def && def.animated;
-                  return (
-                    <div key={g.id} title={`${def.name} de ${from?.displayName ?? "?"}`} className={`flex flex-col items-center gap-1 rounded-lg border border-edge bg-abyss/40 px-1 py-2 ${animated ? "animate-bounce" : ""}`}>
-                      <Icon size={18} style={{ color: def.color }} />
-                      <span className="truncate w-full text-center font-body text-[9px] text-ink-dim">{def.name}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </Section>
-          )}
-
-          <p className="font-body text-[11px] leading-relaxed text-ink-dim/70">VIP, Owner e Dev sÃ£o concedidos pelos painÃ©is admin â€” nÃ£o pode auto-atribuir.</p>
-          <button onClick={save} className="btn-neon w-full rounded-xl py-3 font-display text-xs font-bold tracking-[0.25em] uppercase">Salvar perfil</button>
+          </div>
         </div>
+      </div>
+    </div>
+  );
+
+  if (sub === "nameStyle") return <Modal title="Perfil" onClose={onClose} wide xl><div className="max-h-[78vh] overflow-y-auto pr-1"><NameStyleScreen /></div></Modal>;
+  if (sub === "decoration") return <Modal title="Perfil" onClose={onClose} wide xl><div className="max-h-[78vh] overflow-y-auto pr-1"><CosmeticPicker kind="decoration" title="Mudar decoração de avatar" /></div></Modal>;
+  if (sub === "profileEffect") return <Modal title="Perfil" onClose={onClose} wide xl><div className="max-h-[78vh] overflow-y-auto pr-1"><CosmeticPicker kind="profileEffect" title="Alterar o efeito de perfil" /></div></Modal>;
+  if (sub === "frame") return <Modal title="Perfil" onClose={onClose} wide xl><div className="max-h-[78vh] overflow-y-auto pr-1"><CosmeticPicker kind="frame" title="Alterar moldura de perfil" /></div></Modal>;
+  if (sub === "nameplate") return <Modal title="Perfil" onClose={onClose} wide xl><div className="max-h-[78vh] overflow-y-auto pr-1"><CosmeticPicker kind="nameplate" title="Alterar placa de identificação" /></div></Modal>;
+
+  const Row = ({ title, value, onClick, thumb }: { title: string; value: string; onClick: () => void; thumb?: React.ReactNode }) => (
+    <button onClick={onClick} className={rowCls()}>
+      <div className="flex min-w-0 items-center gap-3">
+        {thumb}
+        <div className="min-w-0">
+          <p className="font-body text-sm font-semibold text-ink">{title}</p>
+          <p className="truncate font-body text-xs text-ink-dim">{value}</p>
+        </div>
+      </div>
+      <ChevronRight size={18} className="shrink-0 text-ink-dim" />
+    </button>
+  );
+
+  return (
+    <Modal title="Perfil" onClose={onClose} wide xl>
+      <div className="max-h-[78vh] overflow-y-auto pr-1">
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <div className="flex gap-2 rounded-xl border border-edge bg-[#111114] p-1">
+            <button onClick={() => setProfileTab("main")} className={`rounded-lg px-4 py-2 font-body text-sm font-semibold ${profileTab === "main" ? "bg-[#2b2d31] text-ink" : "text-ink-dim hover:text-ink"}`}>Perfil principal</button>
+            <button onClick={() => setProfileTab("server")} className={`rounded-lg px-4 py-2 font-body text-sm font-semibold ${profileTab === "server" ? "bg-[#2b2d31] text-ink" : "text-ink-dim hover:text-ink"}`}>Perfis por servidor</button>
+          </div>
+          <button onClick={save} className="rounded-xl bg-neon-cyan/15 px-5 py-2.5 font-display text-[11px] font-bold tracking-widest text-neon-cyan uppercase ring-1 ring-neon-cyan/30 hover:bg-neon-cyan/20">Salvar</button>
+        </div>
+
+        {profileTab === "server" ? (
+          <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-6">
+            <p className="font-display text-lg font-bold text-ink">Perfis por servidor</p>
+            <p className="mt-2 font-body text-sm text-ink-dim">Personaliza??o por servidor (apelido/avatar por servidor) entra na pr?xima etapa. Por enquanto, use o perfil principal e a tag de servidor abaixo.</p>
+          </div>
+        ) : (
+        <div className="grid gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
+          <div className="space-y-3 xl:sticky xl:top-0 xl:self-start">
+            <p className="font-body text-[11px] font-bold tracking-[0.18em] text-ink-dim uppercase">Pré-visualização</p>
+            <PreviewCard big />
+            <div className="rounded-xl border border-edge bg-[#1a1a1f] p-4">
+              <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Presença</p>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <p className="font-body text-xs text-ink-dim">App aberto = online • segundo plano = ausente • mudou de página/foco fora = ocupado • fechou = offline</p>
+                <button type="button" onClick={() => updateSettings({ presenceMode: settings.presenceMode === "manual" ? "auto" : "manual" })} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${settings.presenceMode !== "manual" ? "bg-neon-cyan/80" : "bg-edge"}`}>
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${settings.presenceMode !== "manual" ? "left-[22px]" : "left-0.5"}`} />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {STATUSES.map((s) => (
+                  <button key={s.id} onClick={() => { setStatus(s.id as any); updateSettings({ presenceMode: "manual" }); }} className={`rounded-lg border px-3 py-2 text-left font-body text-xs font-semibold transition ${status === s.id ? "border-neon-cyan/60 bg-neon-cyan/10 text-ink" : "border-edge text-ink-dim hover:text-ink"}`}>
+                    <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />{s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-4">
+              <label className={labelCls()}>Nome exibido</label>
+              <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={32} className={inputCls()} placeholder="Seu nome" />
+            </div>
+
+            <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <label className="font-body text-[12px] font-bold text-ink/90">Estilos de nome exibido</label>
+                <span className="rounded bg-neon-pink/20 px-1.5 py-0.5 font-body text-[9px] font-bold text-neon-pink">NOVO</span>
+              </div>
+              <button onClick={() => setSub("nameStyle")} className={rowCls()}>
+                <div className="flex items-center gap-3">
+                  <span className={`grid h-10 w-10 place-items-center rounded-lg bg-[#111114] font-display text-lg font-bold ${profileFont ? `pf-font-${profileFont}` : ""}`} style={{ color: nameColor || accent }}>Gg</span>
+                  <div>
+                    <p className="font-body text-sm font-semibold text-ink">{(NAME_FONTS.find((f) => f.id === (profileFont ?? "default"))?.label ?? "Padrão")} + {(NAME_EFFECTS.find((f) => f.id === (nameEffect ?? "solid"))?.label ?? "Sólido")}</p>
+                    <p className="font-body text-xs text-ink-dim">Experimente fontes e efeitos no seu nome</p>
+                  </div>
+                </div>
+                <ChevronRight size={18} className="text-ink-dim" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-4">
+              <label className={labelCls()}>Pronomes</label>
+              <input value={pronouns} onChange={(e) => setPronouns(e.target.value)} maxLength={40} className={inputCls()} placeholder="ex.: ele/dele" />
+            </div>
+
+            <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-4">
+              <p className={labelCls()}>Insígnias</p>
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-[#111114] px-3 py-3">
+                {badges.length === 0 && <span className="font-body text-xs text-ink-dim">Sem insígnias ainda.</span>}
+                {badges.map((b) => { const Icon = b.icon; return <span key={b.label} title={b.label} className="grid h-9 w-9 place-items-center rounded-full border border-edge bg-[#1a1a1f]" style={{ color: b.color }}><Icon size={17} /></span>; })}
+                {myAchievements.map((a) => { const Icon = a.icon; return <span key={a.id} title={`${a.label} — ${a.desc}`} className="grid h-9 w-9 place-items-center rounded-full border" style={{ borderColor: `${a.color}66`, background: `${a.color}18`, color: a.color }}><Icon size={17} /></span>; })}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-4">
+              <label className={labelCls()}>Bio</label>
+              <textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={280} rows={4} className={`${inputCls()} resize-none`} placeholder="Fale sobre você" />
+              <p className="mt-2 text-right font-body text-[11px] text-ink-dim">{bio.length}/280</p>
+            </div>
+
+            <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-4">
+              <p className={labelCls()}>Tema de perfil</p>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="rounded-xl border border-edge bg-[#111114] p-3">
+                  <span className="mb-2 block font-body text-xs text-ink-dim">Primárias</span>
+                  <div className="flex items-center gap-3"><input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="h-10 w-14 cursor-pointer rounded border-0 bg-transparent" /><span className="font-mono text-xs text-ink-dim">{accent}</span></div>
+                </label>
+                <label className="rounded-xl border border-edge bg-[#111114] p-3">
+                  <span className="mb-2 block font-body text-xs text-ink-dim">Cor do nome</span>
+                  <div className="flex items-center gap-3"><input type="color" value={nameColor || accent} onChange={(e) => setNameColor(e.target.value)} className="h-10 w-14 cursor-pointer rounded border-0 bg-transparent" /><span className="font-mono text-xs text-ink-dim">{nameColor || "padrão"}</span></div>
+                </label>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <Row title="Decoração de avatar" value={cosmeticById(decoOverlay)?.name ?? "Nenhum"} onClick={() => setSub("decoration")} thumb={<div className="grid h-12 w-12 place-items-center overflow-hidden rounded-full bg-[#111114]">{decoOverlay ? <img src={cosmeticById(decoOverlay)?.image} alt="" className="h-10 w-10 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} /> : <span className="text-ink-dim">◎</span>}</div>} />
+              <Row title="Efeito de perfil" value={cosmeticById(profileEffect)?.name ?? "Nenhum"} onClick={() => setSub("profileEffect")} thumb={<div className="grid h-12 w-12 place-items-center overflow-hidden rounded-lg bg-[#111114]">{profileEffect ? <img src={cosmeticById(profileEffect)?.image} alt="" className="h-10 w-10 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} /> : <span className="text-ink-dim">✦</span>}</div>} />
+              <Row title="Molduras de perfil" value={cosmeticById(frame)?.name ?? "Nenhum"} onClick={() => setSub("frame")} thumb={<div className="grid h-12 w-12 place-items-center overflow-hidden rounded-lg bg-[#111114]">{frame ? <img src={cosmeticById(frame)?.image} alt="" className="h-10 w-10 object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} /> : <span className="text-ink-dim">▢</span>}</div>} />
+              <Row title="Placa de identificação" value={cosmeticById(nameplate)?.name ?? "Nenhum"} onClick={() => setSub("nameplate")} thumb={<div className="grid h-12 w-12 place-items-center overflow-hidden rounded-lg bg-[#111114] text-ink-dim">ID</div>} />
+            </div>
+
+            <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-4">
+              <p className={labelCls()}>Tag do servidor</p>
+              {myTags.length === 0 ? <p className="font-body text-xs text-ink-dim">Nenhum servidor com tag — impulsione um servidor até o nível 2 para desbloquear.</p> : (
+                <div className="space-y-2">
+                  {myTags.map((s) => (
+                    <button key={s.id} onClick={() => toggleServerTag(s.id)} className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left ${me.activeTag === s.id ? "border-neon-cyan/50 bg-neon-cyan/10" : "border-edge bg-[#111114]"}`}>
+                      <span className="font-body text-sm text-ink">{s.name} <span className="text-ink-dim">[{s.tag}]</span></span>
+                      {me.activeTag === s.id && <Check size={16} className="text-neon-cyan" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-4">
+              <p className={labelCls()}>ID do perfil</p>
+              <button onClick={async () => { const link = `${window.location.origin}/add?u=${encodeURIComponent(me.username)}&t=${encodeURIComponent(me.tag ?? "0000")}`; try { await navigator.clipboard.writeText(link); } catch {} setCopiedId(true); setTimeout(() => setCopiedId(false), 1500); }} className="flex items-center gap-2 font-mono text-xs text-ink-dim hover:text-neon-cyan">
+                {publicId(me)} {copiedId ? <Check size={12} className="text-neon-lime" /> : <Link2 size={12} />}
+              </button>
+            </div>
+          </div>
+        </div>
+        )}
       </div>
     </Modal>
   );
 }
-

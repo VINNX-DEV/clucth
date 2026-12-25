@@ -5,7 +5,7 @@ import { useStore, publicId } from "@/lib/store";
 import { levelInfo } from "@/lib/levels";
 import { BANNERS } from "@/lib/banners";
 
-const BANNER_PRESETS = ["void", "chrome", "royal", "ocean", "crimson", "neon", "sunset", "aurora"] as const;
+const BANNER_PRESETS = ["void", "chrome", "ocean", "crimson"] as const;
 const isBannerImage = (v: string) => v.startsWith("data:") || v.startsWith("http") || v.startsWith("/");
 const bannerStyle = (v: string): Record<string, string> =>
   isBannerImage(v)

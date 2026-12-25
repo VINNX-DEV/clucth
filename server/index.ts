@@ -79,7 +79,10 @@ async function loadAll(): Promise<Record<string, any>> {
   return out;
 }
 
-async function saveAll() {
+let saveQueued = false;
+let saving = false;
+
+async function saveAllNow() {
   const s = store.getState() as any;
   if (useSupa) {
     const rows = Object.entries(FILES).map(([file, keys]) => ({
@@ -87,13 +90,27 @@ async function saveAll() {
       data: domainPayload(s, keys),
       updated_at: new Date().toISOString(),
     }));
-    rows.push({ domain: "tokens.json", data: { tokens }, updated_at: new Date().toISOString() });
-    const res = await fetch(`${SUPA_URL}/rest/v1/clutch_state`, {
-      method: "POST",
-      headers: { ...supaHeaders, Prefer: "resolution=merge-duplicates" },
-      body: JSON.stringify(rows),
-    });
-    if (!res.ok) throw new Error(`supabase save HTTP ${res.status}: ${await res.text()}`);
+    rows.push({ domain: "tokens.json", data: { tokens }, updated_at: new Date().toISOString() } as any);
+    for (const row of rows) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 15000);
+      try {
+        const res = await fetch(`${SUPA_URL}/rest/v1/clutch_state?on_conflict=domain`, {
+          method: "POST",
+          headers: { ...supaHeaders, Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify(row),
+          signal: ctrl.signal,
+        });
+        if (!res.ok) {
+          const body = await res.text().catch(() => "");
+          console.error(`[persist] ${row.domain} HTTP ${res.status}: ${body}`);
+        }
+      } catch (e: any) {
+        console.error(`[persist] ${row.domain}`, e?.message ?? e);
+      } finally {
+        clearTimeout(t);
+      }
+    }
     return;
   }
   for (const [file, keys] of Object.entries(FILES)) {
@@ -102,6 +119,19 @@ async function saveAll() {
     } catch (e) {
       console.error(`[persist:${file}]`, e);
     }
+  }
+}
+
+async function saveAll() {
+  if (saving) { saveQueued = true; return; }
+  saving = true;
+  try {
+    do {
+      saveQueued = false;
+      await saveAllNow();
+    } while (saveQueued);
+  } finally {
+    saving = false;
   }
 }
 
@@ -310,6 +340,7 @@ const ACTIONS = new Set([
   "registerCommands", "clearBotCommands",
   "adminSetFlag", "adminSetServerLevel", "adminAdjustImpulse", "adminDeleteServer", "adminDeleteUser",
   "adminGiveVip", "adminGiveCoins", "adminGiveImpulse",
+  "verifyOwnerAccess",
   "markRead", "markNotificationsRead", "clearBoostFx", "toggleServerTag",
   "setRoleBadge", "setRoleEmoji",
   // senha/reset (não precisam de sessão)
@@ -562,6 +593,10 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "deleteAccount":
       return null;
 
+    case "verifyOwnerAccess": {
+      const me = store.getState().users.find((u) => u.id === uid);
+      return me?.isOwner ? null : "Apenas o owner";
+    }
     case "updateProfile":
       return null; // campos sensíveis são filtrados por whitelist no core
 
@@ -741,6 +776,14 @@ app.post("/api/action", (req, res) => {
     }
     actionArgs[0] = hashPassword(String(actionArgs[0]));
     actionArgs.splice(1, 1);
+  }
+
+  if (name === "verifyOwnerAccess" && uid) {
+    const me = (store.getState() as any).users.find((u: any) => u.id === uid);
+    if (!me?.isOwner) return res.status(403).json({ ok: false, error: "Apenas o owner" });
+    const ok = verifyPassword(me.password, String(actionArgs[0] ?? ""));
+    if (!ok) return res.status(401).json({ ok: false, error: "Senha incorreta" });
+    return res.json({ ok: true });
   }
 
   const st = store.getState() as any;

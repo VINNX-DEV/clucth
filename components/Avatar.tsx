@@ -1,5 +1,8 @@
 import type { User } from "@/lib/types";
+import { cosmeticById } from "@/lib/cosmetics";
 import "./effects.css";
+
+const isUrl = (v?: string | null) => !!v && (v.startsWith("http") || v.startsWith("/") || v.startsWith("data:"));
 
 export function Avatar({ user, size = 40 }: { user: User | null | undefined; size?: number }) {
   if (!user) {
@@ -9,16 +12,16 @@ export function Avatar({ user, size = 40 }: { user: User | null | undefined; siz
   const isVideo = !!user.avatar && user.avatar.startsWith("data:video");
   const KNOWN_FRAMES = ["neon", "fogo", "glitch", "ouro", "arcoiris"];
   const frameCls = user.frame && KNOWN_FRAMES.includes(user.frame) ? `av-frame av-frame-${user.frame}` : "";
-  const overlay = user.decoOverlay
-    ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={user.decoOverlay}
-          alt=""
-          className="pointer-events-none absolute inset-0 z-10 h-full w-full object-contain"
-        />
-      )
-    : null;
+  const frameAsset = user.frame && !KNOWN_FRAMES.includes(user.frame) ? (isUrl(user.frame) ? user.frame : cosmeticById(user.frame)?.image) : null;
+  const decoSrc = user.decoOverlay ? (isUrl(user.decoOverlay) ? user.decoOverlay : cosmeticById(user.decoOverlay)?.image) : null;
+  const frameOverlay = frameAsset ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={frameAsset} alt="" className="pointer-events-none absolute -inset-[18%] z-10 h-[136%] w-[136%] max-w-none object-contain" />
+  ) : null;
+  const overlay = decoSrc ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={decoSrc} alt="" className="pointer-events-none absolute -inset-[22%] z-20 h-[144%] w-[144%] max-w-none object-contain" />
+  ) : null;
   if (user.avatar && isVideo) {
     return (
       <div className="relative shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size }}>
@@ -32,6 +35,7 @@ export function Avatar({ user, size = 40 }: { user: User | null | undefined; siz
           style={{ border: `1.5px solid ${ring}88`, boxShadow: `0 0 10px ${ring}55` }}
         />
         {frameCls && <span className={frameCls} />}
+        {frameOverlay}
         {overlay}
         <StatusDot status={user.status} size={size} />
       </div>
@@ -48,6 +52,7 @@ export function Avatar({ user, size = 40 }: { user: User | null | undefined; siz
           style={{ border: `1.5px solid ${ring}88`, boxShadow: `0 0 10px ${ring}55` }}
         />
         {frameCls && <span className={frameCls} />}
+        {frameOverlay}
         {overlay}
         <StatusDot status={user.status} size={size} />
       </div>
@@ -76,6 +81,7 @@ export function Avatar({ user, size = 40 }: { user: User | null | undefined; siz
         {initials}
       </div>
       {frameCls && <span className={frameCls} />}
+      {frameOverlay}
       {overlay}
       <StatusDot status={user.status} size={size} />
     </div>

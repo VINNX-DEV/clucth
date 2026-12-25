@@ -2,11 +2,12 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useStore, publicId } from "@/lib/store";
+import { api } from "@/lib/api";
 import { Modal } from "./Modals";
 import { SERVER_LEVELS, levelInfo } from "@/lib/levels";
 import { Avatar } from "./Avatar";
 import {
-  Activity, Check, ChevronDown, Copy, Crown, Hash, Link2, Mail,
+  Activity, Check, ChevronDown, Copy, Crown, Hash, Link2, Lock, Mail,
   MessageSquare, Search, Server, ShieldCheck, Trash2, Users, Zap,
 } from "lucide-react";
 
@@ -547,7 +548,44 @@ function AdminHub({ onClose, canOwner }: { onClose: () => void; canOwner: boolea
 /* ---------------- exports usadas pelo ChatApp ---------------- */
 
 export function OwnerPanelModal({ onClose }: { onClose: () => void }) {
-  return <AdminHub onClose={onClose} canOwner />;
+  const [pw, setPw] = useState("");
+  const [ok, setOk] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  if (ok) return <AdminHub onClose={onClose} canOwner />;
+
+  return (
+    <Modal title="Acesso Owner" onClose={onClose}>
+      <div className="space-y-4">
+        <div className="flex items-start gap-3 rounded-xl border border-neon-amber/30 bg-neon-amber/5 p-3">
+          <div className="mt-0.5 rounded-lg bg-neon-amber/10 p-2 text-neon-amber"><Lock size={16} /></div>
+          <div>
+            <p className="font-display text-sm font-bold text-ink">Confirma??o de seguran?a</p>
+            <p className="mt-1 font-body text-xs text-ink-dim">Digite sua senha para abrir o painel owner. Isso evita acesso acidental e protege a??es sens?veis.</p>
+          </div>
+        </div>
+        <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Sua senha" className={inputCls} />
+        {err && <p className="font-body text-xs text-neon-red">{err}</p>}
+        <button
+          disabled={loading || !pw}
+          onClick={async () => {
+            setLoading(true); setErr(null);
+            try {
+              const r = await api.action("verifyOwnerAccess", [pw]);
+              if (r.ok) setOk(true);
+              else setErr(r.error ?? "Senha incorreta");
+            } catch (e: any) {
+              setErr(e?.message ?? "Erro ao verificar");
+            } finally { setLoading(false); }
+          }}
+          className="btn-neon w-full rounded-xl py-2.5 font-display text-[11px] font-bold tracking-widest uppercase disabled:opacity-50"
+        >
+          {loading ? "Verificando..." : "Desbloquear painel"}
+        </button>
+      </div>
+    </Modal>
+  );
 }
 
 export function DevPanelModal({ onClose }: { onClose: () => void }) {
