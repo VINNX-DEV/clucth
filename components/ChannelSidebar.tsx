@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import {
-  CalendarDays, Check, ChevronDown, Hash, LayoutList, MapPin, Pencil, Plus, Settings, Trash2, Volume2, VolumeX, X, Zap,
+  CalendarDays, Check, ChevronDown, Hash, LayoutList, MapPin, Megaphone, Pencil, Plus, Radio, Settings, Trash2, Volume2, VolumeX, X, Zap,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { levelInfo } from "@/lib/levels";
@@ -10,8 +10,11 @@ import type { Channel, Server } from "@/lib/types";
 
 const TYPE_META: Record<string, { icon: typeof Hash; color: string; label: string }> = {
   text: { icon: Hash, color: "text-neon-cyan", label: "Canais de texto" },
+  announcement: { icon: Megaphone, color: "text-neon-amber", label: "Avisos" },
   voice: { icon: Volume2, color: "text-neon-purple", label: "Canais de voz" },
+  stage: { icon: Radio, color: "text-neon-lime", label: "Palcos" },
   forum: { icon: LayoutList, color: "text-neon-pink", label: "Fóruns" },
+  media: { icon: LayoutList, color: "text-neon-cyan", label: "Mídia" },
 };
 
 export default function ChannelSidebar({
@@ -83,7 +86,7 @@ export default function ChannelSidebar({
   const renderChannel = (ch: Channel) => {
     const active = ch.id === activeChannelId;
     const muted = (mutedIds[sessionId ?? ""] ?? []).includes(ch.id);
-    const Icon = ch.type === "voice" ? Volume2 : ch.type === "forum" ? LayoutList : Hash;
+    const Icon = TYPE_META[ch.type]?.icon ?? Hash;
     return (
       <div key={ch.id} className="group relative">
         <button
@@ -231,9 +234,21 @@ export default function ChannelSidebar({
                   {cat.name}
                 </button>
                 {canManageChannels && (
-                  <button onClick={() => deleteCategory(server.id, cat.id)} title="Excluir categoria" className="rounded p-0.5 text-ink-dim hover:text-neon-red">
-                    <X size={12} />
-                  </button>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      onClick={() => {
+                        const n = window.prompt("Renomear categoria:", cat.name);
+                        if (n?.trim()) updateCategory(server.id, cat.id, { name: n.trim() });
+                      }}
+                      title="Renomear categoria"
+                      className="rounded p-0.5 text-ink-dim hover:text-neon-cyan"
+                    >
+                      <Pencil size={11} />
+                    </button>
+                    <button onClick={() => deleteCategory(server.id, cat.id)} title="Excluir categoria" className="rounded p-0.5 text-ink-dim hover:text-neon-red">
+                      <X size={12} />
+                    </button>
+                  </div>
                 )}
               </div>
               {!collapsed && <div className="space-y-0.5">{list.map((c) => renderChannel(c))}</div>}
@@ -249,7 +264,7 @@ export default function ChannelSidebar({
                 <span className="font-body text-[10px] font-bold tracking-[0.2em] text-ink-dim/70 uppercase">
                   {meta?.label ?? g.type}
                 </span>
-                {g.type === "text" && canManageChannels && (
+                {canManageChannels && (
                   <button
                     onClick={onCreateChannel}
                     title="Criar canal"

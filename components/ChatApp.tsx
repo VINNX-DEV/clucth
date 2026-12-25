@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore, hasPerm } from "@/lib/store";
-import { api, setToken } from "@/lib/api";
+import { api, setToken, setSessionHint } from "@/lib/api";
 import { refreshFromServer } from "@/lib/sync";
 import { Compass, Plus, Volume2 } from "lucide-react";
 import ServerRail, { useSessionServers } from "./ServerRail";
@@ -175,7 +175,7 @@ export default function ChatApp() {
     }
   };
 
-  const handleCreateChannel = (name: string, type: "text" | "voice" | "forum") => {
+  const handleCreateChannel = (name: string, type: "text" | "voice" | "forum" | "announcement" | "stage") => {
     if (!activeServer) return;
     const id = createChannel(activeServer.id, name, type);
     setActiveChannelId(id);
@@ -184,6 +184,8 @@ export default function ChatApp() {
   const handleLogout = () => {
     void api.logout();
     setToken(null);
+    setSessionHint(null);
+    try { localStorage.removeItem("cc-remember"); } catch {}
     logout();
     router.replace("/auth");
   };

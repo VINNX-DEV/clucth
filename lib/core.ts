@@ -131,7 +131,7 @@ export type State = {
   createGroupDm: (name: string, memberIds: string[]) => string;
 
   // mensagens
-  sendMessage: (channelId: string, content: string, opts?: { replyTo?: string; attachments?: Attachment[] }) => void;
+  sendMessage: (channelId: string, content: string, opts?: { replyTo?: string; attachments?: Attachment[]; embeds?: Message["embeds"]; components?: Message["components"] }) => void;
   editMessage: (id: string, content: string) => void;
   deleteMessage: (id: string) => void;
   toggleReaction: (messageId: string, emoji: string) => void;
@@ -142,6 +142,7 @@ export type State = {
   createServer: (name: string, opts?: { public?: boolean; banner?: string; background?: string; description?: string; logo?: string | null }) => string;
   deleteServer: (id: string) => void;
   updateServer: (id: string, patch: Partial<Server>) => void;
+  transferOwnership: (serverId: string, newOwnerId: string) => string | null;
   joinByCode: (code: string) => string | null;
   joinPublic: (id: string) => void;
   leaveServer: (id: string) => void;
@@ -954,7 +955,9 @@ export function coreCreator(set: any, get: any) {
         /* mensagens */
         sendMessage: (channelId, content, opts) => {
           const { sessionId, dms } = get();
-          if (!sessionId || (!content.trim() && !opts?.attachments?.length)) return;
+          const hasEmbed = !!(opts?.embeds?.length);
+          const hasComponents = !!(opts?.components?.length);
+          if (!sessionId || (!content.trim() && !opts?.attachments?.length && !hasEmbed && !hasComponents)) return;
           // anti-spam: no máximo 6 mensagens a cada 5 segundos por usuário
           const nowTs = Date.now();
           const arr = (spamBuckets.get(sessionId) ?? []).filter((t) => nowTs - t < 5000);
@@ -985,10 +988,36 @@ export function coreCreator(set: any, get: any) {
             }
             if (mod?.blockLinks && /https?:\/\/|www\./i.test(content)) return;
           }
+          const normEmbeds = (opts?.embeds ?? []).slice(0, 10).map((e) => ({
+            title: e.title?.slice(0, 256),
+            description: e.description?.slice(0, 4096),
+            url: e.url?.slice(0, 512),
+            color: e.color?.slice(0, 20),
+            image: e.image?.slice(0, 1024),
+            thumbnail: e.thumbnail?.slice(0, 1024),
+            author: e.author ? { name: e.author.name?.slice(0, 256) ?? "", iconUrl: e.author.iconUrl?.slice(0, 1024), url: e.author.url?.slice(0, 512) } : undefined,
+            footer: e.footer ? { text: e.footer.text?.slice(0, 2048) ?? "", iconUrl: e.footer.iconUrl?.slice(0, 1024) } : undefined,
+            fields: (e.fields ?? []).slice(0, 25).map((f) => ({ name: f.name?.slice(0, 256) ?? "", value: f.value?.slice(0, 1024) ?? "", inline: !!f.inline })),
+            timestamp: typeof e.timestamp === "number" ? e.timestamp : undefined,
+          }));
+          const normComponents = (opts?.components ?? []).slice(0, 5).map((row) => ({
+            type: "action_row" as const,
+            components: (row.components ?? []).slice(0, 5).map((c) => ({
+              type: "button" as const,
+              style: c.style ?? "secondary",
+              label: (c.label ?? "Botão").slice(0, 80),
+              customId: c.customId?.slice(0, 100),
+              url: c.url?.slice(0, 512),
+              emoji: c.emoji?.slice(0, 32),
+              disabled: !!c.disabled,
+            })),
+          }));
           const msg: Message = {
             id: uid(), channelId, authorId: sessionId,
             content: content.trim(), ts: Date.now(),
             replyTo: opts?.replyTo, reactions: [], attachments: opts?.attachments ?? [],
+            ...(normEmbeds.length ? { embeds: normEmbeds } : {}),
+            ...(normComponents.length ? { components: normComponents } : {}),
           };
           // menções: @username e @everyone -> notificação + indicador vermelho/branco
           const st = get();
@@ -1166,7 +1195,7 @@ export function coreCreator(set: any, get: any) {
         updateServer: (id, patch) => {
           const { sessionId } = get();
           // whitelist: impede takeover (ownerId/memberIds/bannedIds/roles não podem vir no patch)
-          const ALLOWED: (keyof Server)[] = ["name", "description", "banner", "background", "logo", "public"];
+          const ALLOWED: (keyof Server)[] = ["name", "description", "banner", "background", "logo", "public", "rules", "welcomeMessage"];
           const safe = Object.fromEntries(
             Object.entries(patch).filter(([k]) => ALLOWED.includes(k as keyof Server))
           ) as Partial<Server>;
@@ -1174,6 +1203,21 @@ export function coreCreator(set: any, get: any) {
             servers: s.servers.map((srv) => (srv.id === id ? { ...srv, ...safe } : srv)),
           }));
           audit(id, sessionId!, "UPDATE_SERVER", `editou o servidor`);
+        },
+
+        transferOwnership: (serverId, newOwnerId) => {
+          const { sessionId, servers, users } = get();
+          const srv = servers.find((s) => s.id === serverId);
+          if (!srv) return "Servidor não encontrado";
+          if (srv.ownerId !== sessionId) return "Apenas o proprietário pode transferir";
+          if (newOwnerId === sessionId) return "Você já é o proprietário";
+          if (!srv.memberIds.includes(newOwnerId)) return "O novo proprietário precisa ser membro do servidor";
+          const target = users.find((u) => u.id === newOwnerId);
+          set((s) => ({
+            servers: s.servers.map((x) => (x.id === serverId ? { ...x, ownerId: newOwnerId } : x)),
+          }));
+          audit(serverId, sessionId!, "TRANSFER_OWNER", `transferiu a propriedade para ${target?.displayName ?? target?.username ?? newOwnerId}`);
+          return null;
         },
 
         joinByCode: (code) => {

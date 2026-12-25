@@ -23,6 +23,109 @@ const fmtFull = (ts: number) =>
 const QUICK_REACT = ["❤️", "😂", "⚡", "🔥", "💯", "👀"];
 const EMPTY_IDS: string[] = [];
 
+function EmbedCard({ embed }: { embed: NonNullable<Message["embeds"]>[number] }) {
+  const color = embed.color || "#58d6ff";
+  return (
+    <div className="mt-2 max-w-lg overflow-hidden rounded-lg border border-edge/70 bg-abyss/50" style={{ borderLeftWidth: 4, borderLeftColor: color }}>
+      <div className="space-y-2 p-3">
+        {embed.author?.name && (
+          <div className="flex items-center gap-2">
+            {embed.author.iconUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={embed.author.iconUrl} alt="" className="h-5 w-5 rounded-full object-cover" />
+            )}
+            {embed.author.url ? (
+              <a href={embed.author.url} target="_blank" rel="noreferrer" className="font-body text-[11px] font-semibold text-ink hover:underline">{embed.author.name}</a>
+            ) : (
+              <span className="font-body text-[11px] font-semibold text-ink">{embed.author.name}</span>
+            )}
+          </div>
+        )}
+        {embed.title && (
+          embed.url ? (
+            <a href={embed.url} target="_blank" rel="noreferrer" className="block font-display text-sm font-bold text-neon-cyan hover:underline">{embed.title}</a>
+          ) : (
+            <p className="font-display text-sm font-bold text-ink">{embed.title}</p>
+          )
+        )}
+        {embed.description && <div className="font-body text-[13px] leading-relaxed text-ink/90"><MessageBody content={embed.description} /></div>}
+        {!!embed.fields?.length && (
+          <div className="grid grid-cols-12 gap-2 pt-1">
+            {embed.fields.map((f, i) => (
+              <div key={i} className={f.inline ? "col-span-4" : "col-span-12"}>
+                <p className="font-display text-[10px] font-bold tracking-wide text-ink-dim uppercase">{f.name}</p>
+                <p className="whitespace-pre-wrap break-words font-body text-[12px] text-ink/90">{f.value}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        {embed.image && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={embed.image} alt="" className="mt-1 max-h-72 w-auto max-w-full rounded-md border border-edge/50 object-cover" />
+        )}
+        {(embed.footer?.text || embed.timestamp) && (
+          <div className="flex items-center gap-2 pt-1 font-body text-[10px] text-ink-dim">
+            {embed.footer?.iconUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={embed.footer.iconUrl} alt="" className="h-4 w-4 rounded-full object-cover" />
+            )}
+            {embed.footer?.text && <span>{embed.footer.text}</span>}
+            {embed.footer?.text && embed.timestamp && <span>•</span>}
+            {embed.timestamp && <span>{fmtFull(embed.timestamp)}</span>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ComponentRows({ rows }: { rows: NonNullable<Message["components"]> }) {
+  const [clicked, setClicked] = useState<string | null>(null);
+  const styleCls = (s?: string) => {
+    switch (s) {
+      case "primary": return "bg-[#5865f2] text-white hover:bg-[#4752c4]";
+      case "success": return "bg-[#248046] text-white hover:bg-[#1a6334]";
+      case "danger": return "bg-[#da373c] text-white hover:bg-[#a12d31]";
+      case "link": return "bg-panel-2 text-neon-cyan border border-edge hover:border-neon-cyan/50";
+      default: return "bg-panel-2 text-ink border border-edge hover:border-ink/30";
+    }
+  };
+  return (
+    <div className="mt-2 space-y-1.5">
+      {rows.map((row, ri) => (
+        <div key={ri} className="flex flex-wrap gap-2">
+          {row.components.map((btn, bi) => {
+            const key = `${ri}-${bi}`;
+            const inner = <span className="flex items-center gap-1.5">{btn.emoji && <span>{btn.emoji}</span>}{btn.label}</span>;
+            const cls = `rounded-md px-3 py-1.5 font-display text-[11px] font-bold tracking-wide transition-colors disabled:opacity-50 ${styleCls(btn.style)}`;
+            if (btn.style === "link" && btn.url) {
+              return <a key={key} href={btn.url} target="_blank" rel="noreferrer" className={cls}>{inner}</a>;
+            }
+            return (
+              <button
+                key={key}
+                disabled={btn.disabled}
+                className={cls}
+                onClick={() => {
+                  if (btn.url) { window.open(btn.url, "_blank", "noopener,noreferrer"); return; }
+                  if (btn.customId) {
+                    navigator.clipboard?.writeText(btn.customId).catch(() => {});
+                    setClicked(key);
+                    setTimeout(() => setClicked(null), 1200);
+                  }
+                }}
+                title={btn.customId ? `custom_id: ${btn.customId}` : undefined}
+              >
+                {inner}{clicked === key ? " ✓" : ""}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function MessageBody({ content }: { content: string }) {
   const customEmojis = useStore((s) => s.customEmojis);
   const emojiRe = /(<:[\w-]+:[\w-]+>|:[\w-]+:)/g;
@@ -538,6 +641,12 @@ export default function ChatPanel({
                     ) : (
                       msg.content && <MessageBody content={msg.content} />
                     )}
+
+                    {/* embeds */}
+                    {!!msg.embeds?.length && msg.embeds.map((em, i) => <EmbedCard key={i} embed={em} />)}
+
+                    {/* componentes v2 */}
+                    {!!msg.components?.length && <ComponentRows rows={msg.components} />}
 
                     {/* anexos */}
                     {msg.attachments.length > 0 && (

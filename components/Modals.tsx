@@ -190,10 +190,10 @@ export function CreateChannelModal({
 }: {
   serverName: string;
   onClose: () => void;
-  onCreate: (name: string, type: "text" | "voice" | "forum") => void;
+  onCreate: (name: string, type: "text" | "voice" | "forum" | "announcement" | "stage") => void;
 }) {
   const [name, setName] = useState("");
-  const [type, setType] = useState<"text" | "voice" | "forum">("text");
+  const [type, setType] = useState<"text" | "voice" | "forum" | "announcement" | "stage">("text");
   return (
     <Modal title={`Novo canal em ${serverName}`} onClose={onClose}>
       <form
@@ -205,11 +205,13 @@ export function CreateChannelModal({
         }}
         className="space-y-4"
       >
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {(
             [
               { id: "text", label: "Texto #" },
+              { id: "announcement", label: "Avisos" },
               { id: "voice", label: "Voz" },
+              { id: "stage", label: "Palco" },
               { id: "forum", label: "Fórum" },
             ] as const
           ).map((t) => (
@@ -652,6 +654,8 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   const banMember = useStore((s) => s.banMember);
   const toggleMemberRole = useStore((s) => s.toggleMemberRole);
   const deleteServer = useStore((s) => s.deleteServer);
+  const leaveServer = useStore((s) => s.leaveServer);
+  const transferOwnership = useStore((s) => s.transferOwnership);
   const setServerTag = useStore((s) => s.setServerTag);
 
   const [tab, setTab] = useState<"geral" | "convites" | "membros" | "cargos" | "moderacao" | "audit" | "perigo">("geral");
@@ -660,6 +664,8 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   const [banner, setBanner] = useState(server.banner);
   const [background, setBackground] = useState<string | undefined>(server.background);
   const [logo, setLogo] = useState<string | null>(server.logo ?? null);
+  const [rules, setRules] = useState(server.rules ?? "");
+  const [welcomeMessage, setWelcomeMessage] = useState(server.welcomeMessage ?? "");
   const logoRef = useRef<HTMLInputElement>(null);
   const [isPublic, setIsPublic] = useState(server.public);
   const [copied, setCopied] = useState<string | null>(null);
@@ -669,6 +675,9 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   const [inviteExpireHours, setInviteExpireHours] = useState("0");
   const [tagColor, setTagColor] = useState(server.tagColor ?? "#22d3ee");
   const [tagEmoji, setTagEmoji] = useState(server.tagEmoji ?? "");
+  const [transferTo, setTransferTo] = useState("");
+  const [transferMsg, setTransferMsg] = useState<string | null>(null);
+  const [confirmDeleteServer, setConfirmDeleteServer] = useState(false);
 
   const onLogoFile = (f?: File) => {
     if (!f || f.size > 1024 * 1024) return;
@@ -688,7 +697,7 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
     { id: "cargos", label: `Cargos (${server.roles.length})` },
     { id: "moderacao", label: "Moderação" },
     { id: "audit", label: "Auditoria" },
-    ...(isOwner ? [{ id: "perigo" as const, label: "Perigo" }] : []),
+    { id: "perigo", label: "Perigo" },
   ];
 
   const memberList = server.memberIds
@@ -705,7 +714,7 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
   };
 
   const save = () => {
-    updateServer(server.id, { name: name.trim() || server.name, description: desc.trim(), banner, background, logo, public: isPublic });
+    updateServer(server.id, { name: name.trim() || server.name, description: desc.trim(), banner, background, logo, public: isPublic, rules: rules.trim(), welcomeMessage: welcomeMessage.trim() });
   };
 
   return (
@@ -734,6 +743,14 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
           <div>
             <label className={labelCls}>Descrição</label>
             <textarea className={`${inputCls} resize-none`} rows={2} value={desc} onChange={(e) => setDesc(e.target.value)} disabled={!isOwner} maxLength={200} />
+          </div>
+          <div>
+            <label className={labelCls}>Mensagem de boas-vindas</label>
+            <textarea className={`${inputCls} resize-none`} rows={2} value={welcomeMessage} onChange={(e) => setWelcomeMessage(e.target.value)} disabled={!isOwner} maxLength={300} placeholder="Ex.: Bem-vindo ao servidor! Leia as regras." />
+          </div>
+          <div>
+            <label className={labelCls}>Regras da comunidade</label>
+            <textarea className={`${inputCls} resize-none`} rows={4} value={rules} onChange={(e) => setRules(e.target.value)} disabled={!isOwner} maxLength={2000} placeholder="Uma regra por linha..." />
           </div>
           <div>
             <label className={labelCls}>Banner do servidor</label>
@@ -1101,20 +1118,77 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
         </div>
       )}
 
-      {tab === "perigo" && isOwner && (
+      {tab === "perigo" && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-neon-red/40 bg-neon-red/5 p-4">
-            <p className="font-display text-xs font-bold tracking-widest text-neon-red uppercase">Zona de perigo</p>
-            <p className="mt-1 font-body text-xs text-ink-dim">
-              Excluir o servidor remove todos os canais, mensagens e convites permanentemente.
-            </p>
-            <button
-              onClick={() => { deleteServer(server.id); onClose(); }}
-              className="mt-3 w-full rounded-xl border border-neon-red/60 py-2.5 font-display text-xs font-bold tracking-widest text-neon-red uppercase transition-colors hover:bg-neon-red/20"
-            >
-              Excluir servidor
-            </button>
-          </div>
+          {!isOwner && (
+            <div className="rounded-xl border border-neon-amber/40 bg-neon-amber/5 p-4">
+              <p className="font-display text-xs font-bold tracking-widest text-neon-amber uppercase">Sair do servidor</p>
+              <p className="mt-1 font-body text-xs text-ink-dim">Você deixará de ver canais e mensagens deste servidor.</p>
+              <button
+                onClick={() => { leaveServer(server.id); onClose(); }}
+                className="mt-3 w-full rounded-xl border border-neon-amber/60 py-2.5 font-display text-xs font-bold tracking-widest text-neon-amber uppercase transition-colors hover:bg-neon-amber/20"
+              >
+                Sair do servidor
+              </button>
+            </div>
+          )}
+
+          {isOwner && (
+            <>
+              <div className="rounded-xl border border-neon-amber/40 bg-neon-amber/5 p-4 space-y-2">
+                <p className="font-display text-xs font-bold tracking-widest text-neon-amber uppercase">Transferir propriedade</p>
+                <p className="font-body text-xs text-ink-dim">Transfira o servidor para outro membro. Essa ação exige cuidado.</p>
+                <select className={inputCls} value={transferTo} onChange={(e) => { setTransferTo(e.target.value); setTransferMsg(null); }}>
+                  <option value="">Selecione um membro…</option>
+                  {memberList.filter((u) => u.id !== server.ownerId).map((u) => (
+                    <option key={u.id} value={u.id}>{u.displayName} (@{u.username})</option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => {
+                    if (!transferTo) { setTransferMsg("Selecione um membro."); return; }
+                    const err = transferOwnership(server.id, transferTo);
+                    setTransferMsg(err ?? "Propriedade transferida.");
+                    if (!err) setTransferTo("");
+                  }}
+                  className="btn-ghost w-full rounded-xl py-2.5 font-display text-[10px] font-bold tracking-widest uppercase"
+                >
+                  Confirmar transferência
+                </button>
+                {transferMsg && <p className={`font-body text-xs ${transferMsg.includes("transferida") ? "text-neon-lime" : "text-neon-red"}`}>{transferMsg}</p>}
+              </div>
+
+              <div className="rounded-xl border border-neon-red/40 bg-neon-red/5 p-4">
+                <p className="font-display text-xs font-bold tracking-widest text-neon-red uppercase">Excluir servidor</p>
+                <p className="mt-1 font-body text-xs text-ink-dim">
+                  Excluir o servidor remove todos os canais, mensagens e convites permanentemente.
+                </p>
+                {!confirmDeleteServer ? (
+                  <button
+                    onClick={() => setConfirmDeleteServer(true)}
+                    className="mt-3 w-full rounded-xl border border-neon-red/60 py-2.5 font-display text-xs font-bold tracking-widest text-neon-red uppercase transition-colors hover:bg-neon-red/20"
+                  >
+                    Excluir servidor
+                  </button>
+                ) : (
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      onClick={() => { deleteServer(server.id); onClose(); }}
+                      className="flex-1 rounded-xl bg-neon-red/80 py-2.5 font-display text-[10px] font-bold tracking-widest text-white uppercase"
+                    >
+                      Confirmar exclusão
+                    </button>
+                    <button
+                      onClick={() => setConfirmDeleteServer(false)}
+                      className="flex-1 rounded-xl border border-edge py-2.5 font-display text-[10px] font-bold tracking-widest text-ink-dim uppercase"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
       )}
         </div>

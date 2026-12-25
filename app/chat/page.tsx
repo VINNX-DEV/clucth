@@ -24,6 +24,8 @@ export default function ChatPage() {
         await refreshFromServer();
         if (cancelled) return;
         if (useStore.getState().sessionId) return;
+        // falha de rede/offline: mantém token e não derruba a sessão
+        if (getToken()) return;
       }
       if (!cancelled) router.replace("/auth");
     })();

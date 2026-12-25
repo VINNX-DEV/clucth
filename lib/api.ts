@@ -4,19 +4,25 @@
 
 const TOKEN_KEY = "cc-token";
 const SESSION_TOKEN_KEY = "cc-token-session";
+const SESSION_HINT_KEY = "cc-session-id";
+const SESSION_HINT_SESSION_KEY = "cc-session-id-session";
+
+const safeGet = (s: Storage, k: string) => { try { return s.getItem(k); } catch { return null; } };
+const safeSet = (s: Storage, k: string, v: string) => { try { s.setItem(k, v); } catch {} };
+const safeDel = (s: Storage, k: string) => { try { s.removeItem(k); } catch {} };
 
 const store = (key: string, t: string | null) => {
-  if (t) localStorage.setItem(key, t);
-  else localStorage.removeItem(key);
+  if (t) safeSet(localStorage, key, t);
+  else safeDel(localStorage, key);
 };
 const sessionStore = (key: string, t: string | null) => {
-  if (t) sessionStorage.setItem(key, t);
-  else sessionStorage.removeItem(key);
+  if (t) safeSet(sessionStorage, key, t);
+  else safeDel(sessionStorage, key);
 };
 
 export const getToken = () => {
   if (typeof window === "undefined") return null;
-  return sessionStorage.getItem(SESSION_TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY);
+  return safeGet(sessionStorage, SESSION_TOKEN_KEY) ?? safeGet(localStorage, TOKEN_KEY);
 };
 
 /** remember=true -> localStorage (persiste entre sessões); false -> sessionStorage (só esta aba) */
@@ -34,6 +40,32 @@ export const setToken = (t: string | null, remember = true) => {
     sessionStore(SESSION_TOKEN_KEY, t);
     store(TOKEN_KEY, null);
   }
+};
+
+export const getSessionHint = () => {
+  if (typeof window === "undefined") return null;
+  return safeGet(sessionStorage, SESSION_HINT_SESSION_KEY) ?? safeGet(localStorage, SESSION_HINT_KEY);
+};
+
+export const setSessionHint = (id: string | null, remember = true) => {
+  if (typeof window === "undefined") return;
+  if (!id) {
+    store(SESSION_HINT_KEY, null);
+    sessionStore(SESSION_HINT_SESSION_KEY, null);
+    return;
+  }
+  if (remember) {
+    store(SESSION_HINT_KEY, id);
+    sessionStore(SESSION_HINT_SESSION_KEY, null);
+  } else {
+    sessionStore(SESSION_HINT_SESSION_KEY, id);
+    store(SESSION_HINT_KEY, null);
+  }
+};
+
+export const isRemembered = () => {
+  if (typeof window === "undefined") return true;
+  return safeGet(localStorage, TOKEN_KEY) !== null;
 };
 
 async function req<T = any>(path: string, init?: RequestInit): Promise<T> {

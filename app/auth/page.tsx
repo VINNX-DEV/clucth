@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
-import { api, setToken } from "@/lib/api";
+import { api, setToken, setSessionHint } from "@/lib/api";
 import { refreshFromServer } from "@/lib/sync";
 import Logo from "@/components/Logo";
 import Bg3D from "@/components/Bg3D";
@@ -109,8 +109,9 @@ export default function AuthPage() {
             setLoading(false);
             return;
           }
-          localStorage.setItem("cc-remember", remember ? "1" : "0");
+          try { localStorage.setItem("cc-remember", remember ? "1" : "0"); } catch {}
           setToken(loginRes.token, remember);
+          setSessionHint(loginRes.user.id, remember);
           await refreshFromServer();
           finishLogin(loginRes.user.id);
           return;
@@ -135,8 +136,9 @@ export default function AuthPage() {
         }
         // Then log in with the new credentials to get token + session
         const loginRes: any = await api.login("Blackzx", ownerPassword);
-        localStorage.setItem("cc-remember", remember ? "1" : "0");
+        try { localStorage.setItem("cc-remember", remember ? "1" : "0"); } catch {}
         setToken(loginRes.token, remember);
+        setSessionHint(loginRes.user.id, remember);
         await refreshFromServer();
         finishLogin(loginRes.user.id);
         return;
@@ -173,8 +175,9 @@ export default function AuthPage() {
         return;
       }
 
-      localStorage.setItem("cc-remember", remember ? "1" : "0");
+      try { localStorage.setItem("cc-remember", remember ? "1" : "0"); } catch {}
       setToken(res.token, remember);
+      setSessionHint(res.user.id, remember);
       await refreshFromServer();
       finishLogin(res.user.id);
     } catch (err) {

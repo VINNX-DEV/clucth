@@ -203,6 +203,35 @@ export type Poll = {
   options: { id: string; text: string; votes: string[] }[];
 };
 
+export type EmbedField = { name: string; value: string; inline?: boolean };
+export type MessageEmbed = {
+  title?: string;
+  description?: string;
+  url?: string;
+  color?: string; // hex
+  image?: string;
+  thumbnail?: string;
+  author?: { name: string; iconUrl?: string; url?: string };
+  footer?: { text: string; iconUrl?: string };
+  fields?: EmbedField[];
+  timestamp?: number;
+};
+
+export type MessageButton = {
+  type: "button";
+  style?: "primary" | "secondary" | "success" | "danger" | "link";
+  label: string;
+  customId?: string;
+  url?: string;
+  emoji?: string;
+  disabled?: boolean;
+};
+
+export type MessageComponentRow = {
+  type: "action_row";
+  components: MessageButton[];
+};
+
 export type Message = {
   id: string;
   channelId: string; // channel.id ou dm.id
@@ -218,6 +247,8 @@ export type Message = {
   readBy?: string[]; // ids de quem já leu (read receipts)
   poll?: Poll; // enquete
   forwardedFrom?: string; // id da mensagem original encaminhada
+  embeds?: MessageEmbed[];
+  components?: MessageComponentRow[];
 };
 
 export type Punishment = {
