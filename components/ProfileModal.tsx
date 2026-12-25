@@ -240,12 +240,16 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
                 </button>
               </div>
 
-              {badges.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5">
+              {(badges.length > 0 || myAchievements.length > 0) && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                   {badges.map((b) => { const Icon = b.icon; return (
-                    <span key={b.label} className="flex items-center gap-1 rounded-md border border-edge bg-abyss/60 px-1.5 py-0.5">
-                      <Icon size={11} style={{ color: b.color }} />
-                      <span className="font-body text-[9px] font-bold tracking-widest text-ink-dim uppercase">{b.label}</span>
+                    <span key={b.label} title={b.label} className="grid h-8 w-8 place-items-center rounded-full border border-edge bg-abyss/70" style={{ color: b.color }}>
+                      <Icon size={14} />
+                    </span>
+                  ); })}
+                  {myAchievements.map((a) => { const Icon = a.icon; return (
+                    <span key={a.id} title={`${a.label} — ${a.desc}`} className="grid h-8 w-8 place-items-center rounded-full border" style={{ borderColor: `${a.color}66`, background: `${a.color}18`, color: a.color }}>
+                      <Icon size={14} />
                     </span>
                   ); })}
                 </div>
@@ -258,16 +262,6 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
 
               {customStatus.trim() && <p className="mt-3 rounded-lg border border-edge bg-abyss/50 px-3 py-2 font-body text-xs text-ink-dim italic">“{customStatus}”</p>}
               {bio.trim() && <p className="mt-3 whitespace-pre-wrap font-body text-sm leading-relaxed text-ink/90">{bio}</p>}
-
-              {myAchievements.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {myAchievements.map((a) => { const Icon = a.icon; return (
-                    <span key={a.id} title={`${a.label} — ${a.desc}`} className="flex h-8 w-8 items-center justify-center rounded-full border" style={{ borderColor: `${a.color}66`, background: `${a.color}18`, color: a.color }}>
-                      <Icon size={14} />
-                    </span>
-                  ); })}
-                </div>
-              )}
             </div>
           </div>
 
