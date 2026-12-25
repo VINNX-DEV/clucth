@@ -20,7 +20,7 @@ const fmt = (ts: number) =>
 const fmtFull = (ts: number) =>
   new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-const QUICK_REACT = ["❤️", "😂", "⚡", "🔥", "💯", "👀"];
+const QUICK_REACT = ["❤️","😂","😮","🔥","💯","👀"];
 const EMPTY_IDS: string[] = [];
 
 function EmbedCard({ embed }: { embed: NonNullable<Message["embeds"]>[number] }) {
@@ -169,6 +169,7 @@ export default function ChatPanel({
   const toggleMute = useStore((s) => s.toggleMute);
   const mutedIds = useStore((s) => s.mutedIds);
   const blockedIds = useStore((s) => s.blockedIds);
+  const botCommands = useStore((s) => (s as any).botCommands ?? []);
   const myBlocked = blockedIds[sessionId ?? ""] ?? EMPTY_IDS;
 
   const [draft, setDraft] = useState("");
@@ -191,6 +192,7 @@ export default function ChatPanel({
   const servers = useStore((s) => s.servers);
   const [mentionQ, setMentionQ] = useState<string | null>(null);
   const [mentionIdx, setMentionIdx] = useState(0);
+  const [slashIdx, setSlashIdx] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -221,6 +223,20 @@ export default function ChatPanel({
     setMentionQ(null);
     setMentionIdx(0);
   };
+
+  const slashMode = draft.startsWith("/") && !draft.slice(1).includes(" ");
+  const slashQuery = slashMode ? draft.slice(1).toLowerCase() : "";
+  const slashCandidates = useMemo(() => {
+    if (!slashMode) return [];
+    return (botCommands as any[])
+      .filter((c) => String(c.name ?? "").toLowerCase().includes(slashQuery))
+      .slice(0, 8)
+      .map((c) => {
+        const bot = users.find((u) => u.id === c.botId);
+        return { ...c, botName: bot?.displayName ?? bot?.username ?? "Bot", botAvatar: bot?.avatar ?? null, botColor: bot?.color ?? "#8b5cf6" };
+      });
+  }, [slashMode, slashQuery, botCommands, users]);
+  const pickSlash = (name: string) => { setDraft(`/${name} `); setSlashIdx(0); };
 
   // topo do cargo (cor + figurinha) para exibir ao lado do nome — nível 3 libera figurinha
   const roleOf = (userId: string) => {
@@ -528,7 +544,13 @@ export default function ChatPanel({
         ) : (
           <div className="space-y-1">
             {displayList.map((msg, i) => {
-              const author = msg.system ? null : users.find((u) => u.id === msg.authorId);
+              const author = msg.system
+                ? null
+                : users.find((u) => u.id === msg.authorId) ?? ({
+                    id: msg.authorId, username: "deleted", displayName: "Usuário removido",
+                    color: "#888888", accent: "#888888", status: "offline", banner: "void",
+                    tag: "0000", tags: [], email: "", createdAt: 0, avatar: null, bio: "", customStatus: "", vip: false,
+                  } as any);
               const prev = displayList[i - 1];
               const grouped =
                 prev && !msg.system && !prev.system && prev.authorId === msg.authorId && msg.ts - prev.ts < 300000;
@@ -734,56 +756,37 @@ export default function ChatPanel({
                     )}
                   </div>
 
-                  {/* ações hover */}
+                  {/* ações hover (HUD) */}
                   {hoverId === msg.id && editingId !== msg.id && (
-                    <div className="absolute -top-3 right-4 z-10 flex items-center gap-0.5 rounded-lg border border-edge bg-panel-2 p-1 shadow-lg">
+                    <div className="absolute -top-4 right-2 z-20 flex items-center gap-0.5 rounded-xl border border-edge/80 bg-panel/95 px-1.5 py-1 shadow-[0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur">
                       {QUICK_REACT.map((e) => (
                         <button
                           key={e}
                           onClick={() => toggleReaction(msg.id, e)}
-                          className="rounded p-1 text-sm transition-transform hover:scale-125 hover:bg-panel"
+                          className="grid h-7 w-7 place-items-center rounded-lg text-[15px] transition-all hover:scale-110 hover:bg-white/10"
+                          title={`Reagir ${e}`}
                         >
                           {e}
                         </button>
                       ))}
-                      <button
-                        onClick={() => setReactFor(reactFor === msg.id ? null : msg.id)}
-                        className="rounded p-1 text-ink-dim hover:bg-panel hover:text-ink"
-                        title="Mais emojis"
-                      >
-                        <SmilePlus size={14} />
+                      <span className="mx-1 h-5 w-px bg-edge/80" />
+                      <button onClick={() => setReactFor(reactFor === msg.id ? null : msg.id)} className="grid h-7 w-7 place-items-center rounded-lg text-ink-dim transition-colors hover:bg-white/10 hover:text-ink" title="Mais reações">
+                        <SmilePlus size={15} />
                       </button>
-                      <span className="mx-0.5 h-4 w-px bg-edge" />
-                      <button
-                        onClick={() => { setReplyTo(msg); setDraft(""); }}
-                        className="rounded p-1 text-ink-dim hover:bg-panel hover:text-neon-cyan"
-                        title="Responder"
-                      >
-                        <Reply size={14} />
+                      <button onClick={() => { setReplyTo(msg); setDraft(""); }} className="grid h-7 w-7 place-items-center rounded-lg text-ink-dim transition-colors hover:bg-white/10 hover:text-neon-cyan" title="Responder">
+                        <Reply size={15} />
                       </button>
                       {mine && (
-                        <button
-                          onClick={() => { setEditingId(msg.id); setEditDraft(msg.content); }}
-                          className="rounded p-1 text-ink-dim hover:bg-panel hover:text-neon-lime"
-                          title="Editar"
-                        >
-                          <Pencil size={14} />
+                        <button onClick={() => { setEditingId(msg.id); setEditDraft(msg.content); }} className="grid h-7 w-7 place-items-center rounded-lg text-ink-dim transition-colors hover:bg-white/10 hover:text-neon-lime" title="Editar">
+                          <Pencil size={15} />
                         </button>
                       )}
-                      <button
-                        onClick={() => togglePin(msg.id)}
-                        className={`rounded p-1 transition-colors ${msg.pinned ? "text-neon-amber" : "text-ink-dim hover:bg-panel hover:text-neon-amber"}`}
-                        title={msg.pinned ? "Desafixar" : "Fixar"}
-                      >
-                        <Pin size={14} />
+                      <button onClick={() => togglePin(msg.id)} className={`grid h-7 w-7 place-items-center rounded-lg transition-colors hover:bg-white/10 ${msg.pinned ? "text-neon-amber" : "text-ink-dim hover:text-neon-amber"}`} title={msg.pinned ? "Desafixar" : "Fixar"}>
+                        <Pin size={15} />
                       </button>
                       {canDelete && (
-                        <button
-                          onClick={() => deleteMessage(msg.id)}
-                          className="rounded p-1 text-ink-dim hover:bg-panel hover:text-neon-red"
-                          title="Excluir"
-                        >
-                          <Trash2 size={14} />
+                        <button onClick={() => deleteMessage(msg.id)} className="grid h-7 w-7 place-items-center rounded-lg text-ink-dim transition-colors hover:bg-white/10 hover:text-neon-red" title="Excluir">
+                          <Trash2 size={15} />
                         </button>
                       )}
                     </div>
@@ -843,8 +846,19 @@ export default function ChatPanel({
               const m = /@([\w.-]*)$/.exec(v);
               setMentionQ(m ? m[1] : null);
               setMentionIdx(0);
+              setSlashIdx(0);
             }}
             onKeyDown={(e) => {
+              if (slashMode && slashCandidates.length) {
+                if (e.key === "ArrowDown") { e.preventDefault(); setSlashIdx((i) => (i + 1) % slashCandidates.length); return; }
+                if (e.key === "ArrowUp") { e.preventDefault(); setSlashIdx((i) => (i - 1 + slashCandidates.length) % slashCandidates.length); return; }
+                if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+                  e.preventDefault();
+                  pickSlash(slashCandidates[slashIdx]?.name ?? slashCandidates[0].name);
+                  return;
+                }
+                if (e.key === "Escape") { setDraft(""); return; }
+              }
               if (mentionQ !== null && mentionCandidates.length) {
                 if (e.key === "ArrowDown") { e.preventDefault(); setMentionIdx((i) => (i + 1) % mentionCandidates.length); return; }
                 if (e.key === "ArrowUp") { e.preventDefault(); setMentionIdx((i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length); return; }
@@ -860,6 +874,35 @@ export default function ChatPanel({
             placeholder={dmInfo ? `Mensagem para ${dmInfo.title}` : `Mensagem para #${channel.name}`}
             className="w-full bg-transparent font-body text-[15px] text-ink placeholder:text-ink-dim/50 focus:outline-none"
           />
+          {slashMode && slashCandidates.length > 0 && (
+            <div className="glass absolute bottom-12 left-0 z-50 w-[min(420px,calc(100vw-2rem))] rounded-xl p-1.5">
+              <p className="px-2 py-1 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Comandos</p>
+              {slashCandidates.map((c: any, i: number) => (
+                <button
+                  key={c.id}
+                  onMouseDown={(e) => { e.preventDefault(); pickSlash(c.name); }}
+                  className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors ${i === slashIdx ? "bg-neon-cyan/15" : "hover:bg-panel-2"}`}
+                >
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-edge bg-panel-2">
+                    {c.botAvatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={c.botAvatar} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="font-display text-[10px] font-bold text-neon-purple">/</span>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-display text-sm font-bold text-neon-cyan">/{c.name}</span>
+                      {c.usage && <span className="truncate font-body text-[10px] text-ink-dim/60">{c.usage}</span>}
+                    </div>
+                    {c.description && <p className="truncate font-body text-[11px] text-ink-dim">{c.description}</p>}
+                  </div>
+                  <span className="shrink-0 font-body text-[10px] text-ink-dim/60">{c.botName}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {mentionQ !== null && mentionCandidates.length > 0 && (
             <div className="glass absolute bottom-12 left-0 z-50 w-64 rounded-xl p-1.5">
               <p className="px-2 py-1 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Membros</p>

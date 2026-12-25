@@ -4,6 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useStore, publicId } from "@/lib/store";
 import { levelInfo } from "@/lib/levels";
 import { BANNERS } from "@/lib/banners";
+
+const BANNER_PRESETS = ["void", "chrome", "royal", "ocean", "crimson", "neon", "sunset", "aurora"] as const;
+const isBannerImage = (v: string) => v.startsWith("data:") || v.startsWith("http") || v.startsWith("/");
+const bannerStyle = (v: string): Record<string, string> =>
+  isBannerImage(v)
+    ? { backgroundImage: `url(${v})`, backgroundSize: "cover", backgroundPosition: "center" }
+    : { background: BANNERS[v]?.css ?? BANNERS.void.css };
 import {
   THEMES, applyTheme, getTheme, canUseTheme, allThemes, themeById,
   getCustomThemes, saveCustomThemes, applyDensity, getDensity, sanitizeTheme,
@@ -129,18 +136,35 @@ export function CreateServerModal({
 
         <div>
           <label className={labelCls}>Banner</label>
-          <div className="grid grid-cols-6 gap-2">
-            {Object.entries(BANNERS).map(([key, b]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setBanner(key)}
-                className={`h-10 rounded-lg transition-all ${banner === key ? "ring-2 ring-neon-cyan scale-[1.04]" : "opacity-70 hover:opacity-100"}`}
-                style={{ background: b.css }}
-                title={b.label}
-              />
-            ))}
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+            {BANNER_PRESETS.map((key) => {
+              const b = BANNERS[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setBanner(key)}
+                  className={`h-10 rounded-lg transition-all ${banner === key ? "ring-2 ring-neon-cyan scale-[1.04]" : "opacity-70 hover:opacity-100"}`}
+                  style={{ background: b.css }}
+                  title={b.label}
+                />
+              );
+            })}
           </div>
+          <div className="mt-2 flex items-center gap-2">
+            <label className="btn-ghost cursor-pointer rounded-lg px-3 py-1.5 font-display text-[9px] font-bold tracking-widest uppercase">
+              Banner personalizado
+              <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                const r = new FileReader();
+                r.onload = () => { if (typeof r.result === "string") setBanner(r.result); };
+                r.readAsDataURL(f);
+              }} />
+            </label>
+            {isBannerImage(banner) && <button type="button" onClick={() => setBanner("void")} className="font-body text-[10px] text-neon-red hover:underline">remover imagem</button>}
+          </div>
+          {isBannerImage(banner) && <div className="mt-2 h-16 overflow-hidden rounded-lg border border-edge" style={bannerStyle(banner) as any} />}
         </div>
 
         <div>
@@ -461,7 +485,7 @@ export function DiscoverModal({ onClose }: { onClose: () => void }) {
           <div className="grid gap-2 sm:grid-cols-2">
             {discoverable.map((s) => (
               <div key={s.id} className="glass overflow-hidden rounded-xl">
-                <div className="h-14" style={{ background: BANNERS[s.banner]?.css ?? BANNERS.void.css }} />
+                <div className="h-14" style={bannerStyle(s.banner) as any} />
                 <div className="flex items-center gap-3 p-3 pt-0">
                 <span className="-mt-4 flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-panel bg-panel-2 font-display text-lg">
                   {s.logo ? (
@@ -754,18 +778,35 @@ export function ServerSettingsModal({ server, onClose }: { server: Server; onClo
           </div>
           <div>
             <label className={labelCls}>Banner do servidor</label>
-            <div className="grid grid-cols-6 gap-2">
-              {Object.entries(BANNERS).map(([key, b]) => (
-                <button
-                  key={key}
-                  onClick={() => isOwner && setBanner(key)}
-                  disabled={!isOwner}
-                  className={`h-10 rounded-lg transition-all ${banner === key ? "ring-2 ring-neon-cyan scale-[1.04]" : "opacity-70 hover:opacity-100"} ${!isOwner ? "cursor-not-allowed" : ""}`}
-                  style={{ background: b.css }}
-                  title={b.label}
-                />
-              ))}
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+              {BANNER_PRESETS.map((key) => {
+                const b = BANNERS[key];
+                return (
+                  <button
+                    key={key}
+                    onClick={() => isOwner && setBanner(key)}
+                    disabled={!isOwner}
+                    className={`h-10 rounded-lg transition-all ${banner === key ? "ring-2 ring-neon-cyan scale-[1.04]" : "opacity-70 hover:opacity-100"} ${!isOwner ? "cursor-not-allowed" : ""}`}
+                    style={{ background: b.css }}
+                    title={b.label}
+                  />
+                );
+              })}
             </div>
+            <div className="mt-2 flex items-center gap-2">
+              <label className={`btn-ghost rounded-lg px-3 py-1.5 font-display text-[9px] font-bold tracking-widest uppercase ${isOwner ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}>
+                Banner personalizado
+                <input type="file" accept="image/*" className="hidden" disabled={!isOwner} onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  const r = new FileReader();
+                  r.onload = () => { if (typeof r.result === "string") setBanner(r.result); };
+                  r.readAsDataURL(f);
+                }} />
+              </label>
+              {isOwner && isBannerImage(banner) && <button type="button" onClick={() => setBanner("void")} className="font-body text-[10px] text-neon-red hover:underline">remover imagem</button>}
+            </div>
+            {isBannerImage(banner) && <div className="mt-2 h-16 overflow-hidden rounded-lg border border-edge" style={bannerStyle(banner) as any} />}
           </div>
           <div>
             <label className={labelCls}>Fundo do chat</label>

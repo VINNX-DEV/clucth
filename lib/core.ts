@@ -2,6 +2,7 @@
 import type {
   Attachment,
   AuditEntry,
+  BotCommand,
   Channel,
   CustomEmoji,
   DmChannel,
@@ -83,6 +84,7 @@ export type State = {
   friendRequests: FriendRequest[];
   blockedIds: Record<string, string[]>; // userId -> blockedIds
   customEmojis: CustomEmoji[];
+  botCommands: BotCommand[];
   settings: UserSettings;
   mutedIds: Record<string, string[]>; // userId -> channelIds silenciados
   pendingResets: Record<string, { token: string; expires: number }>; // userId -> reset
@@ -168,6 +170,8 @@ export type State = {
   toggleEventGoing: (serverId: string, eventId: string) => void;
   addEmoji: (name: string, url: string, serverId?: string) => string | null;
   deleteEmoji: (id: string) => void;
+  registerCommands: (botId: string, commands: { name: string; description: string; usage?: string }[]) => string | null;
+  clearBotCommands: (botId: string) => void;
   adminSetFlag: (targetId: string, flag: "isOwner" | "isDev" | "isAdmin" | "vip", value: boolean) => string | null;
   boostServer: (serverId: string) => string | null;
   setServerTag: (serverId: string, tag: string, color?: string, emoji?: string) => string | null;
@@ -175,6 +179,7 @@ export type State = {
   adminSetServerLevel: (serverId: string, level: number) => string | null;
   adminAdjustImpulse: (serverId: string, delta: number) => string | null;
   adminDeleteServer: (serverId: string) => string | null;
+  adminDeleteUser: (targetId: string) => string | null;
   adminGiveVip: (targetId: string, tier: VipTier, days: number) => string | null;
   adminGiveCoins: (targetId: string, amount: number) => string | null;
   adminGiveImpulse: (targetId: string, amount: number) => string | null;
@@ -397,7 +402,7 @@ export function coreCreator(set: any, get: any) {
         hydrated: false,
         users: [], servers: [], channels: [], dms: [], messages: {},
         sessionId: null, friends: {}, friendRequests: [], blockedIds: {},
-        customEmojis: [], mutedIds: {}, pendingResets: {},
+        customEmojis: [], botCommands: [], mutedIds: {}, pendingResets: {},
         notifications: [], unread: {}, boostFx: null, voicePresence: {},
         setVoicePresence: (channelId, members) => set((s) => ({ voicePresence: { ...s.voicePresence, [channelId]: members } })),
         setVoicePresenceAll: (rooms) => set({ voicePresence: rooms }),
@@ -1548,6 +1553,35 @@ export function coreCreator(set: any, get: any) {
           set((s) => ({ customEmojis: s.customEmojis.filter((e) => e.id !== id) }));
         },
 
+        registerCommands: (botId, commands) => {
+          const me = get().users.find((u) => u.id === get().sessionId);
+          const bot = get().users.find((u) => u.id === botId);
+          if (!bot || !bot.isBot) return "bot não encontrado";
+          if (!me?.isOwner && !me?.isDev && bot.ownerId !== me?.id) return "sem permissão";
+          const clean = (commands ?? [])
+            .filter((c) => c && c.name)
+            .map((c) => ({
+              id: uid(),
+              botId,
+              name: String(c.name).toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32),
+              description: String(c.description ?? "").slice(0, 100),
+              usage: c.usage ? String(c.usage).slice(0, 100) : undefined,
+            }))
+            .filter((c) => c.name.length > 0)
+            .slice(0, 50);
+          set((s) => ({
+            botCommands: [
+              ...(s.botCommands ?? []).filter((x) => x.botId !== botId),
+              ...clean,
+            ],
+          }));
+          return null;
+        },
+
+        clearBotCommands: (botId) => {
+          set((s) => ({ botCommands: (s.botCommands ?? []).filter((c) => c.botId !== botId) }));
+        },
+
         /* boost de servidor — estilo Nitro: gasta impulse pessoal, sobe nível do server */
         boostServer: (serverId) => {
           const { sessionId, users, servers } = get();
@@ -1686,6 +1720,40 @@ export function coreCreator(set: any, get: any) {
             servers: s.servers.filter((x) => x.id !== serverId),
             channels: s.channels.filter((c) => c.serverId !== serverId),
             messages: Object.fromEntries(Object.entries(s.messages).filter(([k]) => !chIds.has(k))),
+          }));
+          return null;
+        },
+
+        adminDeleteUser: (targetId) => {
+          const me = get().users.find((u) => u.id === get().sessionId);
+          if (!me?.isOwner) return "apenas o owner pode fazer isso";
+          const target = get().users.find((u) => u.id === targetId);
+          if (!target) return "usuário não encontrado";
+          if (target.isOwner) return "não é possível apagar a conta owner";
+          if (targetId === me.id) return "use a exclusão de conta normal";
+
+          const ownedOnly = get().servers.filter((s) => s.ownerId === targetId && s.memberIds.length <= 1).map((s) => s.id);
+          const ownedChannels = new Set(get().channels.filter((c) => ownedOnly.includes(c.serverId)).map((c) => c.id));
+          set((s) => ({
+            users: s.users.filter((u) => u.id !== targetId),
+            servers: s.servers
+              .filter((srv) => !ownedOnly.includes(srv.id))
+              .map((srv) => {
+                const memberIds = srv.memberIds.filter((id) => id !== targetId);
+                const ownerId = srv.ownerId === targetId ? (memberIds[0] ?? srv.ownerId) : srv.ownerId;
+                const memberRoles = Object.fromEntries(Object.entries(srv.memberRoles ?? {}).filter(([k]) => k !== targetId));
+                return { ...srv, ownerId, memberIds, bannedIds: srv.bannedIds.filter((id) => id !== targetId), memberRoles };
+              }),
+            channels: s.channels.filter((c) => !ownedChannels.has(c.id)),
+            dms: s.dms
+              .filter((d) => !d.memberIds.includes(targetId) || d.memberIds.length > 2)
+              .map((d) => ({ ...d, memberIds: d.memberIds.filter((id) => id !== targetId) })),
+            messages: Object.fromEntries(Object.entries(s.messages).filter(([k]) => !ownedChannels.has(k))),
+            friendRequests: (s.friendRequests ?? []).filter((r) => r.fromId !== targetId && r.toId !== targetId),
+            friends: Object.fromEntries(Object.entries(s.friends ?? {}).map(([k, v]) => [k, (v ?? []).filter((id) => id !== targetId)])),
+            blockedIds: Object.fromEntries(Object.entries(s.blockedIds ?? {}).map(([k, v]) => [k, (v ?? []).filter((id) => id !== targetId)])),
+            mutedIds: Object.fromEntries(Object.entries(s.mutedIds ?? {}).map(([k, v]) => [k, (v ?? []).filter((id) => id !== targetId)])),
+            notifications: (s.notifications ?? []).filter((n) => n.userId !== targetId),
           }));
           return null;
         },

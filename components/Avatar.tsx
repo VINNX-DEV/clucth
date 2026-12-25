@@ -1,7 +1,10 @@
 import type { User } from "@/lib/types";
 import "./effects.css";
 
-export function Avatar({ user, size = 40 }: { user: User; size?: number }) {
+export function Avatar({ user, size = 40 }: { user: User | null | undefined; size?: number }) {
+  if (!user) {
+    return <div className="shrink-0 rounded-full border border-edge bg-panel-2" style={{ width: size, height: size }} />;
+  }
   const ring = user.accent ?? user.color;
   const isVideo = !!user.avatar && user.avatar.startsWith("data:video");
   const KNOWN_FRAMES = ["neon", "fogo", "glitch", "ouro", "arcoiris"];

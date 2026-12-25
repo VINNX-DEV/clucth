@@ -307,7 +307,8 @@ const ACTIONS = new Set([
   "updateProfile", "updateSettings", "changePassword", "deleteAccount",
   "buyItem", "claimDailyCoins",
   "addEmoji", "deleteEmoji", "logAudit",
-  "adminSetFlag", "adminSetServerLevel", "adminAdjustImpulse", "adminDeleteServer",
+  "registerCommands", "clearBotCommands",
+  "adminSetFlag", "adminSetServerLevel", "adminAdjustImpulse", "adminDeleteServer", "adminDeleteUser",
   "adminGiveVip", "adminGiveCoins", "adminGiveImpulse",
   "markRead", "markNotificationsRead", "clearBoostFx", "toggleServerTag",
   "setRoleBadge", "setRoleEmoji",
@@ -484,6 +485,7 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "adminSetServerLevel":
     case "adminAdjustImpulse":
     case "adminDeleteServer":
+    case "adminDeleteUser":
     case "adminGiveVip":
     case "adminGiveCoins":
     case "adminGiveImpulse": // checagens isOwner/isDev ficam na action
@@ -521,6 +523,27 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
       }
       const u = me();
       return u?.isOwner || u?.isDev ? null : deny;
+    }
+
+    /* ---------- comandos de bot ---------- */
+    case "registerCommands": {
+      const bot = s.users.find((u: any) => u.id === args[0]);
+      if (!bot?.isBot) return deny;
+      const u = me();
+      if (u?.isOwner || u?.isDev) return null;
+      // dono do bot (criador) pode registrar
+      if (bot.ownerId && bot.ownerId === uid) return null;
+      // ou o próprio bot autenticado
+      if (uid === bot.id) return null;
+      return deny;
+    }
+    case "clearBotCommands": {
+      const bot = s.users.find((u: any) => u.id === args[0]);
+      const u = me();
+      if (u?.isOwner || u?.isDev) return null;
+      if (bot?.ownerId && bot.ownerId === uid) return null;
+      if (uid === args[0]) return null;
+      return deny;
     }
 
     /* ---------- amigos / dms / perfil / conta ---------- */
@@ -709,10 +732,15 @@ app.post("/api/action", (req, res) => {
     actionArgs[1] = hashPassword(String(actionArgs[1]));
   }
   if (name === "createOwnerAccount") {
+    const setupSecret = process.env.OWNER_SETUP_SECRET;
+    if (!setupSecret || String(actionArgs[1] ?? "") !== setupSecret) {
+      return res.status(403).json({ ok: false, error: "Configuração de owner desativada" });
+    }
     if (String(actionArgs[0] ?? "").length < 4) {
       return res.json({ ok: false, error: "Senha muito curta (mín. 4 caracteres)" });
     }
     actionArgs[0] = hashPassword(String(actionArgs[0]));
+    actionArgs.splice(1, 1);
   }
 
   const st = store.getState() as any;

@@ -273,6 +273,51 @@ curl -X POST https://SEU-DOMINIO/api/action \\
   }'`,
 };
 
+const AI_PROMPT = (langLabel: string, code: string) => `Você é um desenvolvedor especialista em bots. Crie um bot básico para a plataforma Clutch (estilo Discord) usando ${langLabel}.
+
+## Objetivo
+- Conectar na API do Clutch com token de bot
+- Registrar comandos slash do bot
+- Ler o estado para descobrir IDs de canais
+- Enviar uma mensagem com embed e botões (componentes v2)
+- Responder ao comando /ping com um embed
+
+## API Clutch (base)
+- Base URL: https://SEU-DOMINIO
+- Auth: Authorization: Bearer TOKEN_DO_BOT
+- GET /api/state -> retorna { users, servers, channels, dms, messages, botCommands, ... }
+- POST /api/action -> body { "name": "<action>", "args": [ ... ] }
+
+## Actions permitidas para bot
+- sendMessage(channelId, content, opts?)
+  opts: { replyTo?, embeds?, components? }
+- editMessage(messageId, content)
+- deleteMessage(messageId)
+- toggleReaction(messageId, emoji)
+- registerCommands(botId, commands[])
+  commands: [{ name: "ping", description: "Responde com pong", usage: "/ping" }]
+
+## Formato embed/componentes v2
+embeds: [{ title, description, color, footer:{text}, fields:[{name,value,inline}], image, thumbnail, timestamp }]
+components: [{ type:"action_row", components:[
+  { type:"button", style:"primary"|"secondary"|"success"|"danger"|"link", label:"...", customId:"...", url:"..." }
+]}]
+
+## Regras
+- Não exponha o token no front-end.
+- Use apenas actions permitidas para bot.
+- Inclua tratamento de erro (401/403/429).
+- Código completo, pronto para rodar.
+
+## Exemplo base (${langLabel})
+${code}
+
+Agora gere o projeto/código completo do bot com:
+1) comando /ping (responde embed "Pong")
+2) comando /ticket (envia embed com botão)
+3) registro dos comandos via registerCommands
+4) instruções de como rodar`;
+
 const ENDPOINTS: { method: string; path: string; auth: string; desc: string }[] = [
   { method: "POST", path: "/api/bots", auth: "Usuário", desc: "Cria um bot. Body: { name }. Retorna { bot, token } (token só aparece aqui)." },
   { method: "GET", path: "/api/bots", auth: "Usuário", desc: "Lista seus bots e os servidores de cada um." },
@@ -477,6 +522,15 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
                   <p className="font-body text-[11px] text-ink-dim">Troque <code className="font-mono text-neon-cyan">SEU-DOMINIO</code>, <code className="font-mono text-neon-cyan">TOKEN_DO_BOT</code> e <code className="font-mono text-neon-cyan">ID_DO_CANAL</code>.</p>
                   <CopyBtn text={QUICKSTART[lang]} label="copiar código" />
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-neon-lime/25 bg-neon-lime/5 p-4">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-display text-[10px] font-bold tracking-widest text-neon-lime uppercase">Prompt pronto para IA (criar bot + slash commands + embeds)</p>
+                  <CopyBtn text={AI_PROMPT(LANGS.find((l) => l.id === lang)?.label ?? lang, QUICKSTART[lang])} label="copiar prompt" />
+                </div>
+                <p className="mb-2 font-body text-[11px] text-ink-dim">Copie e cole esse prompt no ChatGPT/Claude/Cursor para gerar um bot básico na linguagem selecionada, já com comandos slash e embeds.</p>
+                <pre className="max-h-56 overflow-auto rounded-lg bg-black/60 p-3 font-mono text-[10px] leading-relaxed text-ink-dim">{AI_PROMPT(LANGS.find((l) => l.id === lang)?.label ?? lang, QUICKSTART[lang])}</pre>
               </div>
 
               {showFullDocs && (

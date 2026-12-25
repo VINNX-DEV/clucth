@@ -281,4 +281,13 @@ export type UserSettings = {
   voiceSound?: string; // som personalizado da chamada (default, neon, bell, retro, none)
   devMode?: boolean;
   layout?: "default" | "compact";
+  presenceMode?: "auto" | "manual";
+};
+
+export type BotCommand = {
+  id: string;
+  botId: string;
+  name: string;        // ex: ticket
+  description: string; // curta
+  usage?: string;      // ex: /ticket [motivo]
 };

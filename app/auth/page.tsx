@@ -95,7 +95,7 @@ export default function AuthPage() {
       }
 
       if (mode === "2fa") {
-        // 2FA de login (qualquer usuário com 2FA ativo, ou owner no primeiro acesso)
+        // 2FA de login (conta com 2FA ativo)
         if (twofaLogin) {
           const v = await api.action("verifyTwofaCode", [username, twofaCode]);
           if (!v.ok) {
@@ -116,46 +116,8 @@ export default function AuthPage() {
           finishLogin(loginRes.user.id);
           return;
         }
-        const expectedCode = "ENZO00";
-        if (twofaCode !== expectedCode) {
-          setError("Código 2FA inválido");
-          setLoading(false);
-          return;
-        }
-        if (!ownerPassword || ownerPassword.length < 4) {
-          setError("Senha muito curta (mín. 4 caracteres)");
-          setLoading(false);
-          return;
-        }
-        // Create owner account via action (no auth needed)
-        const createRes = await api.action("createOwnerAccount", [ownerPassword]);
-        if (!createRes.ok) {
-          setError(createRes.error ?? "Falha ao criar conta de dono");
-          setLoading(false);
-          return;
-        }
-        // Then log in with the new credentials to get token + session
-        const loginRes: any = await api.login("Blackzx", ownerPassword);
-        try { localStorage.setItem("cc-remember", remember ? "1" : "0"); } catch {}
-        setToken(loginRes.token, remember);
-        setSessionHint(loginRes.user.id, remember);
-        await refreshFromServer();
-        finishLogin(loginRes.user.id);
-        return;
-      }
-
-      // Check for developer/developer to trigger 2FA (só funciona se não houver owner)
-      if (mode === "login" && username === "blackzx" && password === "developer") {
-        const s = useStore.getState();
-        const alreadyOwner = s.users.some((u: any) => u.isOwner);
-        if (alreadyOwner) {
-          setError("Credenciais inválidas");
-          setLoading(false);
-          return;
-        }
-        setMode("2fa");
-        setTwofaCode("");
-        setError(null);
+        setError("Sessão 2FA inválida. Faça login novamente.");
+        setMode("login");
         setLoading(false);
         return;
       }
@@ -329,9 +291,7 @@ export default function AuthPage() {
                   </button>
                   <div className="rounded-xl border border-neon-cyan/30 bg-neon-cyan/5 p-4 text-center">
                     <div className="font-mono text-lg text-neon-cyan">[AUTENTICAÇÃO 2FA]</div>
-                    <p className="mt-2 font-body text-sm text-ink">
-                      {twofaLogin ? "Digite o código 2FA da sua conta" : "Digite o código de acesso para criar a conta de dono"}
-                    </p>
+                    <p className="mt-2 font-body text-sm text-ink">Digite o código 2FA da sua conta</p>
                   </div>
                   <div>
                     <label className={labelCls}>Código</label>
@@ -346,41 +306,25 @@ export default function AuthPage() {
                       maxLength={10}
                     />
                   </div>
-                  {!twofaLogin && (
-                    <div>
-                      <label className={labelCls}>Senha da conta de dono</label>
-                      <input
-                        type="password"
-                        className={inputCls}
-                        placeholder="Mínimo 4 caracteres"
-                        value={ownerPassword}
-                        onChange={(e) => setOwnerPassword(e.target.value)}
-                        required
-                        minLength={4}
-                      />
-                    </div>
-                  )}
-                  {twofaLogin && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const mail = window.prompt("Digite o Gmail cadastrado na conta para recuperar o 2FA:");
-                        if (!mail) return;
-                        const r = await api.action("requestTwofaReset", [mail]);
-                        const raw = (r.result as any)?.link;
-                        const link = raw && raw.startsWith("/") ? `${window.location.origin}${raw}` : raw;
-                        if (link) {
-                          setError(null);
-                          window.prompt("Link de recuperação (válido por 30 min) — copie e abra:", link);
-                        } else {
-                          setError("Se o e-mail existir, o link de recuperação foi gerado.");
-                        }
-                      }}
-                      className="btn-ghost w-full rounded-xl py-2 font-display text-[10px] font-bold tracking-widest uppercase"
-                    >
-                      Recuperar
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const mail = window.prompt("Digite o Gmail cadastrado na conta para recuperar o 2FA:");
+                      if (!mail) return;
+                      const r = await api.action("requestTwofaReset", [mail]);
+                      const raw = (r.result as any)?.link;
+                      const link = raw && raw.startsWith("/") ? `${window.location.origin}${raw}` : raw;
+                      if (link) {
+                        setError(null);
+                        window.prompt("Link de recuperação (válido por 30 min) — copie e abra:", link);
+                      } else {
+                        setError("Se o e-mail existir, o link de recuperação foi gerado.");
+                      }
+                    }}
+                    className="btn-ghost w-full rounded-xl py-2 font-display text-[10px] font-bold tracking-widest uppercase"
+                  >
+                    Recuperar
+                  </button>
                 </div>
               ) : (
                 <>
@@ -469,7 +413,7 @@ export default function AuthPage() {
                 type="submit"
                 className="btn-neon w-full rounded-xl py-3 font-display text-sm font-bold tracking-[0.25em] uppercase"
               >
-                {mode === "login" ? "Conectar" : mode === "register" ? "Criar conta" : mode === "2fa" ? (twofaLogin ? "Verificar" : "Criar conta de dono") : "Enviar link de recuperação"}
+                {mode === "login" ? "Conectar" : mode === "register" ? "Criar conta" : mode === "2fa" ? "Verificar" : "Enviar link de recuperação"}
               </button>
             </form>
           </>

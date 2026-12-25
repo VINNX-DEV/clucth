@@ -33,6 +33,7 @@ import {
 } from "./Modals";
 import { LogoFull } from "./Logo";
 import type { Channel } from "@/lib/types";
+import { usePresence } from "@/lib/usePresence";
 
 type ModalKind =
   | "server" | "channel" | "settings" | "user"
@@ -40,6 +41,7 @@ type ModalKind =
 
 export default function ChatApp() {
   const router = useRouter();
+  usePresence();
   const users = useStore((s) => s.users);
   const channels = useStore((s) => s.channels);
   const dms = useStore((s) => s.dms);

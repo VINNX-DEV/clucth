@@ -39,6 +39,7 @@ function AdminHub({ onClose, canOwner }: { onClose: () => void; canOwner: boolea
   const adminSetServerLevel = useStore((s) => s.adminSetServerLevel);
   const adminAdjustImpulse = useStore((s) => s.adminAdjustImpulse);
   const adminDeleteServer = useStore((s) => s.adminDeleteServer);
+  const adminDeleteUser = useStore((s) => s.adminDeleteUser);
   const adminGiveVip = useStore((s) => s.adminGiveVip);
   const adminGiveCoins = useStore((s) => s.adminGiveCoins);
   const adminGiveImpulse = useStore((s) => s.adminGiveImpulse);
@@ -318,6 +319,19 @@ function AdminHub({ onClose, canOwner }: { onClose: () => void; canOwner: boolea
                         {copied === `fl-${u.id}` ? <Check size={10} /> : <Copy size={10} />}
                         link de amigo
                       </button>
+                      {canOwner && !u.isOwner && (
+                        <button
+                          onClick={() => {
+                            if (!confirm(`Apagar a conta de ${u.displayName} (@${u.username})? Essa ação remove o usuário do sistema.`)) return;
+                            const err = adminDeleteUser(u.id);
+                            if (err) alert(err);
+                          }}
+                          className="flex items-center gap-1 rounded-lg border border-neon-red/40 px-2 py-1 font-display text-[9px] font-bold tracking-widest text-neon-red uppercase transition-colors hover:bg-neon-red/10"
+                          title="Apagar conta"
+                        >
+                          <Trash2 size={10} /> apagar conta
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
