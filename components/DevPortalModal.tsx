@@ -1,10 +1,10 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { useStore, publicId } from "@/lib/store";
 import { api } from "@/lib/api";
 import { refreshFromServer } from "@/lib/sync";
-import { Bot, BookOpen, ChevronDown, Code2, Copy, KeyRound, Plus, RefreshCw, Terminal, Trash2 } from "lucide-react";
+import { Bot, BookOpen, Code2, Copy, KeyRound, Plus, RefreshCw, Terminal, Trash2 } from "lucide-react";
 import { Modal } from "./Modals";
 
 const inputCls = "neon-input w-full rounded-lg px-4 py-2.5 font-body text-base text-ink";
@@ -55,7 +55,7 @@ async function main() {
   }).then(r => r.json());
   const channelId = state.channels[0].id; // pegue o canal desejado
 
-  await api("sendMessage", [channelId, "Olá! Sou um bot 🤖", {
+  await api("sendMessage", [channelId, "OlÃ¡! Sou um bot ðŸ¤–", {
     embeds: [{
       title: "Bem-vindo!",
       description: "Mensagem enviada pela **API de bots** do Clutch.",
@@ -92,8 +92,8 @@ def action(name, args=None):
 state = requests.get(f"{BASE}/api/state", headers=H).json()
 channel_id = state["channels"][0]["id"]
 
-# enviar embed + botão
-action("sendMessage", [channel_id, "Olá! Sou um bot 🤖", {
+# enviar embed + botÃ£o
+action("sendMessage", [channel_id, "OlÃ¡! Sou um bot ðŸ¤–", {
     "embeds": [{
         "title": "Bem-vindo!",
         "description": "Mensagem enviada pela **API de bots** do Clutch.",
@@ -127,7 +127,7 @@ public class Bot {
   }
 
   public static void main(String[] args) throws Exception {
-    String body = "{\\"name\\":\\"sendMessage\\",\\"args\\":[\\"ID_DO_CANAL\\",\\"Olá! Sou um bot 🤖\\",{\\"embeds\\":[{\\"title\\":\\"Bem-vindo!\\",\\"description\\":\\"Enviado pela API do Clutch\\",\\"color\\":\\"#58d6ff\\"}],\\"components\\":[{\\"type\\":\\"action_row\\",\\"components\\":[{\\"type\\":\\"button\\",\\"style\\":\\"primary\\",\\"label\\":\\"Confirmar\\",\\"customId\\":\\"confirmar\\"}]}]}]}";
+    String body = "{\\"name\\":\\"sendMessage\\",\\"args\\":[\\"ID_DO_CANAL\\",\\"OlÃ¡! Sou um bot ðŸ¤–\\",{\\"embeds\\":[{\\"title\\":\\"Bem-vindo!\\",\\"description\\":\\"Enviado pela API do Clutch\\",\\"color\\":\\"#58d6ff\\"}],\\"components\\":[{\\"type\\":\\"action_row\\",\\"components\\":[{\\"type\\":\\"button\\",\\"style\\":\\"primary\\",\\"label\\":\\"Confirmar\\",\\"customId\\":\\"confirmar\\"}]}]}]}";
     System.out.println(post("/api/action", body));
   }
 }`,
@@ -147,8 +147,8 @@ async Task<string> Action(string name, string argsJson) {
   return await res.Content.ReadAsStringAsync();
 }
 
-// enviar embed + botão
-var args = "[\\"ID_DO_CANAL\\",\\"Olá! Sou um bot 🤖\\",{\\"embeds\\":[{\\"title\\":\\"Bem-vindo!\\",\\"description\\":\\"Enviado pela API do Clutch\\",\\"color\\":\\"#58d6ff\\"}],\\"components\\":[{\\"type\\":\\"action_row\\",\\"components\\":[{\\"type\\":\\"button\\",\\"style\\":\\"success\\",\\"label\\":\\"OK\\",\\"customId\\":\\"ok\\"}]}]}]";
+// enviar embed + botÃ£o
+var args = "[\\"ID_DO_CANAL\\",\\"OlÃ¡! Sou um bot ðŸ¤–\\",{\\"embeds\\":[{\\"title\\":\\"Bem-vindo!\\",\\"description\\":\\"Enviado pela API do Clutch\\",\\"color\\":\\"#58d6ff\\"}],\\"components\\":[{\\"type\\":\\"action_row\\",\\"components\\":[{\\"type\\":\\"button\\",\\"style\\":\\"success\\",\\"label\\":\\"OK\\",\\"customId\\":\\"ok\\"}]}]}]";
 Console.WriteLine(await Action("sendMessage", args));`,
   go: `package main
 
@@ -174,7 +174,7 @@ func action(body string) {
 }
 
 func main() {
-  body := ` + "`" + `{"name":"sendMessage","args":["ID_DO_CANAL","Olá! Sou um bot 🤖",{"embeds":[{"title":"Bem-vindo!","description":"Enviado pela API do Clutch","color":"#58d6ff"}],"components":[{"type":"action_row","components":[{"type":"button","style":"primary","label":"Confirmar","customId":"confirmar"}]}]}]}` + "`" + `
+  body := ` + "`" + `{"name":"sendMessage","args":["ID_DO_CANAL","OlÃ¡! Sou um bot ðŸ¤–",{"embeds":[{"title":"Bem-vindo!","description":"Enviado pela API do Clutch","color":"#58d6ff"}],"components":[{"type":"action_row","components":[{"type":"button","style":"primary","label":"Confirmar","customId":"confirmar"}]}]}]}` + "`" + `
   action(body)
 }`,
   php: `<?php
@@ -195,7 +195,7 @@ function action($name, $args) {
   return json_decode($res, true);
 }
 
-$result = action("sendMessage", ["ID_DO_CANAL", "Olá! Sou um bot 🤖", [
+$result = action("sendMessage", ["ID_DO_CANAL", "OlÃ¡! Sou um bot ðŸ¤–", [
   "embeds" => [[
     "title" => "Bem-vindo!",
     "description" => "Enviado pela **API de bots** do Clutch.",
@@ -226,7 +226,7 @@ def action(name, args)
   JSON.parse(res.body)
 end
 
-puts action("sendMessage", ["ID_DO_CANAL", "Olá! Sou um bot 🤖", {
+puts action("sendMessage", ["ID_DO_CANAL", "OlÃ¡! Sou um bot ðŸ¤–", {
   "embeds" => [{
     "title" => "Bem-vindo!",
     "description" => "Enviado pela **API de bots** do Clutch.",
@@ -245,7 +245,7 @@ puts action("sendMessage", ["ID_DO_CANAL", "Olá! Sou um bot 🤖", {
 curl -s https://SEU-DOMINIO/api/state \\
   -H "Authorization: Bearer TOKEN_DO_BOT"
 
-# 2) Enviar mensagem com embed + botões (Componentes V2)
+# 2) Enviar mensagem com embed + botÃµes (Componentes V2)
 curl -X POST https://SEU-DOMINIO/api/action \\
   -H "Authorization: Bearer TOKEN_DO_BOT" \\
   -H "Content-Type: application/json" \\
@@ -253,7 +253,7 @@ curl -X POST https://SEU-DOMINIO/api/action \\
     "name": "sendMessage",
     "args": [
       "ID_DO_CANAL",
-      "Olá! Sou um bot 🤖",
+      "OlÃ¡! Sou um bot ðŸ¤–",
       {
         "embeds": [{
           "title": "Bem-vindo!",
@@ -273,13 +273,13 @@ curl -X POST https://SEU-DOMINIO/api/action \\
   }'`,
 };
 
-const AI_PROMPT = (langLabel: string, code: string) => `Você é um desenvolvedor especialista em bots. Crie um bot básico para a plataforma Clutch (estilo Discord) usando ${langLabel}.
+const AI_PROMPT = (langLabel: string, code: string) => `VocÃª Ã© um desenvolvedor especialista em bots. Crie um bot bÃ¡sico para a plataforma Clutch (estilo Discord) usando ${langLabel}.
 
 ## Objetivo
 - Conectar na API do Clutch com token de bot
 - Registrar comandos slash do bot
 - Ler o estado para descobrir IDs de canais
-- Enviar uma mensagem com embed e botões (componentes v2)
+- Enviar uma mensagem com embed e botÃµes (componentes v2)
 - Responder ao comando /ping com um embed
 
 ## API Clutch (base)
@@ -304,36 +304,36 @@ components: [{ type:"action_row", components:[
 ]}]
 
 ## Regras
-- Não exponha o token no front-end.
+- NÃ£o exponha o token no front-end.
 - Use apenas actions permitidas para bot.
 - Inclua tratamento de erro (401/403/429).
-- Código completo, pronto para rodar.
+- CÃ³digo completo, pronto para rodar.
 
 ## Exemplo base (${langLabel})
 ${code}
 
-Agora gere o projeto/código completo do bot com:
+Agora gere o projeto/cÃ³digo completo do bot com:
 1) comando /ping (responde embed "Pong")
-2) comando /ticket (envia embed com botão)
+2) comando /ticket (envia embed com botÃ£o)
 3) registro dos comandos via registerCommands
-4) instruções de como rodar`;
+4) instruÃ§Ãµes de como rodar`;
 
 const ENDPOINTS: { method: string; path: string; auth: string; desc: string }[] = [
-  { method: "POST", path: "/api/bots", auth: "Usuário", desc: "Cria um bot. Body: { name }. Retorna { bot, token } (token só aparece aqui)." },
-  { method: "GET", path: "/api/bots", auth: "Usuário", desc: "Lista seus bots e os servidores de cada um." },
-  { method: "POST", path: "/api/bots/:id/token", auth: "Usuário", desc: "Revoga tokens antigos e gera um novo. Retorna { token }." },
-  { method: "POST", path: "/api/bots/:id/servers", auth: "Usuário", desc: "Adiciona o bot a um servidor. Body: { serverId }." },
-  { method: "DELETE", path: "/api/bots/:id/servers/:sid", auth: "Usuário", desc: "Remove o bot do servidor." },
-  { method: "DELETE", path: "/api/bots/:id", auth: "Usuário", desc: "Exclui o bot permanentemente." },
-  { method: "GET", path: "/api/state", auth: "Usuário/Bot", desc: "Estado completo (usuários, servidores, canais, mensagens...). Use para descobrir IDs." },
-  { method: "POST", path: "/api/action", auth: "Usuário/Bot", desc: "Executa uma ação. Body: { name, args }. Bot só pode usar ações permitidas." },
+  { method: "POST", path: "/api/bots", auth: "UsuÃ¡rio", desc: "Cria um bot. Body: { name }. Retorna { bot, token } (token sÃ³ aparece aqui)." },
+  { method: "GET", path: "/api/bots", auth: "UsuÃ¡rio", desc: "Lista seus bots e os servidores de cada um." },
+  { method: "POST", path: "/api/bots/:id/token", auth: "UsuÃ¡rio", desc: "Revoga tokens antigos e gera um novo. Retorna { token }." },
+  { method: "POST", path: "/api/bots/:id/servers", auth: "UsuÃ¡rio", desc: "Adiciona o bot a um servidor. Body: { serverId }." },
+  { method: "DELETE", path: "/api/bots/:id/servers/:sid", auth: "UsuÃ¡rio", desc: "Remove o bot do servidor." },
+  { method: "DELETE", path: "/api/bots/:id", auth: "UsuÃ¡rio", desc: "Exclui o bot permanentemente." },
+  { method: "GET", path: "/api/state", auth: "UsuÃ¡rio/Bot", desc: "Estado completo (usuÃ¡rios, servidores, canais, mensagens...). Use para descobrir IDs." },
+  { method: "POST", path: "/api/action", auth: "UsuÃ¡rio/Bot", desc: "Executa uma aÃ§Ã£o. Body: { name, args }. Bot sÃ³ pode usar aÃ§Ãµes permitidas." },
 ];
 
 const BOT_ACTIONS: { name: string; args: string; desc: string }[] = [
   { name: "sendMessage", args: '(channelId, content, opts?)', desc: "Envia mensagem. opts: { replyTo?, attachments?, embeds?, components? }" },
-  { name: "editMessage", args: "(messageId, content)", desc: "Edita mensagem enviada pelo próprio bot." },
-  { name: "deleteMessage", args: "(messageId)", desc: "Apaga mensagem enviada pelo próprio bot." },
-  { name: "toggleReaction", args: "(messageId, emoji)", desc: "Adiciona/remove reação em uma mensagem." },
+  { name: "editMessage", args: "(messageId, content)", desc: "Edita mensagem enviada pelo prÃ³prio bot." },
+  { name: "deleteMessage", args: "(messageId)", desc: "Apaga mensagem enviada pelo prÃ³prio bot." },
+  { name: "toggleReaction", args: "(messageId, emoji)", desc: "Adiciona/remove reaÃ§Ã£o em uma mensagem." },
 ];
 
 const PERMS = [
@@ -342,11 +342,11 @@ const PERMS = [
   { name: "EMBED_LINKS", desc: "Enviar embeds/links ricos (via sendMessage.embeds)." },
   { name: "ATTACH_FILES", desc: "Enviar anexos (attachments)." },
   { name: "ADD_REACTIONS", desc: "Reagir mensagens (toggleReaction)." },
-  { name: "READ_MESSAGE_HISTORY", desc: "Ler histórico via GET /api/state." },
+  { name: "READ_MESSAGE_HISTORY", desc: "Ler histÃ³rico via GET /api/state." },
   { name: "USE_EXTERNAL_EMOJIS", desc: "Usar emojis nas mensagens/componentes." },
-  { name: "MANAGE_MESSAGES", desc: "(usuário/mod) apagar/pinar; bot só apaga as próprias." },
-  { name: "MENTION_EVERYONE", desc: "Mencionar @everyone (controlado por permissão do servidor)." },
-  { name: "KICK_MEMBERS / BAN_MEMBERS / MODERATE_MEMBERS", desc: "Moderação (apenas contas com permissão no servidor; bots não executam essas actions)." },
+  { name: "MANAGE_MESSAGES", desc: "(usuÃ¡rio/mod) apagar/pinar; bot sÃ³ apaga as prÃ³prias." },
+  { name: "MENTION_EVERYONE", desc: "Mencionar @everyone (controlado por permissÃ£o do servidor)." },
+  { name: "KICK_MEMBERS / BAN_MEMBERS / MODERATE_MEMBERS", desc: "ModeraÃ§Ã£o (apenas contas com permissÃ£o no servidor; bots nÃ£o executam essas actions)." },
 ];
 
 export default function DevPortalModal({ onClose }: { onClose: () => void }) {
@@ -365,7 +365,6 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [addTo, setAddTo] = useState<Record<string, string>>({});
   const [lang, setLang] = useState<Lang>("js");
-  const [showFullDocs, setShowFullDocs] = useState(false);
 
   const myServers = servers.filter((s) => sessionId && s.memberIds.includes(sessionId));
 
@@ -387,7 +386,7 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
     const r = await api.regenBotToken(id);
     const b = bots?.find((x) => x.id === id);
     setFreshToken({ bot: b?.displayName ?? id, token: r.token });
-    setMsg("token antigo revogado — copie o novo agora");
+    setMsg("token antigo revogado â€” copie o novo agora");
   });
   const del = (id: string) => run(async () => {
     if (!window.confirm("Excluir esse bot permanentemente?")) return;
@@ -396,7 +395,7 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
   const addBot = (botId: string) => run(async () => {
     const sid = addTo[botId];
     if (!sid) { setMsg("escolha um servidor"); return; }
-    await api.addBotToServer(botId, sid); await refreshFromServer(); loadBots(); setMsg("bot adicionado ao servidor ✓");
+    await api.addBotToServer(botId, sid); await refreshFromServer(); loadBots(); setMsg("bot adicionado ao servidor âœ“");
   });
   const removeBot = (botId: string, serverId: string) => run(async () => {
     await api.removeBotFromServer(botId, serverId); await refreshFromServer(); loadBots();
@@ -411,7 +410,7 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
           <Terminal size={16} className={devMode ? "text-neon-lime" : "text-ink-dim"} />
           <div>
             <p className="font-display text-[11px] font-bold tracking-widest uppercase text-ink">Modo desenvolvedor</p>
-            <p className="font-body text-[11px] text-ink-dim">{devMode ? "desbloqueado — crie bots e use a API" : "ative para acessar bots e documentação da API"}</p>
+            <p className="font-body text-[11px] text-ink-dim">{devMode ? "desbloqueado â€” crie bots e use a API" : "ative para acessar bots e documentaÃ§Ã£o da API"}</p>
           </div>
         </div>
         <button onClick={() => updateSettings({ devMode: !devMode })} className={`relative h-6 w-11 rounded-full transition-colors ${devMode ? "bg-neon-lime/80" : "bg-edge"}`}>
@@ -422,12 +421,12 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
       {!devMode ? (
         <div className="rounded-xl border border-dashed border-edge p-8 text-center">
           <Code2 size={28} className="mx-auto mb-3 text-ink-dim/50" />
-          <p className="font-body text-sm text-ink-dim">Ative o <span className="text-neon-lime">modo desenvolvedor</span> para criar bots, gerar tokens e consultar a documentação técnica da API do Clutch.</p>
+          <p className="font-body text-sm text-ink-dim">Ative o <span className="text-neon-lime">modo desenvolvedor</span> para criar bots, gerar tokens e consultar a documentaÃ§Ã£o tÃ©cnica da API do Clutch.</p>
         </div>
       ) : (
         <>
           <nav className="mb-4 flex gap-1.5">
-            {([["bots", "Bots", Bot], ["docs", "Documentação", Code2], ["conta", "Minha conta", KeyRound]] as const).map(([id, label, Icon]) => (
+            {([["bots", "Bots", Bot], ["docs", "DocumentaÃ§Ã£o", Code2], ["conta", "Minha conta", KeyRound]] as const).map(([id, label, Icon]) => (
               <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase transition-all ${tab === id ? "btn-neon" : "text-ink-dim hover:bg-edge/40 hover:text-ink"}`}>
                 <Icon size={12} />{label}
               </button>
@@ -446,7 +445,7 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
 
               {freshToken && (
                 <div className="rounded-lg border border-neon-lime/40 bg-neon-lime/10 p-3">
-                  <p className="font-body text-[10px] font-bold tracking-widest text-neon-lime uppercase">token de {freshToken.bot} — copie agora, não será mostrado de novo</p>
+                  <p className="font-body text-[10px] font-bold tracking-widest text-neon-lime uppercase">token de {freshToken.bot} â€” copie agora, nÃ£o serÃ¡ mostrado de novo</p>
                   <div className="mt-1.5 flex items-center gap-2">
                     <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink">{freshToken.token}</code>
                     <CopyBtn text={freshToken.token} />
@@ -456,22 +455,22 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
               {msg && <p className="font-body text-xs text-neon-cyan">{msg}</p>}
 
               <div className="space-y-1.5">
-                {bots === null && <p className="py-3 text-center font-body text-xs text-ink-dim/60">carregando…</p>}
-                {bots?.length === 0 && <p className="py-3 text-center font-body text-xs text-ink-dim/60">você ainda não tem bots</p>}
+                {bots === null && <p className="py-3 text-center font-body text-xs text-ink-dim/60">carregandoâ€¦</p>}
+                {bots?.length === 0 && <p className="py-3 text-center font-body text-xs text-ink-dim/60">vocÃª ainda nÃ£o tem bots</p>}
                 {bots?.map((b) => (
                   <div key={b.id} className="rounded-xl border border-edge bg-abyss/40 px-3 py-2.5">
                     <div className="flex items-center gap-3">
                       <Bot size={16} className="shrink-0 text-neon-purple" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-body text-sm font-semibold text-ink">{b.displayName}</p>
-                        <p className="truncate font-body text-[10px] text-ink-dim">{b.username} • {b.servers?.length ? b.servers.map((s: any) => s.name).join(", ") : "em nenhum servidor"}</p>
+                        <p className="truncate font-body text-[10px] text-ink-dim">{b.username} â€¢ {b.servers?.length ? b.servers.map((s: any) => s.name).join(", ") : "em nenhum servidor"}</p>
                       </div>
                       <button onClick={() => regen(b.id)} disabled={busy} title="Regenerar token" className="rounded-lg p-1.5 text-ink-dim hover:text-neon-cyan"><RefreshCw size={13} /></button>
                       <button onClick={() => del(b.id)} disabled={busy} title="Excluir bot" className="rounded-lg p-1.5 text-ink-dim hover:text-neon-red"><Trash2 size={13} /></button>
                     </div>
                     <div className="mt-2 flex gap-2">
                       <select value={addTo[b.id] ?? ""} onChange={(e) => setAddTo((m) => ({ ...m, [b.id]: e.target.value }))} className="neon-input min-w-0 flex-1 rounded-lg px-2 py-1.5 font-body text-xs text-ink">
-                        <option value="">adicionar a servidor…</option>
+                        <option value="">adicionar a servidorâ€¦</option>
                         {myServers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                       <button onClick={() => addBot(b.id)} disabled={busy || !addTo[b.id]} className="btn-ghost shrink-0 rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase disabled:opacity-40">add</button>
@@ -479,7 +478,7 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
                     {(b.servers ?? []).length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {b.servers.map((s: any) => (
-                          <button key={s.id} onClick={() => removeBot(b.id, s.id)} disabled={busy} className="rounded-full border border-neon-red/30 px-2 py-0.5 font-body text-[10px] text-neon-red/80 hover:bg-neon-red/10" title="remover do servidor">{s.name} ✕</button>
+                          <button key={s.id} onClick={() => removeBot(b.id, s.id)} disabled={busy} className="rounded-full border border-neon-red/30 px-2 py-0.5 font-body text-[10px] text-neon-red/80 hover:bg-neon-red/10" title="remover do servidor">{s.name} âœ•</button>
                         ))}
                       </div>
                     )}
@@ -492,35 +491,48 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
           {tab === "docs" && (
             <div className="space-y-4">
               <div className="rounded-xl border border-neon-cyan/25 bg-neon-cyan/5 p-4">
-                <p className="mb-2 font-display text-[10px] font-bold tracking-widest text-neon-cyan uppercase">Tutorial rápido — crie seu bot em 4 passos</p>
+                <p className="mb-2 font-display text-[10px] font-bold tracking-widest text-neon-cyan uppercase">Tutorial rÃ¡pido â€” crie seu bot em 4 passos</p>
                 <ol className="space-y-1.5 font-body text-xs leading-relaxed text-ink-dim">
-                  <li><span className="font-bold text-ink">1.</span> Na aba <span className="text-ink">Bots</span>, crie um bot e <span className="text-neon-lime">copie o token</span> (ele só aparece uma vez).</li>
-                  <li><span className="font-bold text-ink">2.</span> Adicione o bot a um servidor seu (seletor “adicionar a servidor”).</li>
+                  <li><span className="font-bold text-ink">1.</span> Na aba <span className="text-ink">Bots</span>, crie um bot e <span className="text-neon-lime">copie o token</span> (ele sÃ³ aparece uma vez).</li>
+                  <li><span className="font-bold text-ink">2.</span> Adicione o bot a um servidor seu (seletor â€œadicionar a servidorâ€).</li>
                   <li><span className="font-bold text-ink">3.</span> Pegue o <span className="text-ink">ID do canal</span> onde quer postar: chame <code className="font-mono text-neon-cyan">GET /api/state</code> com o token do bot e leia <code className="font-mono text-neon-cyan">channels[].id</code>.</li>
-                  <li><span className="font-bold text-ink">4.</span> Faça um <code className="font-mono text-neon-cyan">POST /api/action</code> com <code className="font-mono text-neon-cyan">sendMessage</code>. Pronto — seu bot falou no chat.</li>
+                  <li><span className="font-bold text-ink">4.</span> FaÃ§a um <code className="font-mono text-neon-cyan">POST /api/action</code> com <code className="font-mono text-neon-cyan">sendMessage</code>. Pronto â€” seu bot falou no chat.</li>
                 </ol>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button onClick={() => setShowFullDocs((v) => !v)} className="btn-neon flex items-center gap-1.5 rounded-lg px-3 py-2 font-display text-[10px] font-bold tracking-widest uppercase">
-                    <BookOpen size={12} />{showFullDocs ? "Ocultar docs completos" : "Docs completos"}
-                  </button>
-                  <span className="self-center font-body text-[11px] text-ink-dim">API completa • embeds • botões/componentes v2 • permissões</span>
+                  <a href="/dev/docs" target="_blank" rel="noreferrer" className="btn-neon flex items-center gap-1.5 rounded-lg px-3 py-2 font-display text-[10px] font-bold tracking-widest uppercase">
+                    <BookOpen size={12} />Docs completa (nova pÃ¡gina)
+                  </a>
+                  <span className="self-center font-body text-[11px] text-ink-dim">API completa â€¢ embeds â€¢ botÃµes/componentes v2 â€¢ permissÃµes</span>
                 </div>
               </div>
 
               <div className="rounded-xl border border-edge bg-abyss/40 p-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-display text-[10px] font-bold tracking-widest text-ink-dim uppercase">Exemplo por linguagem (envio de embed + botão)</p>
-                  <div className="relative">
-                    <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="neon-input appearance-none rounded-lg py-1.5 pr-8 pl-3 font-body text-xs text-ink">
-                      {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-                    </select>
-                    <ChevronDown size={12} className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-ink-dim" />
+                <p className="mb-3 font-display text-[10px] font-bold tracking-widest text-ink-dim uppercase">Linguagem do bot (uma aba por linguagem)</p>
+                <div className="mb-3 flex flex-wrap gap-1.5">
+                  {LANGS.map((l) => (
+                    <button key={l.id} onClick={() => setLang(l.id)} className={`rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase transition-all ${lang === l.id ? "btn-neon" : "border border-edge text-ink-dim hover:text-ink"}`}>
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mb-3 grid gap-2 sm:grid-cols-3">
+                  <div className="rounded-lg border border-edge/70 bg-black/30 px-3 py-2">
+                    <p className="font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Arquivo sugerido</p>
+                    <p className="font-mono text-xs text-neon-cyan">{lang === "js" ? "bot.mjs" : lang === "python" ? "bot.py" : lang === "java" ? "Bot.java" : lang === "csharp" ? "Bot.cs" : lang === "go" ? "main.go" : lang === "php" ? "bot.php" : lang === "ruby" ? "bot.rb" : "commands.sh"}</p>
+                  </div>
+                  <div className="rounded-lg border border-edge/70 bg-black/30 px-3 py-2">
+                    <p className="font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Onde achar docs</p>
+                    <p className="font-body text-[11px] text-ink-dim">{lang === "js" ? "nodejs.org/docs â€¢ MDN Fetch" : lang === "python" ? "docs.python.org â€¢ requests" : lang === "java" ? "docs.oracle.com/java â€¢ HttpClient" : lang === "csharp" ? "learn.microsoft.com/dotnet" : lang === "go" ? "go.dev/doc â€¢ net/http" : lang === "php" ? "php.net â€¢ curl" : lang === "ruby" ? "ruby-doc.org â€¢ net/http" : "curl.se/docs"}</p>
+                  </div>
+                  <div className="rounded-lg border border-edge/70 bg-black/30 px-3 py-2">
+                    <p className="font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Docs do Clutch</p>
+                    <a href="/dev/docs" target="_blank" rel="noreferrer" className="font-body text-[11px] text-neon-cyan hover:underline">Abrir documentaÃ§Ã£o completa da API de bots â†’</a>
                   </div>
                 </div>
                 <pre className="max-h-72 overflow-auto rounded-lg bg-black/60 p-3 font-mono text-[11px] leading-relaxed text-neon-lime/90">{QUICKSTART[lang]}</pre>
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <p className="font-body text-[11px] text-ink-dim">Troque <code className="font-mono text-neon-cyan">SEU-DOMINIO</code>, <code className="font-mono text-neon-cyan">TOKEN_DO_BOT</code> e <code className="font-mono text-neon-cyan">ID_DO_CANAL</code>.</p>
-                  <CopyBtn text={QUICKSTART[lang]} label="copiar código" />
+                  <CopyBtn text={QUICKSTART[lang]} label="copiar cÃ³digo" />
                 </div>
               </div>
 
@@ -529,116 +541,23 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
                   <p className="font-display text-[10px] font-bold tracking-widest text-neon-lime uppercase">Prompt pronto para IA (criar bot + slash commands + embeds)</p>
                   <CopyBtn text={AI_PROMPT(LANGS.find((l) => l.id === lang)?.label ?? lang, QUICKSTART[lang])} label="copiar prompt" />
                 </div>
-                <p className="mb-2 font-body text-[11px] text-ink-dim">Copie e cole esse prompt no ChatGPT/Claude/Cursor para gerar um bot básico na linguagem selecionada, já com comandos slash e embeds.</p>
+                <p className="mb-2 font-body text-[11px] text-ink-dim">Copie e cole esse prompt no ChatGPT/Claude/Cursor para gerar um bot bÃ¡sico na linguagem selecionada, jÃ¡ com comandos slash e embeds.</p>
                 <pre className="max-h-56 overflow-auto rounded-lg bg-black/60 p-3 font-mono text-[10px] leading-relaxed text-ink-dim">{AI_PROMPT(LANGS.find((l) => l.id === lang)?.label ?? lang, QUICKSTART[lang])}</pre>
               </div>
 
-              {showFullDocs && (
-                <div className="space-y-4 rounded-xl border border-neon-purple/25 bg-neon-purple/5 p-4">
-                  <p className="font-display text-[11px] font-bold tracking-widest text-neon-purple uppercase">Documentação completa — Clutch Bot API</p>
 
-                  <section className="space-y-2">
-                    <p className="font-display text-[10px] font-bold tracking-widest text-ink uppercase">1) Autenticação</p>
-                    <p className="font-body text-xs leading-relaxed text-ink-dim">Todas as rotas usam header <code className="font-mono text-neon-cyan">Authorization: Bearer &lt;TOKEN&gt;</code>. Existem dois tipos de token: <span className="text-ink">token de usuário</span> (gerencia bots/conta) e <span className="text-neon-purple">token de bot</span> (executa ações permitidas). Base URL: <code className="font-mono text-neon-cyan">https://SEU-DOMINIO</code>.</p>
-                  </section>
-
-                  <section className="space-y-2">
-                    <p className="font-display text-[10px] font-bold tracking-widest text-ink uppercase">2) Endpoints (API completa)</p>
-                    <div className="space-y-1.5">
-                      {ENDPOINTS.map((e) => (
-                        <div key={e.method + e.path} className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-2 gap-y-0.5 font-mono text-[11px] sm:grid-cols-[56px_minmax(0,220px)_70px_minmax(0,1fr)]">
-                          <span className={`font-bold ${e.method === "DELETE" ? "text-neon-red" : e.method === "POST" ? "text-neon-lime" : "text-neon-cyan"}`}>{e.method}</span>
-                          <span className="text-ink break-all">{e.path}</span>
-                          <span className="hidden font-body text-[10px] text-neon-amber sm:block">{e.auth}</span>
-                          <span className="col-span-2 font-body text-[11px] text-ink-dim sm:col-span-1">— {e.desc}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-
-                  <section className="space-y-2">
-                    <p className="font-display text-[10px] font-bold tracking-widest text-ink uppercase">3) Ações do bot (POST /api/action)</p>
-                    <p className="font-body text-xs text-ink-dim">Body: <code className="font-mono text-neon-cyan">{'{"name":"sendMessage","args":[...]}'}</code>. O bot precisa ser <span className="text-ink">membro do servidor</span> para postar. Qualquer outra action retorna <code className="font-mono text-neon-red">403</code>.</p>
-                    <div className="space-y-1.5">
-                      {BOT_ACTIONS.map((a) => (
-                        <div key={a.name} className="font-mono text-[11px]">
-                          <span className="text-neon-cyan">{a.name}</span>
-                          <span className="text-ink-dim"> {a.args}</span>
-                          <span className="ml-2 font-body text-[11px] text-ink-dim">— {a.desc}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-
-                  <section className="space-y-2">
-                    <p className="font-display text-[10px] font-bold tracking-widest text-ink uppercase">4) Formato sendMessage (texto, embed, componentes v2)</p>
-                    <pre className="overflow-auto rounded-lg bg-black/60 p-3 font-mono text-[11px] leading-relaxed text-ink-dim">{`sendMessage(channelId, content, {
-  replyTo?: "messageId",
-  embeds?: [{
-    title?: "Título", description?: "Texto (suporta markdown)",
-    url?: "https://...", color?: "#58d6ff",
-    image?: "https://...", thumbnail?: "https://...",
-    author?: { name: "Nome", iconUrl?: "https://...", url?: "https://..." },
-    footer?: { text: "rodapé", iconUrl?: "https://..." },
-    fields?: [{ name: "Campo", value: "Valor", inline?: true }],
-    timestamp?: Date.now()
-  }],
-  components?: [{               // Action Row (Componentes V2)
-    type: "action_row",
-    components: [
-      { type:"button", style:"primary", label:"Confirmar", customId:"confirmar" },
-      { type:"button", style:"secondary", label:"Cancelar", customId:"cancelar" },
-      { type:"button", style:"success", label:"OK", customId:"ok" },
-      { type:"button", style:"danger", label:"Apagar", customId:"apagar" },
-      { type:"button", style:"link", label:"Abrir site", url:"https://..." }
-    ]
-  }]
-})`}</pre>
-                    <p className="font-body text-[11px] text-ink-dim">Estilos de botão: <code className="font-mono text-neon-cyan">primary</code> (azul), <code className="font-mono text-neon-cyan">secondary</code> (cinza), <code className="font-mono text-neon-cyan">success</code> (verde), <code className="font-mono text-neon-cyan">danger</code> (vermelho), <code className="font-mono text-neon-cyan">link</code> (abre URL). Use <code className="font-mono text-neon-cyan">customId</code> para identificar o botão no seu bot; <code className="font-mono text-neon-cyan">url</code> para botões de link. Limites: 10 embeds, 5 action rows, 5 botões por row.</p>
-                  </section>
-
-                  <section className="space-y-2">
-                    <p className="font-display text-[10px] font-bold tracking-widest text-ink uppercase">5) Permissões (modelo estilo Discord)</p>
-                    <div className="grid gap-1.5 sm:grid-cols-2">
-                      {PERMS.map((p) => (
-                        <div key={p.name} className="rounded-lg border border-edge/70 bg-black/30 px-2.5 py-2">
-                          <p className="font-mono text-[10px] font-bold text-neon-cyan">{p.name}</p>
-                          <p className="font-body text-[11px] text-ink-dim">{p.desc}</p>
-                        </div>
-                      ))}
-                    </div>
-                    <p className="font-body text-[11px] text-ink-dim">Permissões de cargo no servidor (Clutch): <code className="font-mono text-neon-cyan">manageServer</code>, <code className="font-mono text-neon-cyan">manageChannels</code>, <code className="font-mono text-neon-cyan">manageRoles</code>, <code className="font-mono text-neon-cyan">manageMessages</code>, <code className="font-mono text-neon-cyan">kick</code>, <code className="font-mono text-neon-cyan">ban</code>, <code className="font-mono text-neon-cyan">mentionEveryone</code>. O bot herda acesso por ser membro do servidor; ações administrativas não são expostas ao token de bot.</p>
-                  </section>
-
-                  <section className="space-y-2">
-                    <p className="font-display text-[10px] font-bold tracking-widest text-ink uppercase">6) IDs, leitura de estado e limites</p>
-                    <ul className="list-disc space-y-1 pl-4 font-body text-[11px] leading-relaxed text-ink-dim">
-                      <li>Descubra IDs com <code className="font-mono text-neon-cyan">GET /api/state</code> (campos <code className="font-mono text-neon-cyan">servers</code>, <code className="font-mono text-neon-cyan">channels</code>, <code className="font-mono text-neon-cyan">dms</code>, <code className="font-mono text-neon-cyan">messages</code>).</li>
-                      <li>Envie o token sempre no header <code className="font-mono text-neon-cyan">Authorization</code> (não na URL em produção).</li>
-                      <li>Rate limit: ações autenticadas são limitadas por servidor; em caso de excesso você recebe <code className="font-mono text-neon-red">429</code>.</li>
-                      <li>Erros comuns: <code className="font-mono text-neon-red">401</code> token inválido, <code className="font-mono text-neon-red">403</code> sem permissão/ação não permitida para bot, <code className="font-mono text-neon-red">400</code> payload inválido.</li>
-                      <li>Segurança: nunca exponha o token do bot no front-end público; regenere o token se vazar.</li>
-                    </ul>
-                  </section>
-                </div>
-              )}
             </div>
           )}
 
           {tab === "conta" && (
             <div className="space-y-3">
-              {([["E-mail", me.email || "—"], ["Usuário", me.username], ["ID público", publicId(me)], ["ID interno", me.id]] as [string, string][]).map(([k, v]) => (
+              {([["E-mail", me.email || "-"], ["Usuario", me.username], ["ID publico", publicId(me)], ["ID interno", me.id]] as [string, string][]).map(([k, v]) => (
                 <div key={k} className="flex items-center gap-3 rounded-xl border border-edge bg-abyss/40 px-3 py-2.5">
                   <span className="w-24 shrink-0 font-display text-[10px] font-bold tracking-widest text-ink-dim uppercase">{k}</span>
                   <code className="min-w-0 flex-1 truncate font-mono text-xs text-ink">{v}</code>
                   <CopyBtn text={v} />
                 </div>
               ))}
-              {!me.isOwner && (
-                <div className="rounded-xl border border-neon-amber/30 bg-neon-amber/5 p-3">
-                  <p className="font-body text-[11px] leading-relaxed text-ink-dim">Para virar <span className="text-neon-amber">owner</span>, cadastre seu e-mail na variável de ambiente <code className="font-mono text-neon-cyan">OWNER_EMAILS</code> do servidor e registre uma conta nova com esse e-mail.</p>
-                </div>
-              )}
             </div>
           )}
         </>
