@@ -253,7 +253,7 @@ export default function VoicePanel({
             const mainId = mainScreen && screenIds.includes(mainScreen) ? mainScreen : screenIds[0];
             const mainUser = users.find((x) => x.id === mainId);
             return (
-              <div className="-mx-6 -mt-6 mb-5 space-y-3">
+              <div className="-mx-6 -mt-6 mb-4 flex min-h-[60vh] flex-1 flex-col bg-black">
                 <div className="group relative overflow-hidden border-b border-neon-pink/40 bg-black">
                   <video
                     ref={(el) => { screenRefs.current[mainId] = el; }}

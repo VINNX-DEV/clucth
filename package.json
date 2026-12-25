@@ -10,7 +10,9 @@
     "start:next": "next start",
     "lint": "eslint",
     "desktop": "npm --prefix desktop run dev",
-    "desktop:dist": "npm --prefix desktop run dist"
+    "desktop:dist": "npm --prefix desktop run dist",
+    "dev:api": "tsx server/index.ts",
+    "dev:full": "node scripts/dev-full.mjs"
   },
   "dependencies": {
     "express": "^4.22.3",

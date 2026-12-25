@@ -143,7 +143,9 @@ export default function AuthPage() {
       await refreshFromServer();
       finishLogin(res.user.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro de conexão com o servidor");
+      const msg = err instanceof Error ? err.message : "Erro de conexão com o servidor";
+      const offline = /failed to fetch|networkerror|load failed|econnrefused/i.test(msg);
+      setError(offline ? "Servidor offline. Inicie a API (npm run dev:api) e o site (npm run dev)." : msg);
     } finally {
       setLoading(false);
     }
@@ -201,7 +203,7 @@ export default function AuthPage() {
           CLUT<span className="text-ink-dim">CH</span>
         </div>
         <div className="mb-6 text-center font-mono text-[10px] tracking-[0.4em] text-ink-dim uppercase">
-          v3.0 <span className="caret" /> acesso restrito
+          BETA v5.7 <span className="caret" /> acesso restrito
         </div>
 
         {resetLink ? (

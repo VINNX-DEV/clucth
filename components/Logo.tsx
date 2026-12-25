@@ -46,7 +46,7 @@ export function LogoFull({ className = "" }: { className?: string }) {
           CLUT<span className="text-ink-dim">CH</span>
         </div>
         <div className="mt-0.5 font-mono text-[9px] tracking-[0.3em] text-ink-dim">
-          v3.0 <span className="caret" />
+          BETA v5.7 <span className="caret" />
         </div>
       </div>
     </div>
