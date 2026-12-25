@@ -5,7 +5,7 @@ import { useStore, hasPerm } from "@/lib/store";
 import type { Attachment, DmChannel, Message, Server } from "@/lib/types";
 import { Markdown } from "@/lib/markdown";
 import {
-  Gift, Mic, Paperclip, Pencil, Pin, Reply, Search, Smile, SmilePlus, Trash2,
+  BarChart3, Gift, Mic, Paperclip, Pencil, Pin, Plus, Reply, Search, Smile, SmilePlus, Trash2,
   Users, VolumeX, X, Zap,
 } from "lucide-react";
 import { BACKGROUNDS } from "@/lib/backgrounds";
@@ -179,6 +179,11 @@ export default function ChatPanel({
   const [showEmoji, setShowEmoji] = useState(false);
   const [showPins, setShowPins] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [showPlus, setShowPlus] = useState(false);
+  const [showPollComposer, setShowPollComposer] = useState(false);
+  const [pollQ, setPollQ] = useState("");
+  const [pollOpts, setPollOpts] = useState(["", ""]);
+  const [pollErr, setPollErr] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [typingUser, setTypingUser] = useState<string | null>(null);
@@ -558,6 +563,11 @@ export default function ChatPanel({
               const replyAuthor = replyMsg ? users.find((u) => u.id === replyMsg.authorId) : null;
               const mine = msg.authorId === sessionId;
               const canDelete = mine || (canDeleteOthers && !msg.system);
+              const myName = (users.find((u) => u.id === sessionId)?.username ?? "").toLowerCase();
+              const mentionedMe = !mine && !!sessionId && !!myName && (
+                new RegExp(`@${myName.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}\\b`, "i").test(msg.content ?? "") ||
+                (/(^|\s)@everyone\b/i.test(msg.content ?? "") && !!server?.memberIds.includes(sessionId))
+              );
 
               if (msg.system) {
                 return (
@@ -576,7 +586,7 @@ export default function ChatPanel({
                   id={`msg-${msg.id}`}
                   onMouseEnter={() => setHoverId(msg.id)}
                   onMouseLeave={() => setHoverId(null)}
-                  className={`msg-in msg-term group relative flex gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-panel-2/60 ${grouped ? "" : "mt-3"}`}
+                  className={`msg-in msg-term group relative flex gap-3 rounded-lg px-2 py-1.5 transition-colors ${mentionedMe ? "border-l-2 border-amber-300/80 bg-amber-400/10 hover:bg-amber-400/15" : "hover:bg-panel-2/60"} ${grouped ? "" : "mt-3"}`}
                 >
                   {grouped ? (
                     <span className="w-9 shrink-0 pt-0.5 text-right font-body text-[10px] text-ink-dim/0 transition-colors group-hover:text-ink-dim/60">
@@ -834,6 +844,64 @@ export default function ChatPanel({
         </div>
       )}
 
+      {/* mini composer de enquete */}
+      {showPollComposer && (
+        <div className="mx-4 mb-2 rounded-xl border border-neon-cyan/25 bg-panel/90 p-3 backdrop-blur">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="grid h-7 w-7 place-items-center rounded-md bg-neon-cyan/10 text-neon-cyan"><BarChart3 size={14} /></span>
+              <p className="font-display text-[11px] font-bold tracking-widest text-ink uppercase">Nova enquete</p>
+            </div>
+            <button onClick={() => setShowPollComposer(false)} className="rounded p-1 text-ink-dim hover:bg-panel-2 hover:text-neon-red"><X size={14} /></button>
+          </div>
+          <input
+            value={pollQ}
+            onChange={(e) => setPollQ(e.target.value)}
+            placeholder="Pergunta da enquete"
+            className="neon-input mb-2 w-full rounded-lg px-3 py-2 font-body text-sm text-ink"
+          />
+          <div className="space-y-1.5">
+            {pollOpts.map((opt, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <input
+                  value={opt}
+                  onChange={(e) => setPollOpts((arr) => arr.map((v, idx) => idx === i ? e.target.value : v))}
+                  placeholder={`Opção ${i + 1}`}
+                  className="neon-input min-w-0 flex-1 rounded-lg px-3 py-1.5 font-body text-sm text-ink"
+                />
+                {pollOpts.length > 2 && (
+                  <button onClick={() => setPollOpts((arr) => arr.filter((_, idx) => idx !== i))} className="rounded p-1 text-ink-dim hover:text-neon-red"><X size={13} /></button>
+                )}
+              </div>
+            ))}
+          </div>
+          {pollErr && <p className="mt-2 font-body text-[11px] text-neon-red">{pollErr}</p>}
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <button
+              onClick={() => setPollOpts((arr) => arr.length >= 6 ? arr : [...arr, ""])}
+              disabled={pollOpts.length >= 6}
+              className="btn-ghost rounded-lg px-2.5 py-1.5 font-display text-[9px] font-bold tracking-widest uppercase disabled:opacity-40"
+            >
+              + opção
+            </button>
+            <div className="flex gap-2">
+              <button onClick={() => { setShowPollComposer(false); setPollQ(""); setPollOpts(["", ""]); setPollErr(null); }} className="btn-ghost rounded-lg px-2.5 py-1.5 font-display text-[9px] font-bold tracking-widest uppercase">Cancelar</button>
+              <button
+                onClick={() => {
+                  const opts = pollOpts.map((s) => s.trim()).filter(Boolean);
+                  const err = createPoll(channel.id, pollQ.trim(), opts);
+                  if (err) { setPollErr(err); return; }
+                  setShowPollComposer(false); setPollQ(""); setPollOpts(["", ""]); setPollErr(null);
+                }}
+                className="btn-neon rounded-lg px-3 py-1.5 font-display text-[9px] font-bold tracking-widest uppercase"
+              >
+                Publicar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* input */}
       <div className="border-t border-edge/60 bg-panel/60 px-4 py-3 backdrop-blur">
         <div className="relative flex items-center gap-3 rounded-xl border border-edge bg-abyss/70 px-4 py-2 transition-all focus-within:border-neon-cyan/60 focus-within:shadow-[0_0_16px_rgba(0,240,255,0.2)]">
@@ -945,21 +1013,30 @@ export default function ChatPanel({
           >
             <Mic size={17} />
           </button>
-          <button
-            onClick={() => {
-              const q = window.prompt("Pergunta da enquete:");
-              if (!q?.trim()) return;
-              const raw = window.prompt("Opções separadas por vírgula (mín. 2):");
-              if (!raw) return;
-              const opts = raw.split(",").map((s) => s.trim()).filter(Boolean);
-              const err = createPoll(channel.id, q.trim(), opts);
-              if (err) window.alert(err);
-            }}
-            className="rounded-lg p-1.5 text-ink-dim transition-colors hover:bg-panel-2 hover:text-ink"
-            title="Criar enquete"
-          >
-            📊
-          </button>
+          <div className="relative">
+            <button
+              onClick={() => { setShowPlus((v) => !v); setShowPollComposer(false); }}
+              className={`grid h-8 w-8 place-items-center rounded-lg border transition-all ${showPlus ? "border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan" : "border-edge bg-panel-2/60 text-ink-dim hover:border-neon-cyan/40 hover:text-neon-cyan"}`}
+              title="Mais a??es"
+            >
+              <Plus size={16} className={`transition-transform ${showPlus ? "rotate-45" : ""}`} />
+            </button>
+            {showPlus && (
+              <div className="glass absolute bottom-10 left-0 z-40 w-52 rounded-xl p-1.5">
+                <p className="px-2 py-1 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">A??es</p>
+                <button
+                  onMouseDown={(e) => { e.preventDefault(); setShowPollComposer(true); setShowPlus(false); }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-panel-2"
+                >
+                  <span className="grid h-7 w-7 place-items-center rounded-md bg-neon-cyan/10 text-neon-cyan"><BarChart3 size={15} /></span>
+                  <div>
+                    <p className="font-body text-sm text-ink">Criar enquete</p>
+                    <p className="font-body text-[10px] text-ink-dim">pergunta + op??es</p>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
           <button
             onClick={submit}
             disabled={(!draft.trim() && !attachments.length) || isMuted}
