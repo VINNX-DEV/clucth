@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { MicOff, Send } from "lucide-react";
@@ -20,7 +20,7 @@ interface VoicePanelProps {
   channel: Channel;
   server: Server;
   onLeave: () => void;
-  mini?: boolean; // barra flutuante quando o usuário navega para outro canal
+  mini?: boolean; // barra flutuante quando o usuÃ¡rio navega para outro canal
   onJump?: () => void; // volta para o canal de voz
 }
 
@@ -50,6 +50,8 @@ export default function VoicePanel({
   const [chatOpen, setChatOpen] = useState(false);
   const [mediaStates, setMediaStates] = useState<Record<string, { cam: boolean; screen: boolean }>>({});
   const [mainScreen, setMainScreen] = useState<string | null>(null);
+  const [videoError, setVideoError] = useState<Record<string, string | null>>({});
+  const [compatMode, setCompatMode] = useState<Record<string, boolean>>({});
   const setVoicePresenceAll = useStore((s) => s.setVoicePresenceAll);
   const [remoteMedia, setRemoteMedia] = useState<Record<string, RemoteMedia>>({});
   const [error, setError] = useState<string | null>(null);
@@ -122,7 +124,7 @@ export default function VoicePanel({
     if (localVideoRef.current && stream) localVideoRef.current.srcObject = stream;
   }, [sharing, shareQ]);
 
-  // stream local de câmera no preview do próprio card
+  // stream local de cÃ¢mera no preview do prÃ³prio card
   useEffect(() => {
     if (camVideoRef.current) camVideoRef.current.srcObject = localCam;
   }, [localCam]);
@@ -161,7 +163,7 @@ export default function VoicePanel({
         setLocalCam(eng.localCamStream ?? null);
         play(sfx.cameraOn);
       } catch {
-        setError("permissão de câmera negada");
+        setError("permissÃ£o de cÃ¢mera negada");
       }
     }
   };
@@ -174,7 +176,7 @@ export default function VoicePanel({
       setShareQ(q);
       play(sfx.shareStart);
     } catch {
-      /* usuário cancelou o seletor de tela */
+      /* usuÃ¡rio cancelou o seletor de tela */
     }
   };
 
@@ -195,6 +197,13 @@ export default function VoicePanel({
       active ? activeCls : "border-edge bg-abyss/70 text-ink hover:border-neon-cyan/50 hover:text-neon-cyan"
     }`;
 
+  useEffect(() => {
+    const ids = allIds.filter((uid) => uid !== sessionId && (mediaOf(uid)?.screen || stateOf(uid).screen));
+    if (ids.length === 0) { if (mainScreen) setMainScreen(null); return; }
+    if (!mainScreen || !ids.includes(mainScreen)) setMainScreen(ids[ids.length - 1]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remoteMedia, mediaStates, sessionId, peers.join(",")]);
+
   return (
     <section className="relative flex min-w-0 flex-1 bg-void/40">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -207,7 +216,7 @@ export default function VoicePanel({
           </span>
           <div className="mx-2 h-5 w-px bg-edge" />
           <span className="hidden font-body text-xs text-ink-dim sm:block">
-            voz real • {allIds.length} conectado{allIds.length > 1 ? "s" : ""}
+            voz real â€¢ {allIds.length} conectado{allIds.length > 1 ? "s" : ""}
           </span>
           <div className="ml-auto flex items-center gap-2">
             <button
@@ -230,7 +239,7 @@ export default function VoicePanel({
 
         {error && (
           <div className="border-b border-neon-red/40 bg-neon-red/10 px-5 py-2 font-body text-xs text-neon-red">
-            {error} — verifique as permissões de microfone/câmera do navegador
+            {error} â€” verifique as permissÃµes de microfone/cÃ¢mera do navegador
           </div>
         )}
 
@@ -251,7 +260,40 @@ export default function VoicePanel({
                     autoPlay
                     playsInline
                     className="aspect-video w-full object-contain"
+                    onLoadedData={() => setVideoError((m) => ({ ...m, [mainId]: null }))}
+                    onError={() => setVideoError((m) => ({ ...m, [mainId]: "Seu dispositivo nÃ£o conseguiu reproduzir este vÃ­deo nessa qualidade." }))}
                   />
+                  {videoError[mainId] && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-4">
+                      <div className="max-w-sm rounded-xl border border-neon-amber/40 bg-panel/95 p-4 text-center">
+                        <p className="font-display text-[11px] font-bold tracking-widest text-neon-amber uppercase">VÃ­deo incompatÃ­vel</p>
+                        <p className="mt-2 font-body text-xs text-ink-dim">{videoError[mainId]}</p>
+                        <div className="mt-3 flex flex-wrap justify-center gap-2">
+                          <button
+                            onClick={() => {
+                              const el = screenRefs.current[mainId];
+                              const s = mediaOf(mainId)?.screen ?? null;
+                              if (el && s) { el.srcObject = s; void el.play().catch(() => {}); }
+                              setVideoError((m) => ({ ...m, [mainId]: null }));
+                              setCompatMode((m) => ({ ...m, [mainId]: true }));
+                            }}
+                            className="rounded-lg border border-neon-cyan/60 bg-neon-cyan/10 px-3 py-2 font-display text-[10px] font-bold tracking-widest text-neon-cyan uppercase"
+                          >
+                            Tentar modo compatÃ­vel
+                          </button>
+                          <button
+                            onClick={() => {
+                              const el = screenRefs.current[mainId];
+                              if (el) void el.play().catch(() => {});
+                            }}
+                            className="rounded-lg border border-edge px-3 py-2 font-display text-[10px] font-bold tracking-widest text-ink-dim uppercase"
+                          >
+                            Tentar novamente
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-md bg-black/70 px-2 py-1">
                     <Icon src="screen_share" size={12} className="opacity-80" />
                     <span className="font-body text-[11px] text-white/90">{mainUser?.displayName ?? "tela"}</span>
@@ -266,7 +308,7 @@ export default function VoicePanel({
                     className="absolute top-2 right-2 rounded-lg border border-white/20 bg-black/70 px-2.5 py-1.5 font-body text-[11px] font-semibold text-white/90 opacity-0 transition-opacity hover:bg-black/90 group-hover:opacity-100"
                     title="Tela cheia"
                   >
-                    ⛶ Tela cheia
+                    â›¶ Tela cheia
                   </button>
                 </div>
                 {screenIds.length > 1 && (
@@ -342,7 +384,7 @@ export default function VoicePanel({
                     {!(hasCam && camStream) && (
                       <p className="font-display text-xs font-bold tracking-wide" style={{ color: u.color }}>
                         {u.displayName}
-                        {isMe && " (você)"}
+                        {isMe && " (vocÃª)"}
                       </p>
                     )}
                     <div className="flex items-center gap-2">
@@ -359,7 +401,7 @@ export default function VoicePanel({
                           ))}
                         </span>
                       ) : (
-                        <span className="font-body text-[10px] text-ink-dim/50">em silêncio</span>
+                        <span className="font-body text-[10px] text-ink-dim/50">em silÃªncio</span>
                       )}
                       {hasCam && (
                         <Icon src="camera" size={12} className="opacity-70" />
@@ -396,7 +438,7 @@ export default function VoicePanel({
           <button
             onClick={() => void toggleCamera()}
             className={ctrlBtn(camOn, "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan glow-cyan")}
-            title={camOn ? "Desligar câmera" : "Ligar câmera"}
+            title={camOn ? "Desligar cÃ¢mera" : "Ligar cÃ¢mera"}
           >
             {camOn ? <Icon src="camera" className="brightness-0 invert" /> : <Icon src="camera_disabled" />}
           </button>
@@ -412,7 +454,7 @@ export default function VoicePanel({
             {pickerOpen && (
               <div className="absolute bottom-16 left-1/2 z-30 w-44 -translate-x-1/2 rounded-xl border border-edge bg-panel p-1.5 shadow-2xl">
                 <p className="px-2 pt-1 pb-1.5 font-body text-[9px] font-bold tracking-widest text-ink-dim uppercase">
-                  qualidade da transmissão
+                  qualidade da transmissÃ£o
                 </p>
                 {SHARE_QUALITIES.map((q) => (
                   <button
@@ -428,19 +470,19 @@ export default function VoicePanel({
             )}
           </div>
 
-          {/* configurações de voz — dentro do canal, após o ícone da câmera */}
+          {/* configuraÃ§Ãµes de voz â€” dentro do canal, apÃ³s o Ã­cone da cÃ¢mera */}
           <div className="relative">
             <button
               onClick={() => setSettingsOpen((o) => !o)}
               className={ctrlBtn(settingsOpen, "border-neon-purple/60 bg-neon-purple/15 text-neon-purple")}
-              title="Configurações de voz"
+              title="ConfiguraÃ§Ãµes de voz"
             >
               <Icon src="voice_settings" />
             </button>
             {settingsOpen && (
               <div className="absolute bottom-16 left-1/2 z-30 w-60 -translate-x-1/2 rounded-xl border border-edge bg-panel p-3 shadow-2xl">
                 <p className="mb-2 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">
-                  configurações de voz
+                  configuraÃ§Ãµes de voz
                 </p>
                 <div className="mb-1 flex items-center justify-between">
                   <span className="font-body text-[11px] text-ink-dim">Sensibilidade do mic</span>
@@ -462,9 +504,9 @@ export default function VoicePanel({
                 />
                 {(
                   [
-                    ["noiseSuppression", "Supressão de ruído", "noise_suppression"],
+                    ["noiseSuppression", "SupressÃ£o de ruÃ­do", "noise_suppression"],
                     ["echoCancellation", "Cancelamento de eco", "audio_output"],
-                    ["autoGainControl", "Ganho automático", "connection_quality"],
+                    ["autoGainControl", "Ganho automÃ¡tico", "connection_quality"],
                   ] as const
                 ).map(([key, label, icon]) => (
                   <button
@@ -488,7 +530,7 @@ export default function VoicePanel({
                   </button>
                 ))}
                 <p className="mt-2 font-body text-[9px] leading-snug text-ink-dim/60">
-                  as opções de processamento valem pro próximo canal de voz que você entrar
+                  as opÃ§Ãµes de processamento valem pro prÃ³ximo canal de voz que vocÃª entrar
                 </p>
               </div>
             )}
@@ -507,13 +549,13 @@ export default function VoicePanel({
       {/* mini chat do canal de voz */}
       {chatOpen && <VoiceChat channelId={channel.id} />}
 
-      {/* overlay de transmissão */}
+      {/* overlay de transmissÃ£o */}
       {sharing && (
         <div className="absolute right-6 bottom-24 z-20 w-72 overflow-hidden rounded-xl border border-neon-pink/50 glow-pink">
           <div className="flex items-center justify-between bg-panel px-3 py-1.5">
             <span className="flex items-center gap-1.5 font-body text-[10px] font-bold tracking-widest text-neon-pink uppercase">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-neon-pink" />
-              Você está transmitindo{shareQ ? ` · ${shareQ.label}` : ""}
+              VocÃª estÃ¡ transmitindo{shareQ ? ` Â· ${shareQ.label}` : ""}
             </span>
             <button
               onClick={() => void stopShare()}
@@ -591,7 +633,7 @@ function VoiceChat({ channelId }: { channelId: string }) {
       <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto px-3 py-2">
         {list.length === 0 && (
           <p className="mt-6 text-center font-body text-[11px] text-ink-dim/60">
-            nenhuma mensagem ainda — fale com quem está na chamada
+            nenhuma mensagem ainda â€” fale com quem estÃ¡ na chamada
           </p>
         )}
         {list.map((m) => {
@@ -652,3 +694,4 @@ function VoiceChat({ channelId }: { channelId: string }) {
     </aside>
   );
 }
+
