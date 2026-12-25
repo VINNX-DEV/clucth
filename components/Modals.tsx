@@ -11,6 +11,22 @@ const bannerStyle = (v: string): Record<string, string> =>
   isBannerImage(v)
     ? { backgroundImage: `url(${v})`, backgroundSize: "cover", backgroundPosition: "center" }
     : { background: BANNERS[v]?.css ?? BANNERS.void.css };
+
+const uiPrompt = (title: string, placeholder = "", initial = "") =>
+  new Promise<string | null>((resolve) => {
+    if (typeof document === "undefined") return resolve(null);
+    const o = document.createElement("div");
+    o.className = "fixed inset-0 z-[300] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm";
+    o.innerHTML = `<div style="width:100%;max-width:420px;border-radius:16px;border:1px solid #2a2a2f;background:#121216;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.6)"><p style="margin:0 0 12px;font:700 12px/1.2 sans-serif;letter-spacing:.12em;color:#e8e8e8;text-transform:uppercase">${title}</p><input id="__p" placeholder="${placeholder}" value="${initial}" style="width:100%;border-radius:10px;border:1px solid #333;background:#0b0b0d;color:#f2f2f2;padding:10px 12px;outline:none"/><div style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px"><button id="__c" style="border-radius:10px;border:1px solid #333;background:transparent;color:#bbb;padding:8px 12px;font:700 10px sans-serif;letter-spacing:.1em">CANCELAR</button><button id="__o" style="border-radius:10px;border:1px solid #35d0ff66;background:#35d0ff18;color:#7ee7ff;padding:8px 12px;font:700 10px sans-serif;letter-spacing:.1em">OK</button></div></div>`;
+    document.body.appendChild(o);
+    const inp = o.querySelector<HTMLInputElement>("#__p")!;
+    const close = (v: string | null) => { o.remove(); resolve(v); };
+    o.querySelector("#__c")!.addEventListener("click", () => close(null));
+    o.querySelector("#__o")!.addEventListener("click", () => close(inp.value));
+    o.addEventListener("click", (e) => { if (e.target === o) close(null); });
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") close(inp.value); if (e.key === "Escape") close(null); });
+    setTimeout(() => inp.focus(), 20);
+  });
 import {
   THEMES, applyTheme, getTheme, canUseTheme, allThemes, themeById,
   getCustomThemes, saveCustomThemes, applyDensity, getDensity, sanitizeTheme,
@@ -590,8 +606,8 @@ function ModerationPanel({ server, canManage }: { server: Server; canManage: boo
                   <>
                     <button
                       type="button"
-                      onClick={() => {
-                        const r = window.prompt("Motivo do aviso:");
+                      onClick={async () => {
+                        const r = await uiPrompt("Motivo do aviso", "Ex.: spam, flood, desrespeito...");
                         if (r === null) return;
                         const err = warnMember(server.id, u.id, r);
                         setMsg(err ?? `Aviso aplicado em ${u.displayName}`);
@@ -602,10 +618,10 @@ function ModerationPanel({ server, canManage }: { server: Server; canManage: boo
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        const m = window.prompt("Minutos de timeout:");
+                      onClick={async () => {
+                        const m = await uiPrompt("Minutos de timeout", "Ex.: 10", "10");
                         if (!m) return;
-                        const r = window.prompt("Motivo do timeout:") ?? "";
+                        const r = await uiPrompt("Motivo do timeout", "Ex.: flood") ?? "";
                         const err = timeoutMember(server.id, u.id, Number(m), r);
                         setMsg(err ?? `${u.displayName} silenciado por ${m} min`);
                       }}
@@ -629,8 +645,8 @@ function ModerationPanel({ server, canManage }: { server: Server; canManage: boo
               key={c.id}
               type="button"
               disabled={!canManage}
-              onClick={() => {
-                const n = window.prompt(`Quantas mensagens limpar em #${c.name}?`, "50");
+              onClick={async () => {
+                const n = await uiPrompt(`Limpar mensagens em #${c.name}`, "Quantidade (1-200)", "50");
                 if (!n) return;
                 const err = clearMessages(c.id, Number(n));
                 setMsg(err ?? `Mensagens limpas em #${c.name}`);
