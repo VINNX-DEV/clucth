@@ -8,15 +8,13 @@ import { Modal } from "./Modals";
 import { Avatar } from "./Avatar";
 import { Coins, Crown, Eye, Flame, Gift, Sparkles, Timer, TrendingUp, X, Zap } from "lucide-react";
 
-type Tab = "vip" | "decor" | "tpl" | "efeitos" | "molduras" | "pass" | "fidelidade";
+type Tab = "vip" | "pass" | "fidelidade" | "tpl" | "cosmeticos";
 
 const TABS: { id: Tab; label: string; icon: typeof Crown }[] = [
   { id: "vip", label: "VIP", icon: Crown },
-  { id: "decor", label: "Decorações", icon: Sparkles },
-  { id: "efeitos", label: "Efeitos", icon: Flame },
-  { id: "molduras", label: "Molduras", icon: Sparkles },
   { id: "pass", label: "Clutch Pass", icon: Zap },
   { id: "fidelidade", label: "Fidelidade", icon: TrendingUp },
+  { id: "cosmeticos", label: "Cosméticos", icon: Sparkles },
   { id: "tpl", label: "Templates", icon: Gift },
 ];
 
@@ -100,12 +98,9 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
 
   const items = SHOP_ITEMS.filter((i) =>
     tab === "vip" ? i.kind === "vip"
-      : tab === "decor" ? i.kind === "decoration"
-      : tab === "efeitos" ? (i.kind === "entrance" || i.kind === "profile" || i.kind === "effect")
-      : tab === "molduras" ? i.kind === "frame"
       : tab === "pass" ? i.kind === "pass"
-      : tab === "fidelidade" ? false
-      : i.kind === "template"
+      : tab === "tpl" ? i.kind === "template"
+      : false
   );
 
   const card = (item: ShopItem) => {
@@ -264,7 +259,28 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
           </p>
         )}
 
-        {tab === "fidelidade" ? (
+        {tab === "cosmeticos" ? (
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-neon-cyan/25 bg-gradient-to-br from-neon-cyan/10 via-transparent to-neon-purple/10 p-5">
+              <p className="font-display text-sm font-bold tracking-widest text-ink uppercase">Cosméticos (nova geração)</p>
+              <p className="mt-2 font-body text-sm text-ink-dim">Os efeitos antigos codados foram removidos. A próxima loja vai usar assets PNG/VFX de verdade (decorações de avatar, efeitos de perfil, molduras e nameplates) no estilo das referências.</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  { name: "Decoração de Avatar", desc: "PNG/GIF animado sobre o avatar (asset)." },
+                  { name: "Efeito de Perfil", desc: "VFX/asset visual no perfil (sem CSS fake)." },
+                  { name: "Moldura / Nameplate", desc: "Molduras e placas com assets prontos." },
+                ].map((c) => (
+                  <div key={c.name} className="rounded-2xl border border-edge bg-panel/50 p-4">
+                    <div className="mb-3 h-24 rounded-xl border border-edge/70 bg-black/30" />
+                    <p className="font-display text-xs font-bold tracking-wider text-ink uppercase">{c.name}</p>
+                    <p className="mt-1 font-body text-[11px] text-ink-dim">{c.desc}</p>
+                    <p className="mt-3 font-body text-[10px] font-bold tracking-widest text-neon-amber uppercase">Em breve</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : tab === "fidelidade" ? (
           <div className="space-y-3">
             <div className="rounded-2xl border border-neon-amber/30 bg-gradient-to-br from-neon-amber/10 via-transparent to-neon-orange/10 p-5 text-center">
               <Flame size={28} className="mx-auto mb-2 text-neon-orange" />
