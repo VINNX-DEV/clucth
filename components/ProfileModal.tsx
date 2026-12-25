@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useRef, useState } from "react";
 import { useStore, publicId } from "@/lib/store";
@@ -43,6 +43,8 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
   const users = useStore((s) => s.users);
   const servers = useStore((s) => s.servers);
   const updateProfile = useStore((s) => s.updateProfile);
+  const updateSettings = useStore((s) => s.updateSettings);
+  const settings = useStore((s) => s.settings);
   const toggleServerTag = useStore((s) => s.toggleServerTag);
   const messages = useStore((s) => s.messages);
   const friends = useStore((s) => s.friends);
@@ -166,7 +168,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
       <div className="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
         {/* Preview ao vivo */}
         <div className="space-y-3 lg:sticky lg:top-0 lg:self-start">
-          <p className="font-body text-[10px] font-bold tracking-[0.2em] text-ink-dim uppercase">Pré-visualização</p>
+          <p className="font-body text-[10px] font-bold tracking-[0.2em] text-ink-dim uppercase">PrÃ©-visualizaÃ§Ã£o</p>
           <div className="overflow-hidden rounded-2xl border border-edge bg-panel">
             <div className="relative h-40 overflow-hidden">
               {bannerUrl ? (
@@ -201,7 +203,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
                   <input type="file" accept="image/*,video/mp4,video/webm" className="hidden" onChange={onAvatarFile} />
                 </label>
                 {avatar && <button onClick={() => setAvatar(null)} className="font-body text-[11px] text-ink-dim hover:text-neon-red">remover avatar</button>}
-                {avatar?.startsWith("data:video") && <span className="self-center font-body text-[10px] text-neon-cyan">avatar em vídeo</span>}
+                {avatar?.startsWith("data:video") && <span className="self-center font-body text-[10px] text-neon-cyan">avatar em vÃ­deo</span>}
               </div>
 
               {avatarDraft && (
@@ -215,7 +217,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
                   </div>
                   <label className="mb-1 block font-body text-[10px] text-ink-dim">Zoom {avatarZoom.toFixed(1)}x</label>
                   <input type="range" min={1} max={2.5} step={0.1} value={avatarZoom} onChange={(e) => setAvatarZoom(Number(e.target.value))} className="mb-2 w-full accent-neon-cyan" />
-                  <label className="mb-1 block font-body text-[10px] text-ink-dim">Ângulo {avatarAngle}°</label>
+                  <label className="mb-1 block font-body text-[10px] text-ink-dim">Ã‚ngulo {avatarAngle}Â°</label>
                   <input type="range" min={-180} max={180} step={5} value={avatarAngle} onChange={(e) => setAvatarAngle(Number(e.target.value))} className="mb-2 w-full accent-neon-cyan" />
                   <label className="mb-1 block font-body text-[10px] text-ink-dim">Efeito</label>
                   <select value={avatarFx} onChange={(e) => setAvatarFx(e.target.value)} className="neon-input mb-3 w-full rounded-lg px-2 py-1.5 font-body text-xs text-ink">
@@ -248,7 +250,7 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
                     </span>
                   ); })}
                   {myAchievements.map((a) => { const Icon = a.icon; return (
-                    <span key={a.id} title={`${a.label} — ${a.desc}`} className="grid h-8 w-8 place-items-center rounded-full border" style={{ borderColor: `${a.color}66`, background: `${a.color}18`, color: a.color }}>
+                    <span key={a.id} title={`${a.label} â€” ${a.desc}`} className="grid h-8 w-8 place-items-center rounded-full border" style={{ borderColor: `${a.color}66`, background: `${a.color}18`, color: a.color }}>
                       <Icon size={14} />
                     </span>
                   ); })}
@@ -256,11 +258,11 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
               )}
 
               <div className="mt-3 space-y-1.5 font-body text-[11px] text-ink-dim">
-                <p className="flex items-center gap-1"><Zap size={11} className="fill-neon-amber text-neon-amber" /> clutch impulse: <b className="text-ink">{me.impulse ?? 0}</b>{(me.boosts?.length ?? 0) > 0 && <span className="text-ink-dim/60">· {me.boosts!.length} boost(s)</span>}</p>
+                <p className="flex items-center gap-1"><Zap size={11} className="fill-neon-amber text-neon-amber" /> clutch impulse: <b className="text-ink">{me.impulse ?? 0}</b>{(me.boosts?.length ?? 0) > 0 && <span className="text-ink-dim/60">Â· {me.boosts!.length} boost(s)</span>}</p>
                 {memberSince && <p>Membro desde <span className="text-ink">{memberSince}</span></p>}
               </div>
 
-              {customStatus.trim() && <p className="mt-3 rounded-lg border border-edge bg-abyss/50 px-3 py-2 font-body text-xs text-ink-dim italic">“{customStatus}”</p>}
+              {customStatus.trim() && <p className="mt-3 rounded-lg border border-edge bg-abyss/50 px-3 py-2 font-body text-xs text-ink-dim italic">â€œ{customStatus}â€</p>}
               {bio.trim() && <p className="mt-3 whitespace-pre-wrap font-body text-sm leading-relaxed text-ink/90">{bio}</p>}
             </div>
           </div>
@@ -273,40 +275,50 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
           <Section title="Identidade">
             <div className="space-y-3">
               <div>
-                <label className="mb-1 block font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Nome de exibição</label>
+                <label className="mb-1 block font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Nome de exibiÃ§Ã£o</label>
                 <input className="neon-input w-full rounded-lg px-3 py-2 font-body text-base text-ink" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={24} />
               </div>
               <div>
                 <label className="mb-1 block font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Bio</label>
-                <textarea className="neon-input w-full resize-none rounded-lg px-3 py-2 font-body text-base text-ink" rows={3} placeholder="conte algo sobre você…" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={140} />
+                <textarea className="neon-input w-full resize-none rounded-lg px-3 py-2 font-body text-base text-ink" rows={3} placeholder="conte algo sobre vocÃªâ€¦" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={140} />
                 <p className="mt-1 text-right font-body text-[10px] text-ink-dim/60">{bio.length}/140</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Status personalizado</label>
-                  <input className="neon-input w-full rounded-lg px-3 py-2 font-body text-base text-ink" placeholder="ex: transmitindo, no grind…" value={customStatus} onChange={(e) => setCustomStatus(e.target.value)} maxLength={40} />
+                  <input className="neon-input w-full rounded-lg px-3 py-2 font-body text-base text-ink" placeholder="ex: transmitindo, no grindâ€¦" value={customStatus} onChange={(e) => setCustomStatus(e.target.value)} maxLength={40} />
                 </div>
                 <div>
-                  <label className="mb-1 block font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Tags (vírgula)</label>
+                  <label className="mb-1 block font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Tags (vÃ­rgula)</label>
                   <input className="neon-input w-full rounded-lg px-3 py-2 font-body text-base text-ink" placeholder="DEV, MEMES, VIP" value={tags} onChange={(e) => setTags(e.target.value)} />
                 </div>
               </div>
             </div>
           </Section>
 
-          <Section title="Status e presença">
+          <Section title="Status e presenÃ§a">
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-edge bg-black/20 px-3 py-2">
+              <div>
+                <p className="font-body text-xs font-semibold text-ink">PresenÃ§a automÃ¡tica</p>
+                <p className="font-body text-[10px] text-ink-dim">Aberto = online â€¢ segundo plano = ausente â€¢ foco fora = ocupado â€¢ fechou = offline</p>
+              </div>
+              <button type="button" onClick={() => updateSettings({ presenceMode: settings.presenceMode === "manual" ? "auto" : "manual" })} className={`relative h-6 w-11 rounded-full transition-colors ${settings.presenceMode !== "manual" ? "bg-neon-cyan/80" : "bg-edge"}`}>
+                <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${settings.presenceMode !== "manual" ? "left-[22px]" : "left-0.5"}`} />
+              </button>
+            </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {STATUSES.map((s) => (
-                <button key={s.id} onClick={() => setStatus(s.id)} className={`rounded-lg border px-2 py-2 font-body text-[11px] font-semibold transition-all ${status === s.id ? "border-transparent text-void" : "border-edge text-ink-dim hover:text-ink"}`} style={status === s.id ? { background: s.color } : {}}>
-                  {s.label}
+                <button key={s.id} onClick={() => { setStatus(s.id as any); updateSettings({ presenceMode: "manual" }); }} className={`rounded-lg border px-2 py-2 font-body text-[11px] font-semibold transition-all ${status === s.id ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"}`}>
+                  <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: s.color }} />{s.label}
                 </button>
               ))}
             </div>
+            <p className="mt-2 font-body text-[10px] text-ink-dim">{settings.presenceMode === "manual" ? "Modo manual ativo: seu status nÃ£o muda sozinho." : "Modo automÃ¡tico ativo: o status segue sua atividade no app."}</p>
           </Section>
 
           <Section title="Tags de servidor">
             {myTags.length === 0 ? (
-              <p className="rounded-lg border border-edge/60 bg-abyss/30 px-3 py-2 font-body text-[11px] text-ink-dim/60">nenhum servidor com tag — impulsione um servidor até o nível 2 pra desbloquear</p>
+              <p className="rounded-lg border border-edge/60 bg-abyss/30 px-3 py-2 font-body text-[11px] text-ink-dim/60">nenhum servidor com tag â€” impulsione um servidor atÃ© o nÃ­vel 2 pra desbloquear</p>
             ) : (
               <div className="space-y-2">
                 <div className="flex flex-wrap gap-1.5">
@@ -325,11 +337,11 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate font-display text-xs font-bold tracking-wider text-ink uppercase">{tagSrv.name}</p>
-                        <p className="font-body text-[10px] text-ink-dim">{tagSrv.memberIds.length} membros · Nv {tagSrv.level ?? 0}</p>
+                        <p className="font-body text-[10px] text-ink-dim">{tagSrv.memberIds.length} membros Â· Nv {tagSrv.level ?? 0}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button onClick={() => toggleServerTag(tagSrv.id)} className={`rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase transition-all ${me.activeTag === tagSrv.id ? "border border-neon-lime/60 bg-neon-lime/15 text-neon-lime" : "btn-ghost"}`}>
-                          {me.activeTag === tagSrv.id ? "equipada ✓" : "equipar"}
+                          {me.activeTag === tagSrv.id ? "equipada âœ“" : "equipar"}
                         </button>
                         {tagLink && (
                           <button onClick={() => { navigator.clipboard?.writeText(tagLink).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="btn-ghost flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-display text-[9px] font-bold tracking-widest uppercase">
@@ -366,12 +378,12 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
             </div>
           </Section>
 
-          <Section title="Banner, cartão e moldura">
+          <Section title="Banner">
             <div className="space-y-3">
               <div>
-                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Posição do banner</label>
-                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                  {["0% 50%","50% 50%","100% 50%","50% 0%","50% 100%","0% 0%"].map((p) => (
+                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">PosiÃ§Ã£o do banner</label>
+                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+                  {["0% 50%","50% 50%","100% 50%","50% 0%","50% 100%"].map((p) => (
                     <button key={p} type="button" onClick={() => setBannerPos(p)} className={`rounded-lg border px-2 py-1.5 font-body text-[10px] transition-all ${bannerPos === p ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"}`}>{p}</button>
                   ))}
                 </div>
@@ -380,62 +392,25 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
                 <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Escala do banner ({bannerScale.toFixed(1)}x)</label>
                 <input type="range" min={1} max={2} step={0.1} value={bannerScale} onChange={(e) => setBannerScale(Number(e.target.value))} className="w-full accent-neon-cyan" />
               </div>
-              <div>
-                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Cartão de perfil</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {CARD_STYLES.map((c) => (
-                    <button key={c.id} type="button" onClick={() => setCardStyle(c.id)} className={`rounded-lg border px-2.5 py-1.5 font-body text-[11px] transition-all ${cardStyle === c.id ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"}`}>{c.label}</button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Moldura animada (GIF)</label>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => overlayRef.current?.click()} className="btn-ghost rounded-lg px-2.5 py-1.5 font-display text-[9px] font-bold tracking-widest uppercase">Enviar GIF</button>
-                  {decoOverlay && <button type="button" onClick={() => setDecoOverlay(null)} className="btn-ghost rounded-lg px-2.5 py-1.5 font-display text-[9px] font-bold tracking-widest uppercase">Remover</button>}
-                  <input ref={overlayRef} type="file" accept="image/gif,image/png,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (!f || f.size > 500 * 1024) return; const r = new FileReader(); r.onload = () => setDecoOverlay(String(r.result)); r.readAsDataURL(f); }} />
-                </div>
-                <p className="mt-1 font-body text-[10px] text-ink-dim/60">GIF/PNG com transparência sobre o avatar (máx 500KB).</p>
-              </div>
             </div>
           </Section>
 
-          <Section title="Decoração do perfil">
+          <Section title="DecoraÃ§Ã£o do perfil (assets)">
             <div className="space-y-3">
+              <p className="font-body text-[11px] text-ink-dim">Efeitos antigos codados foram removidos. Use assets (PNG/GIF/WebM) aqui. Loja/efeitos VFX entram na prÃ³xima etapa.</p>
               <div>
-                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Efeito de entrada</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {[{id:null,label:"Nenhum"},{id:"neon",label:"✨ Neon"},{id:"fogo",label:"🔥 Fogo"},{id:"gelo",label:"❄️ Gelo"},{id:"trovao",label:"⚡ Trovão"}].map((e) => (
-                    <button key={e.label} type="button" onClick={() => setEntranceEffect(e.id)} className={`rounded-lg border px-2.5 py-1.5 font-body text-[11px] transition-all ${entranceEffect === e.id ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"}`}>{e.label}</button>
-                  ))}
+                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">DecoraÃ§Ã£o do avatar (asset)</label>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => overlayRef.current?.click()} className="btn-ghost rounded-lg px-2.5 py-1.5 font-display text-[9px] font-bold tracking-widest uppercase">Enviar PNG/GIF</button>
+                  {decoOverlay && <button type="button" onClick={() => setDecoOverlay(null)} className="btn-ghost rounded-lg px-2.5 py-1.5 font-display text-[9px] font-bold tracking-widest uppercase">Remover</button>}
                 </div>
+                <p className="mt-1 font-body text-[10px] text-ink-dim/60">Use PNG/GIF com transparÃªncia (mÃ¡x 500KB). Base pronta para VFX/assets.</p>
               </div>
               <div>
-                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Efeito de ícone</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {[{id:null,label:"Nenhum"},{id:"glow",label:"Brilho"},{id:"pulse",label:"Pulso"},{id:"spin",label:"Giro"},{id:"rainbow",label:"Arco-íris"}].map((e) => (
-                    <button key={e.label} type="button" onClick={() => setIconEffect(e.id)} className={`rounded-lg border px-2.5 py-1.5 font-body text-[11px] transition-all ${iconEffect === e.id ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"}`}>{e.label}</button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Cor do blur do perfil</label>
+                <label className="mb-1 block font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Cor do brilho do perfil</label>
                 <div className="flex items-center gap-2">
                   <input type="color" value={blurColor} onChange={(e) => setBlurColor(e.target.value)} className="h-8 w-12 cursor-pointer rounded-lg border border-edge bg-abyss/60" />
                   <span className="font-mono text-[11px] text-ink-dim">{blurColor}</span>
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 flex items-center gap-1.5 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">Fonte do perfil {!canFont && <span className="text-neon-amber" title="Exclusivo VIP Ouro+">🔒 Ouro+</span>}</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {[{id:null,label:"Padrão",cls:""},{id:"bebas",label:"Bebas",cls:"pf-font-bebas"},{id:"pacifico",label:"Pacifico",cls:"pf-font-pacifico"},{id:"press",label:"Press",cls:"pf-font-press"},{id:"lobster",label:"Lobster",cls:"pf-font-lobster"},{id:"playfair",label:"Playfair",cls:"pf-font-playfair"}].map((f) => {
-                    const locked = !!f.id && !canFont;
-                    return (
-                      <button key={f.label} type="button" disabled={locked} onClick={() => !locked && setProfileFont(f.id)} title={locked ? "🔒 Exclusivo para VIP Ouro ou superior" : f.label} className={`rounded-lg border px-2.5 py-1.5 text-[12px] transition-all ${f.cls} ${locked ? "cursor-not-allowed border-neon-amber/40 bg-neon-amber/5 text-neon-amber/60" : profileFont === f.id ? "border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan" : "border-edge text-ink-dim hover:text-ink"}`}>
-                        {locked && <span className="mr-1">🔒</span>}{f.label}
-                      </button>
-                    );
-                  })}
                 </div>
               </div>
             </div>
@@ -461,10 +436,11 @@ export default function ProfileModal({ onClose }: { onClose: () => void }) {
             </Section>
           )}
 
-          <p className="font-body text-[11px] leading-relaxed text-ink-dim/70">VIP, Owner e Dev são concedidos pelos painéis admin — não pode auto-atribuir.</p>
+          <p className="font-body text-[11px] leading-relaxed text-ink-dim/70">VIP, Owner e Dev sÃ£o concedidos pelos painÃ©is admin â€” nÃ£o pode auto-atribuir.</p>
           <button onClick={save} className="btn-neon w-full rounded-xl py-3 font-display text-xs font-bold tracking-[0.25em] uppercase">Salvar perfil</button>
         </div>
       </div>
     </Modal>
   );
 }
+
