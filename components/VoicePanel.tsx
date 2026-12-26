@@ -7,6 +7,7 @@ import { sfx } from "@/lib/sounds";
 import { Markdown } from "@/lib/markdown";
 import { SHARE_QUALITIES, VoiceSession, type RemoteMedia, type ShareQuality } from "@/lib/voice";
 import type { Channel, Server } from "@/lib/types";
+import { canModerate, hasPerm } from "@/lib/core";
 import { Avatar } from "./Avatar";
 
 function Icon({ src, size = 20, className = "" }: { src: string; size?: number; className?: string }) {
@@ -35,12 +36,22 @@ export default function VoicePanel({
   const users = useStore((s) => s.users);
   const settings = useStore((s) => s.settings);
   const updateSettings = useStore((s) => s.updateSettings);
+  const kickMember = useStore((s) => s.kickMember);
+  const banMember = useStore((s) => s.banMember);
+  const toggleMemberRole = useStore((s) => s.toggleMemberRole);
+  const channels = useStore((s) => s.channels);
+  const myRoleIds = (server.memberRoles?.[sessionId ?? ""] ?? []) as string[];
+  const canManage = !!sessionId && (server.ownerId === sessionId || hasPerm(server, sessionId, "manageRoles") || hasPerm(server, sessionId, "kick") || hasPerm(server, sessionId, "ban"));
+  const canKick = !!sessionId && (server.ownerId === sessionId || hasPerm(server, sessionId, "kick"));
+  const canBan = !!sessionId && (server.ownerId === sessionId || hasPerm(server, sessionId, "ban"));
+  const canMove = !!sessionId && (server.ownerId === sessionId || hasPerm(server, sessionId, "manageChannels"));
 
   const play = (fn: () => void) => { if (settings.sounds) fn(); };
 
   const [peers, setPeers] = useState<string[]>([]);
   const [levels, setLevels] = useState<Record<string, number>>({});
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(() => { try { return localStorage.getItem("vc-muted") === "1"; } catch { return false; } });
+  const [deafened, setDeafened] = useState(() => { try { return localStorage.getItem("vc-deafened") === "1"; } catch { return false; } });
   const [camOn, setCamOn] = useState(false);
   const [localCam, setLocalCam] = useState<MediaStream | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -53,8 +64,10 @@ export default function VoicePanel({
   const [videoError, setVideoError] = useState<Record<string, string | null>>({});
   const [compatMode, setCompatMode] = useState<Record<string, boolean>>({});
   const setVoicePresenceAll = useStore((s) => s.setVoicePresenceAll);
+  const setMyVoiceState = useStore((s) => s.setMyVoiceState);
   const [remoteMedia, setRemoteMedia] = useState<Record<string, RemoteMedia>>({});
   const [error, setError] = useState<string | null>(null);
+  const [userMenu, setUserMenu] = useState<string | null>(null);
   const engineRef = useRef<VoiceSession | null>(null);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const camVideoRef = useRef<HTMLVideoElement>(null);
@@ -106,7 +119,12 @@ export default function VoicePanel({
     engineRef.current = engine;
     engine
       .join(channel.id)
-      .then(() => { if (!dead) playNow(() => sfx.voicePack(useStore.getState().settings.voiceSound, true)); })
+      .then(() => {
+        if (dead) return;
+        engine.setMuted(muted);
+        (engine as any).setDeafened?.(deafened);
+        playNow(() => sfx.voicePack(useStore.getState().settings.voiceSound, true));
+      })
       .catch((e) => { if (!dead) setError(e?.message ?? "falha ao entrar no voz"); });
     return () => {
       dead = true;
@@ -139,11 +157,28 @@ export default function VoicePanel({
     }
   }, [remoteMedia, mainScreen]);
 
+  useEffect(() => { try { localStorage.setItem("vc-muted", muted ? "1" : "0"); } catch {} setMyVoiceState(muted, deafened); }, [muted, deafened, setMyVoiceState]);
+  useEffect(() => { engineRef.current?.setMuted(muted); }, [muted]);
+  useEffect(() => { (engineRef.current as any)?.setDeafened?.(deafened); }, [deafened]);
+
   const toggleMute = () => {
     setMuted((m) => {
       const next = !m;
+      if (!next) setDeafened(false);
       engineRef.current?.setMuted(next);
       play(() => sfx.mute(!next));
+      return next;
+    });
+  };
+
+  const toggleDeafen = () => {
+    setDeafened((d) => {
+      const next = !d;
+      if (next) {
+        setMuted(true);
+        engineRef.current?.setMuted(true);
+      }
+      (engineRef.current as any)?.setDeafened?.(next);
       return next;
     });
   };
@@ -188,7 +223,7 @@ export default function VoicePanel({
   };
 
   const lvl = (id: string) => levels[id] ?? 0;
-  const speaking = (id: string) => lvl(id) > 0.08;
+  const speaking = (id: string) => (id === sessionId && (muted || deafened)) ? false : lvl(id) > 0.08;
   const mediaOf = (uid: string) => remoteMedia[uid];
   const stateOf = (uid: string) => mediaStates[uid] ?? { cam: false, screen: false };
 
@@ -334,12 +369,28 @@ export default function VoicePanel({
               const hasCam = isMe ? camOn : !!camStream || st.cam;
               const peerScreen = !isMe && (!!screen || st.screen);
               return (
-                <div key={uid} className="space-y-2">
+                <div key={uid} className="space-y-2" onContextMenu={(e) => { e.preventDefault(); setUserMenu((v) => v === uid ? null : uid); }}>
                   <div
-                    className={`glass relative flex flex-col items-center gap-2 rounded-2xl p-4 transition-all ${
+                    onClick={() => setUserMenu((v) => v === uid ? null : uid)}
+                    className={`glass relative flex cursor-pointer flex-col items-center gap-2 rounded-2xl p-4 transition-all ${
                       spk ? "border-neon-lime/60 glow-cyan" : ""
                     }`}
                   >
+                    {userMenu === uid && !isMe && (
+                      <div className="absolute left-1/2 top-2 z-30 w-56 -translate-x-1/2 rounded-xl border border-edge bg-panel p-1.5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                        <p className="px-2 py-1 font-body text-[10px] font-bold tracking-widest text-ink-dim uppercase">{u.displayName}</p>
+                        {canManage && server.roles.filter((r) => r.id !== "everyone").slice(0,4).map((r) => (
+                          <button key={r.id} onClick={() => { toggleMemberRole(server.id, uid, r.id); setUserMenu(null); }} className="w-full rounded-lg px-2 py-1.5 text-left font-body text-xs text-ink hover:bg-panel-2">Cargo: {r.name}</button>
+                        ))}
+                        {canManage && <div className="my-1 h-px bg-edge/60" />}
+                        {canMove && channels.filter((c) => c.serverId === server.id && c.type === "voice" && c.id !== channel.id).slice(0,4).map((c) => (
+                          <button key={c.id} onClick={() => { setUserMenu(null); /* mover: apenas navegação/aviso */ alert(`Peça para ${u.displayName} entrar em ${c.name} (mover remoto requer sinalização).`); }} className="w-full rounded-lg px-2 py-1.5 text-left font-body text-xs text-ink hover:bg-panel-2">Mover para #{c.name}</button>
+                        ))}
+                        {canKick && <button onClick={() => { if (confirm(`Expulsar ${u.displayName}?`)) { kickMember(server.id, uid); setUserMenu(null); } }} className="w-full rounded-lg px-2 py-1.5 text-left font-body text-xs text-neon-red hover:bg-neon-red/10">Expulsar do servidor</button>}
+                        {canBan && <button onClick={() => { if (confirm(`Banir ${u.displayName}?`)) { banMember(server.id, uid); setUserMenu(null); } }} className="w-full rounded-lg px-2 py-1.5 text-left font-body text-xs text-neon-red hover:bg-neon-red/10">Banir do servidor</button>}
+                        <button onClick={() => setUserMenu(null)} className="w-full rounded-lg px-2 py-1.5 text-left font-body text-xs text-ink-dim hover:bg-panel-2">Fechar</button>
+                      </div>
+                    )}
                     {hasCam && camStream ? (
                       <div className="relative w-full overflow-hidden rounded-xl">
                         <video

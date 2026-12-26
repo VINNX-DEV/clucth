@@ -10,6 +10,7 @@ import { activeVipTier } from "@/lib/vip";
 import { computeAchievements } from "@/lib/achievements";
 import { COSMETICS, NAME_COLORS, NAME_EFFECTS, NAME_FONTS, cosmeticById, cosmeticsByKind, type CosmeticItem, type CosmeticKind } from "@/lib/cosmetics";
 import LockFx from "./LockFx";
+import CosmeticArt from "./CosmeticArt";
 import "./fonts.css";
 
 const STATUSES = [
@@ -36,6 +37,7 @@ export default function ProfileModal({ onClose, onOpenStore }: { onClose: () => 
   const messages = useStore((s) => s.messages);
   const friends = useStore((s) => s.friends);
   const buyItem = useStore((s) => s.buyItem);
+  const setServerNickname = useStore((s) => (s as any).setServerNickname);
   const me = users.find((u) => u.id === sessionId);
   const vipInfo = activeVipTier(me);
   const canFont = !!vipInfo?.animatedGifts;
@@ -198,7 +200,11 @@ export default function ProfileModal({ onClose, onOpenStore }: { onClose: () => 
                 return (
                   <button key={item.id} onClick={() => { if (locked) { flashLock(item.id); setMsg(`Bloqueado: você precisa de ${item.price} coins.`); return; } ownOrBuy(item); }} className={`group relative overflow-hidden rounded-2xl border p-3 text-left transition ${active ? "border-neon-cyan/60 bg-neon-cyan/5" : "border-edge bg-[#1a1a1f] hover:border-ink-dim/40"}`}>
                     <div className="relative mb-3 aspect-square overflow-hidden rounded-xl bg-[#111114]">
-                      <img src={item.image} alt={item.name} className={`h-full w-full object-contain p-2 ${locked ? "opacity-55 grayscale-[0.3]" : ""}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                      {item.image ? (
+                        <img src={item.image} alt={item.name} className={`h-full w-full object-contain p-2 ${locked ? "opacity-55 grayscale-[0.3]" : ""}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                      ) : (
+                        <CosmeticArt kind={item.kind} code={item.code} className={`h-full w-full ${locked ? "opacity-55 grayscale-[0.3]" : ""}`} />
+                      )}
                       {!owned && <span className="absolute right-2 top-2 rounded-md bg-black/70 px-1.5 py-1 font-body text-[10px] font-bold text-neon-amber">{item.price}</span>}
                       {item.tag && <span className="absolute left-2 top-2 rounded-md bg-neon-cyan/20 px-1.5 py-0.5 font-body text-[9px] font-bold text-neon-cyan">{item.tag}</span>}
                       {locked && <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 font-body text-[9px] font-bold text-red-200/90">BLOQUEADO</span>}
@@ -312,9 +318,26 @@ export default function ProfileModal({ onClose, onOpenStore }: { onClose: () => 
         </div>
 
         {profileTab === "server" ? (
-          <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-6">
-            <p className="font-display text-lg font-bold text-ink">Perfis por servidor</p>
-            <p className="mt-2 font-body text-sm text-ink-dim">Personaliza??o por servidor (apelido/avatar por servidor) entra na pr?xima etapa. Por enquanto, use o perfil principal e a tag de servidor abaixo.</p>
+          <div className="rounded-2xl border border-edge bg-[#1a1a1f] p-6 space-y-4">
+            <div>
+              <p className="font-display text-lg font-bold text-ink">Perfis por servidor</p>
+              <p className="mt-2 font-body text-sm text-ink-dim">Defina um apelido diferente em cada servidor (s? aparece naquele servidor).</p>
+            </div>
+            <div className="space-y-3">
+              {servers.filter((sv) => sv.memberIds.includes(me.id)).map((sv) => {
+                const nick = (sv.nicknames ?? {})[me.id] ?? "";
+                return (
+                  <div key={sv.id} className="rounded-xl border border-edge bg-[#111114] p-3">
+                    <p className="mb-2 font-body text-sm font-semibold text-ink">{sv.name}</p>
+                    <div className="flex gap-2">
+                      <input defaultValue={nick} placeholder={me.displayName} className="w-full rounded-lg border border-edge bg-[#0f0f12] px-3 py-2 font-body text-sm text-ink outline-none focus:border-neon-cyan/60" onBlur={(e) => setServerNickname?.(sv.id, me.id, e.target.value)} />
+                      <button onClick={(e) => { const inp = (e.currentTarget.previousElementSibling as HTMLInputElement); setServerNickname?.(sv.id, me.id, inp?.value ?? ""); }} className="rounded-lg bg-neon-cyan/15 px-3 py-2 font-body text-xs font-bold text-neon-cyan ring-1 ring-neon-cyan/25">Salvar</button>
+                    </div>
+                  </div>
+                );
+              })}
+              {servers.filter((sv) => sv.memberIds.includes(me.id)).length === 0 && <p className="font-body text-sm text-ink-dim">Voc? n?o est? em nenhum servidor.</p>}
+            </div>
           </div>
         ) : (
         <div className="grid gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">

@@ -7,6 +7,7 @@ import { COSMETICS, cosmeticById, cosmeticsByKind, type CosmeticItem, type Cosme
 import { Modal } from "./Modals";
 import LockFx from "./LockFx";
 import { Coins, Crown, Flame, Timer, TrendingUp, X, Zap } from "lucide-react";
+import CosmeticArt from "./CosmeticArt";
 
 type Tab = "decorations" | "profileEffects" | "frames" | "nameplates" | "vip" | "fidelidade" | "templates";
 
@@ -65,7 +66,11 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
         className={`group relative overflow-hidden rounded-2xl border text-left transition ${isEq ? "border-neon-cyan/60 bg-[#171c22] shadow-[0_0_0_1px_rgba(34,211,238,.25)]" : "border-edge bg-[#141418] hover:border-ink-dim/40 hover:bg-[#19191f]"}`}
       >
         <div className={`relative overflow-hidden bg-[radial-gradient(circle_at_50%_30%,#2a2a32,#111114_70%)] ${big ? "aspect-[4/4.8]" : "aspect-square"}`}>
-          <img src={item.image} alt={item.name} className={`h-full w-full object-contain p-4 transition duration-300 group-hover:scale-[1.03] ${locked ? "opacity-60 grayscale-[0.3]" : ""}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+          {item.image ? (
+            <img src={item.image} alt={item.name} className={`h-full w-full object-contain p-4 transition duration-300 group-hover:scale-[1.03] ${locked ? "opacity-60 grayscale-[0.3]" : ""}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+          ) : (
+            <CosmeticArt kind={item.kind} code={item.code} className={`h-full w-full ${locked ? "opacity-50 grayscale-[0.3]" : ""}`} />
+          )}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
           {item.tag && <span className="absolute left-3 top-3 z-10 rounded-md bg-neon-cyan/20 px-2 py-1 font-body text-[10px] font-bold text-neon-cyan">{item.tag}</span>}
           {isEq && <span className="absolute right-3 top-3 z-10 rounded-md bg-neon-cyan/20 px-2 py-1 font-body text-[10px] font-bold text-neon-cyan">Equipado</span>}

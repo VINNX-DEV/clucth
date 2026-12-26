@@ -293,12 +293,7 @@ export default function ChatApp() {
             {activeChannel ? (
               activeChannel.type === "voice" ? (
                 voiceChannelId === activeChannel.id ? (
-                  <VoicePanel
-                    key={activeChannel.id}
-                    channel={activeChannel}
-                    server={activeServer}
-                    onLeave={() => setVoiceChannelId(null)}
-                  />
+                  <div className="flex-1" />
                 ) : (
                   <VoiceLobby channel={activeChannel} onJoin={joinVoice} />
                 )
@@ -428,13 +423,13 @@ export default function ChatApp() {
         )}
       </div>
 
-      {/* chamada de voz persistente — barra flutuante quando o usuário navega para outro canal */}
-      {voiceCh && voiceSrv && !voiceFull && (
+      {/* chamada de voz persistente — única instância (full ou mini) */}
+      {voiceCh && voiceSrv && (
         <VoicePanel
           key={voiceCh.id}
           channel={voiceCh}
           server={voiceSrv}
-          mini
+          mini={!voiceFull}
           onLeave={() => setVoiceChannelId(null)}
           onJump={() => {
             setView("server");

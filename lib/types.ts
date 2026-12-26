@@ -140,6 +140,7 @@ export type Server = {
   channelIds: string[];
   roles: Role[];
   memberRoles: Record<string, string[]>; // userId -> roleIds
+  nicknames?: Record<string, string>; // userId -> apelido no servidor
   invites: Invite[];
   public: boolean;
   level?: number; // 0-3 — define limite de emojis e impulse máximo

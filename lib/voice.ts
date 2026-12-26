@@ -380,6 +380,7 @@ export class VoiceSession {
     const audio = new Audio();
     audio.autoplay = true;
     audio.srcObject = stream;
+    audio.muted = !!(this as any)._deafened;
     audio.play().catch(() => {});
     this.remoteAudio.set(userId, audio);
   }
@@ -415,7 +416,11 @@ export class VoiceSession {
   setMuted(muted: boolean) {
     const track = this.localProcessed?.getAudioTracks()[0] ?? this.localRaw?.getAudioTracks()[0];
     if (track) track.enabled = !muted;
-    // renegaociação não é necessária pra enabled
+  }
+
+  setDeafened(deafened: boolean) {
+    for (const [, a] of this.remoteAudio) a.muted = deafened;
+    (this as any)._deafened = deafened;
   }
 
   setSensitivity(v: number) {

@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import {
-  CalendarDays, Check, ChevronDown, Hash, LayoutList, MapPin, Megaphone, Pencil, Plus, Radio, Settings, Trash2, Volume2, VolumeX, X, Zap,
+  CalendarDays, Check, ChevronDown, Hash, HeadphoneOff, LayoutList, MapPin, Megaphone, MicOff, Pencil, Plus, Radio, Settings, Trash2, Volume2, VolumeX, X, Zap,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { levelInfo } from "@/lib/levels";
@@ -57,6 +57,7 @@ export default function ChannelSidebar({
   const me = useStore((s) => s.users.find((u) => u.id === s.sessionId));
   const myUnread = useStore((s) => (s.sessionId ? s.unread?.[s.sessionId] ?? {} : {}));
   const voicePresence = useStore((s) => s.voicePresence ?? {});
+  const voiceStates = useStore((s) => (s as any).voiceStates ?? {});
   const users = useStore((s) => s.users);
   const boostServer = useStore((s) => s.boostServer);
   const updateCategory = useStore((s) => s.updateCategory);
@@ -121,11 +122,13 @@ export default function ChannelSidebar({
             {voicePresence[ch.id].map((m) => {
               const u = users.find((x) => x.id === m.userId);
               if (!u) return null;
+              const vs = (voiceStates as any)[m.userId] ?? {};
               return (
                 <div key={m.userId} className="flex items-center gap-1.5 font-body text-[11px] text-ink-dim">
                   <span className="h-1.5 w-1.5 rounded-full bg-neon-lime" />
                   <span className="truncate">{u.displayName}</span>
                   {m.live && <span className="rounded bg-neon-red/20 px-1 font-display text-[8px] font-bold text-neon-red uppercase">live</span>}
+                  {vs.deafened ? <HeadphoneOff size={11} className="ml-auto text-neon-red/80" /> : vs.muted ? <MicOff size={11} className="ml-auto text-ink-dim/80" /> : null}
                 </div>
               );
             })}

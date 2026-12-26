@@ -331,6 +331,7 @@ const ACTIONS = new Set([
   "timeoutMember", "warnMember", "clearMessages", "setModeration",
   "createInvite", "revokeInvite", "kickMember", "banMember", "unbanMember",
   "createRole", "deleteRole", "toggleMemberRole",
+  "setServerNickname",
   "createEvent", "deleteEvent", "toggleEventGoing",
   "boostServer", "setServerTag",
   // perfil/config
@@ -593,6 +594,14 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
     case "deleteAccount":
       return null;
 
+    case "setServerNickname": {
+      const me = store.getState().users.find((u) => u.id === uid);
+      const srv = store.getState().servers.find((sv: any) => sv.id === actionArgs[0]);
+      if (!srv || !me) return "Servidor n?o encontrado";
+      const target = String(actionArgs[1] ?? "");
+      const can = uid === target || srv.ownerId === uid;
+      return can ? null : "Sem permiss?o";
+    }
     case "verifyOwnerAccess": {
       const me = store.getState().users.find((u) => u.id === uid);
       return me?.isOwner ? null : "Apenas o owner";

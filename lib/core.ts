@@ -91,9 +91,11 @@ export type State = {
   notifications: AppNotification[];
   unread: Record<string, Record<string, UnreadInfo>>; // userId -> channelId -> { count, mention }
   boostFx: { id: string; username: string; serverName: string; previousLevel: number; newLevel: number } | null;
-  voicePresence: Record<string, { userId: string; live: boolean }[]>; // channelId -> membros na call
-  setVoicePresence: (channelId: string, members: { userId: string; live: boolean }[]) => void;
-  setVoicePresenceAll: (rooms: Record<string, { userId: string; live: boolean }[]>) => void;
+  voicePresence: Record<string, { userId: string; live: boolean; muted?: boolean; deafened?: boolean }[]>; // channelId -> membros na call
+  voiceStates: Record<string, { muted?: boolean; deafened?: boolean }>; // userId -> estado de voz
+  setVoicePresence: (channelId: string, members: { userId: string; live: boolean; muted?: boolean; deafened?: boolean }[]) => void;
+  setVoicePresenceAll: (rooms: Record<string, { userId: string; live: boolean; muted?: boolean; deafened?: boolean }[]>) => void;
+  setMyVoiceState: (muted: boolean, deafened: boolean) => void;
 
   // auth
   register: (username: string, displayName: string, password: string, email: string) => string | null;
@@ -163,6 +165,7 @@ export type State = {
   createRole: (serverId: string, name: string, color: string, permissions?: string[]) => void;
   deleteRole: (serverId: string, roleId: string) => void;
   toggleMemberRole: (serverId: string, userId: string, roleId: string) => void;
+  setServerNickname: (serverId: string, userId: string, nick: string) => string | null;
   setRoleBadge: (serverId: string, roleId: string, badgeImage: string | null) => string | null;
   setRoleEmoji: (serverId: string, roleId: string, emoji: string) => string | null;
   createEvent: (serverId: string, ev: Omit<ServerEvent, "id" | "going">) => void;
@@ -403,9 +406,14 @@ export function coreCreator(set: any, get: any) {
         users: [], servers: [], channels: [], dms: [], messages: {},
         sessionId: null, friends: {}, friendRequests: [], blockedIds: {},
         customEmojis: [], botCommands: [], mutedIds: {}, pendingResets: {},
-        notifications: [], unread: {}, boostFx: null, voicePresence: {},
+        notifications: [], unread: {}, boostFx: null, voicePresence: {}, voiceStates: {},
         setVoicePresence: (channelId, members) => set((s) => ({ voicePresence: { ...s.voicePresence, [channelId]: members } })),
         setVoicePresenceAll: (rooms) => set({ voicePresence: rooms }),
+        setMyVoiceState: (muted, deafened) => set((s) => {
+          const me = s.sessionId;
+          if (!me) return {} as any;
+          return { voiceStates: { ...s.voiceStates, [me]: { muted, deafened } } };
+        }),
         settings: { compact: false, notifications: true, sounds: true, spellcheck: true, micSensitivity: 1, noiseSuppression: true, echoCancellation: true, autoGainControl: true },
 
         setHydrated: () => {
@@ -607,7 +615,6 @@ export function coreCreator(set: any, get: any) {
           const cosmetic = !item ? COSMETICS.find((c) => c.id === itemId) : null;
           if (!item && !cosmetic) return "Item n?o encontrado";
           const price = item?.cost ?? cosmetic!.price;
-          if ((me.coins ?? 0) < price) return "Coins insuficientes";
           const now = Date.now();
           if (!item && cosmetic) {
             const owned = (me.decorations ?? []).includes(cosmetic.id) || cosmetic.price === 0;
@@ -637,6 +644,7 @@ export function coreCreator(set: any, get: any) {
             });
             return null;
           }
+          if ((me.coins ?? 0) < price) return "Coins insuficientes";
           if (item.kind === "lootbox") {
             const roll = Math.random();
             set({
@@ -1490,6 +1498,25 @@ export function coreCreator(set: any, get: any) {
               return { ...srv, memberRoles: { ...srv.memberRoles, [userId]: next } };
             }),
           }));
+        },
+
+        setServerNickname: (serverId, userId, nick) => {
+          const { sessionId, servers } = get();
+          if (!sessionId) return "sess?o inv?lida";
+          const srv = servers.find((s) => s.id === serverId);
+          if (!srv) return "servidor n?o encontrado";
+          const canManage = sessionId === userId || srv.ownerId === sessionId || hasPerm(srv, sessionId, "manageRoles");
+          if (!canManage) return "sem permiss?o";
+          const clean = nick.trim().slice(0, 32);
+          set((s) => ({
+            servers: s.servers.map((x) => {
+              if (x.id !== serverId) return x;
+              const nicknames = { ...(x.nicknames ?? {}) };
+              if (!clean) delete nicknames[userId]; else nicknames[userId] = clean;
+              return { ...x, nicknames };
+            }),
+          }));
+          return null;
         },
 
         /* insígnia com imagem do cargo (dataURL) */
