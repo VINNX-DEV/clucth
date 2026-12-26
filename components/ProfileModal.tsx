@@ -348,7 +348,7 @@ export default function ProfileModal({ onClose, onOpenStore }: { onClose: () => 
               <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Presença</p>
               <div className="mb-3 flex items-center justify-between gap-3">
                 <p className="font-body text-xs text-ink-dim">App aberto = online • segundo plano = ausente • mudou de página/foco fora = ocupado • fechou = offline</p>
-                <button type="button" onClick={() => updateSettings({ presenceMode: settings.presenceMode === "manual" ? "auto" : "manual" })} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${settings.presenceMode !== "manual" ? "bg-neon-cyan/80" : "bg-edge"}`}>
+                <button type="button" onClick={() => updateSettings({ presenceMode: settings.presenceMode === "manual" ? "auto" : "manual" })} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${settings.presenceMode !== "manual" ? "bg-[var(--color-toggle)]" : "bg-edge"}`}>
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${settings.presenceMode !== "manual" ? "left-[22px]" : "left-0.5"}`} />
                 </button>
               </div>

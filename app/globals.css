@@ -55,11 +55,30 @@ body {
   color: var(--color-ink);
   font-family: var(--font-body);
 }
+:root { --color-toggle: #e8e8e8; --glass-alpha: 1; }
 
 /* fundo preto puro com grid sutil */
 .neon-bg {
   background: #000;
 }
+html[data-has-bgimg] .neon-bg {
+  background-image: var(--clutch-bg-image);
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+html[data-has-bgimg] .neon-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  pointer-events: none;
+  z-index: 0;
+}
+html[data-has-bgimg] .neon-bg > * { position: relative; z-index: 1; }
+html[data-has-bgimg] .glass { backdrop-filter: blur(10px); background-color: color-mix(in srgb, var(--color-panel) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
+html[data-has-bgimg] .bg-panel { background-color: color-mix(in srgb, var(--color-panel) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
+html[data-has-bgimg] .bg-abyss { background-color: color-mix(in srgb, var(--color-abyss) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
 
 .neon-grid {
   background-image:

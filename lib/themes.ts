@@ -14,6 +14,9 @@ export type ThemePalette = {
   ink: string;
   inkDim: string;
   bg: string;
+  bgImage?: string;
+  toggle?: string;
+  glassAlpha?: number;
 };
 
 export type ThemeDef = {
@@ -107,8 +110,11 @@ export const sanitizeTheme = (t: any): ThemeDef | null => {
   for (const k of PALETTE_KEYS) {
     const v = p[k];
     if (typeof v !== "string" || !v.trim() || v.length > 200) return null;
-    palette[k] = v;
+     (palette as any)[k] = v;
   }
+  if (typeof p.bgImage === "string" && p.bgImage.length < 2_000_000) palette.bgImage = p.bgImage;
+  if (typeof p.toggle === "string" && p.toggle) palette.toggle = p.toggle;
+  if (typeof p.glassAlpha === "number") palette.glassAlpha = Math.max(0.2, Math.min(1, p.glassAlpha));
   return {
     id: String(t.id).slice(0, 60),
     label: String(t.label ?? "Tema personalizado").slice(0, 60),
@@ -172,6 +178,15 @@ export const applyTheme = (id: string) => {
   root.style.setProperty("--color-ink", p.ink);
   root.style.setProperty("--color-ink-dim", p.inkDim);
   root.style.setProperty("--clutch-bg", p.bg);
+  root.style.setProperty("--color-toggle", p.toggle || p.cyan);
+  root.style.setProperty("--glass-alpha", String(p.glassAlpha ?? 1));
+  if (p.bgImage) {
+    root.style.setProperty("--clutch-bg-image", `url("${p.bgImage}")`);
+    root.setAttribute("data-has-bgimg", "1");
+  } else {
+    root.style.removeProperty("--clutch-bg-image");
+    root.removeAttribute("data-has-bgimg");
+  }
 };
 
 /** densidade da interface */

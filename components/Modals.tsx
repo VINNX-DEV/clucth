@@ -1537,7 +1537,7 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
                 <p className="font-body text-sm font-semibold text-ink">Mostrar atividade/status</p>
                 <p className="font-body text-[11px] text-ink-dim">Permitir que outros vejam seu status e atividade</p>
               </div>
-              <span className={`h-5 w-9 rounded-full p-0.5 transition-colors ${(me.privacyShowActivity ?? true) ? "bg-neon-cyan" : "bg-edge"}`}>
+              <span className={`h-5 w-9 rounded-full p-0.5 transition-colors ${(me.privacyShowActivity ?? true) ? "bg-[var(--color-toggle)]" : "bg-edge"}`}>
                 <span className={`block h-4 w-4 rounded-full bg-void transition-transform ${(me.privacyShowActivity ?? true) ? "translate-x-4" : ""}`} />
               </span>
             </button>
@@ -1666,6 +1666,37 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
               </label>
             </div>
           </div>
+          <div className="rounded-xl border border-edge bg-abyss/40 p-4 space-y-3">
+            <p className="font-body text-sm font-semibold text-ink">Fundo &amp; Toggles (tema)</p>
+            <div className="flex flex-wrap gap-2">
+              <label className="btn-ghost cursor-pointer rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase">
+                Foto de fundo
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                  const f = e.target.files?.[0]; if (!f) return;
+                  const r = new FileReader();
+                  r.onload = () => {
+                    const base = themeById(theme) ?? THEMES[0];
+                    const id = base.custom ? base.id : `custom-${Date.now().toString(36)}`;
+                    const t = { ...base, id, label: base.custom ? base.label : "Tema personalizado", desc: "Personalizado", custom: true, palette: { ...base.palette, bgImage: String(r.result) } };
+                    saveCustomThemes([...getCustomThemes().filter((x) => x.id !== id), t]); applyTheme(id); setTheme(id);
+                  }; r.readAsDataURL(f);
+                }} />
+              </label>
+              <button onClick={() => { const base = themeById(theme) ?? THEMES[0]; const id = base.custom ? base.id : `custom-${Date.now().toString(36)}`; const t = { ...base, id, label: base.custom ? base.label : "Tema personalizado", desc: "Personalizado", custom: true, palette: { ...base.palette, bgImage: undefined } }; saveCustomThemes([...getCustomThemes().filter((x) => x.id !== id), t]); applyTheme(id); setTheme(id); }} className="btn-ghost rounded-lg px-3 py-1.5 font-display text-[10px] font-bold tracking-widest uppercase">Remover foto</button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="rounded-lg border border-edge bg-abyss/60 px-3 py-2">
+                <span className="mb-1 block font-body text-[11px] text-ink-dim">Cor das toggles</span>
+                <input type="color" value={(themeById(theme)?.palette.toggle) || (themeById(theme)?.palette.cyan) || "#e8e8e8"} onChange={(e) => { const base = themeById(theme) ?? THEMES[0]; const id = base.custom ? base.id : `custom-${Date.now().toString(36)}`; const t = { ...base, id, label: base.custom ? base.label : "Tema personalizado", desc: "Personalizado", custom: true, palette: { ...base.palette, toggle: e.target.value } }; saveCustomThemes([...getCustomThemes().filter((x) => x.id !== id), t]); applyTheme(id); setTheme(id); }} className="h-9 w-14 cursor-pointer rounded border-0 bg-transparent" />
+              </label>
+              <label className="rounded-lg border border-edge bg-abyss/60 px-3 py-2">
+                <span className="mb-1 block font-body text-[11px] text-ink-dim">Transparência dos painéis</span>
+                <input type="range" min={0.35} max={1} step={0.05} value={themeById(theme)?.palette.glassAlpha ?? 1} onChange={(e) => { const v = Number(e.target.value); const base = themeById(theme) ?? THEMES[0]; const id = base.custom ? base.id : `custom-${Date.now().toString(36)}`; const t = { ...base, id, label: base.custom ? base.label : "Tema personalizado", desc: "Personalizado", custom: true, palette: { ...base.palette, glassAlpha: v } }; saveCustomThemes([...getCustomThemes().filter((x) => x.id !== id), t]); applyTheme(id); setTheme(id); }} className="w-full accent-neon-cyan" />
+              </label>
+            </div>
+            <p className="font-body text-[10px] text-ink-dim">Foto de fundo + transparência = tema vidro. Ao editar tema padrão, vira “Tema personalizado”.</p>
+          </div>
+
           <div className="rounded-xl border border-edge bg-abyss/40 p-4">
             <p className="mb-2 font-body text-sm font-semibold text-ink">Densidade da interface</p>
             <div className="grid grid-cols-3 gap-2">
@@ -1706,7 +1737,7 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
                 <p className="font-body text-sm font-semibold text-ink">{o.label}</p>
                 <p className="font-body text-[11px] text-ink-dim">{o.desc}</p>
               </div>
-              <span className={`h-5 w-9 rounded-full p-0.5 transition-colors ${settings[o.key] ? "bg-neon-cyan" : "bg-edge"}`}>
+              <span className={`h-5 w-9 rounded-full p-0.5 transition-colors ${settings[o.key] ? "bg-[var(--color-toggle)]" : "bg-edge"}`}>
                 <span className={`block h-4 w-4 rounded-full bg-void transition-transform ${settings[o.key] ? "translate-x-4" : ""}`} />
               </span>
             </button>
@@ -1775,7 +1806,7 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
                 <p className="font-body text-sm font-semibold text-ink">{o.label}</p>
                 <p className="font-body text-[11px] text-ink-dim">{o.desc}</p>
               </div>
-              <span className={`h-5 w-9 rounded-full p-0.5 transition-colors ${settings[o.key] ? "bg-neon-cyan" : "bg-edge"}`}>
+              <span className={`h-5 w-9 rounded-full p-0.5 transition-colors ${settings[o.key] ? "bg-[var(--color-toggle)]" : "bg-edge"}`}>
                 <span className={`block h-4 w-4 rounded-full bg-void transition-transform ${settings[o.key] ? "translate-x-4" : ""}`} />
               </span>
             </button>

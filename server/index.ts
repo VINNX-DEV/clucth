@@ -595,11 +595,10 @@ function authorizeAction(name: string, args: any[], uid: string): string | null 
       return null;
 
     case "setServerNickname": {
-      const me = store.getState().users.find((u) => u.id === uid);
-      const srv = store.getState().servers.find((sv: any) => sv.id === actionArgs[0]);
-      if (!srv || !me) return "Servidor n?o encontrado";
-      const target = String(actionArgs[1] ?? "");
-      const can = uid === target || srv.ownerId === uid;
+      const srv = store.getState().servers.find((sv: any) => sv.id === args[0]);
+      if (!srv) return "Servidor n?o encontrado";
+      const target = String(args[1] ?? "");
+      const can = uid === target || srv.ownerId === uid || hasPerm(srv, uid, "manageRoles");
       return can ? null : "Sem permiss?o";
     }
     case "verifyOwnerAccess": {

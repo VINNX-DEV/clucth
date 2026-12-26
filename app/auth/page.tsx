@@ -398,7 +398,7 @@ export default function AuthPage() {
                     className="flex w-full items-center justify-between rounded-lg border border-edge bg-abyss/40 px-3 py-2 transition-all hover:border-neon-cyan/30"
                   >
                     <span className="font-body text-xs text-ink-dim">Lembrar de mim</span>
-                    <span className={`flex h-4 w-8 items-center rounded-full p-0.5 transition-colors ${remember ? "bg-neon-cyan" : "bg-edge"}`}>
+                    <span className={`flex h-4 w-8 items-center rounded-full p-0.5 transition-colors ${remember ? "bg-[var(--color-toggle)]" : "bg-edge"}`}>
                       <span className={`block h-3 w-3 rounded-full bg-void transition-transform ${remember ? "translate-x-4" : ""}`} />
                     </span>
                   </button>
