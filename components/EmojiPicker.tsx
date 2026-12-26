@@ -26,7 +26,7 @@ export default function EmojiPicker({
   return (
     <div
       ref={ref}
-      className="glass absolute bottom-14 left-0 z-30 flex max-h-72 w-72 flex-col overflow-hidden rounded-xl"
+      className="absolute bottom-14 left-0 z-30 flex max-h-72 w-72 flex-col overflow-hidden rounded-xl border border-neon-cyan/20 bg-panel/95 shadow-2xl backdrop-blur"
     >
       <div className="flex border-b border-edge">
         {(["std", "custom"] as const).map((t) => (

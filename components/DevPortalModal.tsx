@@ -435,6 +435,9 @@ export default function DevPortalModal({ onClose }: { onClose: () => void }) {
 
           {tab === "bots" && (
             <div className="space-y-4">
+              <a href="/dev/docs" target="_blank" rel="noreferrer" className="btn-neon flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-display text-[11px] font-bold tracking-widest uppercase">
+                <BookOpen size={14} /> Abrir documentação completa da API
+              </a>
               <div className="rounded-xl border border-edge bg-abyss/40 p-3">
                 <p className="mb-2 font-display text-[10px] font-bold tracking-widest text-ink-dim uppercase">Criar bot</p>
                 <div className="flex gap-2">

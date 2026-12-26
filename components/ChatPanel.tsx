@@ -1061,7 +1061,7 @@ export default function ChatPanel({
             />
           )}
           {reactFor && (
-            <div className="glass absolute bottom-14 left-16 z-30 rounded-xl p-2">
+            <div className="absolute bottom-14 left-16 z-30 rounded-xl border border-edge bg-panel/95 p-2 shadow-2xl backdrop-blur">
               <div className="grid grid-cols-8 gap-0.5">
                 {["❤️","😂","⚡","🔥","💯","👀","🎉","😎","😭","🤔","👍","👎","🚀","💀","🗿","✨"].map((e) => (
                   <button

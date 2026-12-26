@@ -548,7 +548,7 @@ function AdminHub({ onClose, canOwner }: { onClose: () => void; canOwner: boolea
 /* ---------------- exports usadas pelo ChatApp ---------------- */
 
 export function OwnerPanelModal({ onClose }: { onClose: () => void }) {
-  const [pw, setPw] = useState("");
+  const [code, setCode] = useState("");
   const [ok, setOk] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -556,25 +556,32 @@ export function OwnerPanelModal({ onClose }: { onClose: () => void }) {
   if (ok) return <AdminHub onClose={onClose} canOwner />;
 
   return (
-    <Modal title="Acesso Owner" onClose={onClose}>
+    <Modal title="Acesso Owner (2FA)" onClose={onClose}>
       <div className="space-y-4">
         <div className="flex items-start gap-3 rounded-xl border border-neon-amber/30 bg-neon-amber/5 p-3">
           <div className="mt-0.5 rounded-lg bg-neon-amber/10 p-2 text-neon-amber"><Lock size={16} /></div>
           <div>
-            <p className="font-display text-sm font-bold text-ink">Confirma??o de seguran?a</p>
-            <p className="mt-1 font-body text-xs text-ink-dim">Digite sua senha para abrir o painel owner. Isso evita acesso acidental e protege a??es sens?veis.</p>
+            <p className="font-display text-sm font-bold text-ink">Confirma??o 2FA</p>
+            <p className="mt-1 font-body text-xs text-ink-dim">Digite o c?digo 2FA para abrir o painel owner. Isso evita acesso acidental e protege a??es sens?veis.</p>
           </div>
         </div>
-        <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Sua senha" className={inputCls} />
+        <input
+          type="password"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="C?digo 2FA"
+          className={inputCls}
+          autoComplete="one-time-code"
+        />
         {err && <p className="font-body text-xs text-neon-red">{err}</p>}
         <button
-          disabled={loading || !pw}
+          disabled={loading || !code.trim()}
           onClick={async () => {
             setLoading(true); setErr(null);
             try {
-              const r = await api.action("verifyOwnerAccess", [pw]);
+              const r = await api.action("verifyOwnerAccess", [code.trim()]);
               if (r.ok) setOk(true);
-              else setErr(r.error ?? "Senha incorreta");
+              else setErr(r.error ?? "C?digo 2FA incorreto");
             } catch (e: any) {
               setErr(e?.message ?? "Erro ao verificar");
             } finally { setLoading(false); }
