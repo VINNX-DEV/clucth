@@ -5,8 +5,8 @@ import { useStore, isVipActive } from "@/lib/store";
 import { DAILY_COINS, LOGIN_STREAK_BONUS, SERVER_TEMPLATES, SHOP_ITEMS, type ShopItem } from "@/lib/shop";
 import { COSMETICS, cosmeticById, cosmeticsByKind, type CosmeticItem, type CosmeticKind } from "@/lib/cosmetics";
 import { Modal } from "./Modals";
-import { Avatar } from "./Avatar";
-import { Coins, Crown, Flame, Gift, Sparkles, Timer, TrendingUp, X, Zap } from "lucide-react";
+import LockFx from "./LockFx";
+import { Coins, Crown, Flame, Timer, TrendingUp, X, Zap } from "lucide-react";
 
 type Tab = "decorations" | "profileEffects" | "frames" | "nameplates" | "vip" | "fidelidade" | "templates";
 
@@ -30,6 +30,8 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("decorations");
   const [previewTpl, setPreviewTpl] = useState<string | null>(null);
+  const [lockedHit, setLockedHit] = useState<string | null>(null);
+  const flashLock = (id: string) => { setLockedHit(id); window.setTimeout(() => setLockedHit((v) => (v === id ? null : v)), 1200); };
 
   if (!me) return null;
   const coins = me.coins ?? 0;
@@ -52,18 +54,24 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
   const CosmeticCard = ({ item, big = false }: { item: CosmeticItem; big?: boolean }) => {
     const isOwned = owned(item.id, item.price);
     const isEq = equipped(item);
+    const locked = !isOwned && coins < item.price;
+    const showLock = lockedHit === item.id;
     return (
       <button
-        onClick={() => act(() => buyItem(item.id), isOwned ? (isEq ? "Desequipado" : `"${item.name}" equipado!`) : `"${item.name}" adquirido!`)}
+        onClick={() => {
+          if (locked) { flashLock(item.id); setMsg(`"${item.name}" bloqueado — você precisa de ${item.price} coins.`); return; }
+          act(() => buyItem(item.id), isOwned ? (isEq ? "Desequipado" : `"${item.name}" equipado!`) : `"${item.name}" adquirido!`);
+        }}
         className={`group relative overflow-hidden rounded-2xl border text-left transition ${isEq ? "border-neon-cyan/60 bg-[#171c22] shadow-[0_0_0_1px_rgba(34,211,238,.25)]" : "border-edge bg-[#141418] hover:border-ink-dim/40 hover:bg-[#19191f]"}`}
       >
         <div className={`relative overflow-hidden bg-[radial-gradient(circle_at_50%_30%,#2a2a32,#111114_70%)] ${big ? "aspect-[4/4.8]" : "aspect-square"}`}>
-          <img src={item.image} alt={item.name} className="h-full w-full object-contain p-4 transition duration-300 group-hover:scale-[1.03]" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+          <img src={item.image} alt={item.name} className={`h-full w-full object-contain p-4 transition duration-300 group-hover:scale-[1.03] ${locked ? "opacity-60 grayscale-[0.3]" : ""}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
-          {item.tag && <span className="absolute left-3 top-3 rounded-md bg-neon-cyan/20 px-2 py-1 font-body text-[10px] font-bold text-neon-cyan">{item.tag}</span>}
-          {isEq && <span className="absolute right-3 top-3 rounded-md bg-neon-cyan/20 px-2 py-1 font-body text-[10px] font-bold text-neon-cyan">Equipado</span>}
-          {!isOwned && <span className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white/80">🔒</span>}
-          {isOwned && !isEq && <span className="absolute right-3 top-3 rounded-md bg-white/10 px-2 py-1 font-body text-[10px] font-bold text-ink">Possuído</span>}
+          {item.tag && <span className="absolute left-3 top-3 z-10 rounded-md bg-neon-cyan/20 px-2 py-1 font-body text-[10px] font-bold text-neon-cyan">{item.tag}</span>}
+          {isEq && <span className="absolute right-3 top-3 z-10 rounded-md bg-neon-cyan/20 px-2 py-1 font-body text-[10px] font-bold text-neon-cyan">Equipado</span>}
+          {!isOwned && !isEq && <span className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white/80">🔒</span>}
+          {isOwned && !isEq && <span className="absolute right-3 top-3 z-10 rounded-md bg-white/10 px-2 py-1 font-body text-[10px] font-bold text-ink">Possuído</span>}
+          {locked && <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-20 bg-gradient-to-t from-black/40 to-transparent" />}
         </div>
         <div className="p-4">
           <p className="truncate font-body text-sm font-semibold text-ink">{item.name}</p>
@@ -71,8 +79,10 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
             <Coins size={14} className="text-neon-amber" />
             <span className={isOwned ? "text-ink-dim/60 line-through" : "text-neon-amber font-semibold"}>{item.price}</span>
             {isOwned && <span className="ml-1 text-neon-lime">possui</span>}
+            {locked && <span className="ml-auto font-body text-[11px] text-red-300/80">bloqueado</span>}
           </div>
         </div>
+        <LockFx show={showLock} label="Bloqueado" />
       </button>
     );
   };
@@ -80,8 +90,9 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
   const ShopCard = ({ item }: { item: ShopItem }) => {
     const afford = coins >= item.cost;
     const canPreview = item.kind === "template" && !!item.templateId;
+    const showLock = lockedHit === item.id;
     return (
-      <div className="overflow-hidden rounded-2xl border border-edge bg-[#141418]">
+      <div className="relative overflow-hidden rounded-2xl border border-edge bg-[#141418]">
         <div className="flex items-center gap-3 border-b border-edge/60 p-4">
           <span className="grid h-12 w-12 place-items-center rounded-xl bg-[#1f1f25] text-2xl">{item.icon}</span>
           <div className="min-w-0">
@@ -93,9 +104,10 @@ export default function StoreModal({ onClose }: { onClose: () => void }) {
           <p className="min-h-[40px] font-body text-sm text-ink-dim">{item.desc}</p>
           <div className="mt-4 flex gap-2">
             {canPreview && <button onClick={() => setPreviewTpl(item.templateId!)} className="rounded-lg border border-edge px-3 py-2 font-body text-xs font-semibold text-ink-dim hover:text-ink">Ver</button>}
-            <button disabled={!afford} onClick={() => act(() => buyItem(item.id), `"${item.name}" adquirido!`)} className="flex-1 rounded-lg bg-neon-cyan/15 px-3 py-2 font-display text-[10px] font-bold tracking-widest text-neon-cyan uppercase ring-1 ring-neon-cyan/25 hover:bg-neon-cyan/20 disabled:opacity-40">{afford ? "Comprar" : "Coins insuficientes"}</button>
+            <button onClick={() => { if (!afford) { flashLock(item.id); setMsg(`"${item.name}" bloqueado — você precisa de ${item.cost} coins.`); return; } act(() => buyItem(item.id), `"${item.name}" adquirido!`); }} className={`flex-1 rounded-lg px-3 py-2 font-display text-[10px] font-bold tracking-widest uppercase ring-1 ${afford ? "bg-neon-cyan/15 text-neon-cyan ring-neon-cyan/25 hover:bg-neon-cyan/20" : "bg-white/5 text-ink-dim ring-white/10"}`}>{afford ? "Comprar" : "Bloqueado"}</button>
           </div>
         </div>
+        <LockFx show={showLock} label="Bloqueado" />
       </div>
     );
   };

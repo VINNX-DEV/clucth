@@ -9,6 +9,7 @@ import { Modal } from "./Modals";
 import { activeVipTier } from "@/lib/vip";
 import { computeAchievements } from "@/lib/achievements";
 import { COSMETICS, NAME_COLORS, NAME_EFFECTS, NAME_FONTS, cosmeticById, cosmeticsByKind, type CosmeticItem, type CosmeticKind } from "@/lib/cosmetics";
+import LockFx from "./LockFx";
 import "./fonts.css";
 
 const STATUSES = [
@@ -60,8 +61,10 @@ export default function ProfileModal({ onClose, onOpenStore }: { onClose: () => 
   const [copiedId, setCopiedId] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [profileTab, setProfileTab] = useState<"main"|"server">("main");
+  const [lockedHit, setLockedHit] = useState<string | null>(null);
   const bannerRef = useRef<HTMLInputElement>(null);
   const avatarRef = useRef<HTMLInputElement>(null);
+  const flashLock = (id: string) => { setLockedHit(id); window.setTimeout(() => setLockedHit((v) => (v === id ? null : v)), 1200); };
 
   if (!me) return null;
 
@@ -194,15 +197,18 @@ export default function ProfileModal({ onClose, onOpenStore }: { onClose: () => 
               {items.map((item) => {
                 const owned = (me.decorations ?? []).includes(item.id) || item.price === 0;
                 const active = selected === item.id;
+                const locked = !owned && (me.coins ?? 0) < item.price;
                 return (
-                  <button key={item.id} onClick={() => ownOrBuy(item)} className={`group rounded-2xl border p-3 text-left transition ${active ? "border-neon-cyan/60 bg-neon-cyan/5" : "border-edge bg-[#1a1a1f] hover:border-ink-dim/40"}`}>
+                  <button key={item.id} onClick={() => { if (locked) { flashLock(item.id); setMsg(`Bloqueado: você precisa de ${item.price} coins.`); return; } ownOrBuy(item); }} className={`group relative overflow-hidden rounded-2xl border p-3 text-left transition ${active ? "border-neon-cyan/60 bg-neon-cyan/5" : "border-edge bg-[#1a1a1f] hover:border-ink-dim/40"}`}>
                     <div className="relative mb-3 aspect-square overflow-hidden rounded-xl bg-[#111114]">
-                      <img src={item.image} alt={item.name} className="h-full w-full object-contain p-2" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                      <img src={item.image} alt={item.name} className={`h-full w-full object-contain p-2 ${locked ? "opacity-55 grayscale-[0.3]" : ""}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
                       {!owned && <span className="absolute right-2 top-2 rounded-md bg-black/70 px-1.5 py-1 font-body text-[10px] font-bold text-neon-amber">{item.price}</span>}
                       {item.tag && <span className="absolute left-2 top-2 rounded-md bg-neon-cyan/20 px-1.5 py-0.5 font-body text-[9px] font-bold text-neon-cyan">{item.tag}</span>}
+                      {locked && <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 font-body text-[9px] font-bold text-red-200/90">BLOQUEADO</span>}
                     </div>
                     <p className="truncate font-body text-sm font-semibold text-ink">{item.name}</p>
-                    <p className="font-body text-[11px] text-ink-dim">{owned ? (active ? "Equipado" : "Possuído") : `Comprar • ${item.price} coins`}</p>
+                    <p className="font-body text-[11px] text-ink-dim">{owned ? (active ? "Equipado" : "Possuído") : locked ? `Faltam ${item.price - (me.coins ?? 0)} coins` : `Comprar • ${item.price} coins`}</p>
+                    <LockFx show={lockedHit === item.id} label="Sem coins" />
                   </button>
                 );
               })}
@@ -238,12 +244,16 @@ export default function ProfileModal({ onClose, onOpenStore }: { onClose: () => 
           <div>
             <p className="mb-3 font-body text-sm font-bold text-ink">Fonte</p>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-              {NAME_FONTS.map((f) => (
-                <button key={f.id} disabled={f.id !== "default" && !canFont} onClick={() => setProfileFont(f.id === "default" ? null : f.id)} className={`rounded-xl border px-2 py-3 text-center transition ${ (profileFont ?? "default") === f.id ? "border-neon-cyan/60 bg-neon-cyan/10" : "border-edge bg-[#1a1a1f] hover:border-ink-dim/40"} ${f.id !== "default" && !canFont ? "opacity-40" : ""}`}>
-                  <span className={`block text-xl text-ink ${f.id !== "default" ? `pf-font-${f.id}` : ""}`}>Gg</span>
-                  <span className="mt-1 block font-body text-[10px] text-ink-dim">{f.label}</span>
-                </button>
-              ))}
+              {NAME_FONTS.map((f) => {
+                const locked = f.id !== "default" && !canFont;
+                return (
+                  <button key={f.id} onClick={() => { if (locked) { flashLock(`font-${f.id}`); setMsg("Fonte bloqueada: requer VIP Ouro+."); return; } setProfileFont(f.id === "default" ? null : f.id); }} className={`relative overflow-hidden rounded-xl border px-2 py-3 text-center transition ${ (profileFont ?? "default") === f.id ? "border-neon-cyan/60 bg-neon-cyan/10" : "border-edge bg-[#1a1a1f] hover:border-ink-dim/40"} ${locked ? "opacity-70" : ""}`}>
+                    <span className={`block text-xl text-ink ${f.id !== "default" ? `pf-font-${f.id}` : ""}`}>Gg</span>
+                    <span className="mt-1 block font-body text-[10px] text-ink-dim">{f.label}</span>
+                    <LockFx show={lockedHit === `font-${f.id}`} label="VIP Ouro+" />
+                  </button>
+                );
+              })}
             </div>
             {!canFont && <p className="mt-2 font-body text-[11px] text-neon-amber">Fontes especiais: VIP Ouro+.</p>}
           </div>
