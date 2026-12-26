@@ -17,6 +17,8 @@ export type ThemePalette = {
   bgImage?: string;
   toggle?: string;
   glassAlpha?: number;
+  glassBlur?: number;
+  msgAlpha?: number;
 };
 
 export type ThemeDef = {
@@ -114,7 +116,9 @@ export const sanitizeTheme = (t: any): ThemeDef | null => {
   }
   if (typeof p.bgImage === "string" && p.bgImage.length < 2_000_000) palette.bgImage = p.bgImage;
   if (typeof p.toggle === "string" && p.toggle) palette.toggle = p.toggle;
-  if (typeof p.glassAlpha === "number") palette.glassAlpha = Math.max(0.2, Math.min(1, p.glassAlpha));
+  if (typeof p.glassAlpha === "number") palette.glassAlpha = Math.max(0.15, Math.min(1, p.glassAlpha));
+  if (typeof p.glassBlur === "number") palette.glassBlur = Math.max(0, Math.min(30, p.glassBlur));
+  if (typeof p.msgAlpha === "number") palette.msgAlpha = Math.max(0, Math.min(1, p.msgAlpha));
   return {
     id: String(t.id).slice(0, 60),
     label: String(t.label ?? "Tema personalizado").slice(0, 60),
@@ -180,6 +184,8 @@ export const applyTheme = (id: string) => {
   root.style.setProperty("--clutch-bg", p.bg);
   root.style.setProperty("--color-toggle", p.toggle || p.cyan);
   root.style.setProperty("--glass-alpha", String(p.glassAlpha ?? 1));
+  root.style.setProperty("--glass-blur", `${p.glassBlur ?? 8}px`);
+  root.style.setProperty("--msg-alpha", String(p.msgAlpha ?? 0));
   if (p.bgImage) {
     root.style.setProperty("--clutch-bg-image", `url("${p.bgImage}")`);
     root.setAttribute("data-has-bgimg", "1");

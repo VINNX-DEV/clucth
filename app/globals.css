@@ -55,30 +55,25 @@ body {
   color: var(--color-ink);
   font-family: var(--font-body);
 }
-:root { --color-toggle: #e8e8e8; --glass-alpha: 1; }
+:root { --color-toggle: #e8e8e8; --glass-alpha: 1; --glass-blur: 8px; --msg-alpha: 0; }
 
 /* fundo preto puro com grid sutil */
 .neon-bg {
   background: #000;
 }
 html[data-has-bgimg] .neon-bg {
-  background-image: var(--clutch-bg-image);
+  background-image: linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)), var(--clutch-bg-image);
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
 }
-html[data-has-bgimg] .neon-bg::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.45);
-  pointer-events: none;
-  z-index: 0;
-}
-html[data-has-bgimg] .neon-bg > * { position: relative; z-index: 1; }
-html[data-has-bgimg] .glass { backdrop-filter: blur(10px); background-color: color-mix(in srgb, var(--color-panel) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
+html[data-has-bgimg] .glass { backdrop-filter: blur(var(--glass-blur, 8px)); background-color: color-mix(in srgb, var(--color-panel) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
 html[data-has-bgimg] .bg-panel { background-color: color-mix(in srgb, var(--color-panel) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
+html[data-has-bgimg] .bg-panel-2 { background-color: color-mix(in srgb, var(--color-panel-2) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
 html[data-has-bgimg] .bg-abyss { background-color: color-mix(in srgb, var(--color-abyss) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
+html[data-has-bgimg] .bg-void { background-color: color-mix(in srgb, var(--color-void) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
+html[data-has-bgimg] [class*="bg-panel\/"] { backdrop-filter: blur(var(--glass-blur, 8px)); }
+html[data-has-bgimg] .msg-in { background-color: color-mix(in srgb, var(--color-panel) calc(var(--msg-alpha, 0) * 100%), transparent); border-radius: 8px; }
 
 .neon-grid {
   background-image:
