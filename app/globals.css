@@ -67,16 +67,17 @@ html[data-has-bgimg] .neon-bg {
   background-position: center;
   background-attachment: fixed;
 }
-html[data-has-bgimg] .glass { background-color: color-mix(in srgb, var(--color-panel) calc(max(var(--glass-alpha, 1), 0.82) * 100%), transparent) !important; backdrop-filter: blur(var(--glass-blur, 8px)); }
-html[data-has-bgimg] .bg-panel,
-html[data-has-bgimg] [class*="bg-panel/"] { background-color: color-mix(in srgb, var(--color-panel) calc(var(--glass-alpha, 1) * 100%), transparent) !important; backdrop-filter: blur(var(--glass-blur, 8px)); }
-html[data-has-bgimg] .bg-panel-2,
-html[data-has-bgimg] [class*="bg-panel-2/"] { background-color: color-mix(in srgb, var(--color-panel-2) calc(var(--glass-alpha, 1) * 100%), transparent) !important; backdrop-filter: blur(var(--glass-blur, 8px)); }
-html[data-has-bgimg] .bg-abyss,
-html[data-has-bgimg] [class*="bg-abyss/"] { background-color: color-mix(in srgb, var(--color-abyss) calc(var(--glass-alpha, 1) * 100%), transparent) !important; backdrop-filter: blur(var(--glass-blur, 8px)); }
-html[data-has-bgimg] .bg-void,
-html[data-has-bgimg] [class*="bg-void/"] { background-color: color-mix(in srgb, var(--color-void) calc(var(--glass-alpha, 1) * 100%), transparent) !important; backdrop-filter: blur(var(--glass-blur, 8px)); }
-html[data-has-bgimg] .msg-in { background-color: color-mix(in srgb, var(--color-panel) calc(var(--msg-alpha, 0) * 100%), transparent); border-radius: 8px; backdrop-filter: blur(calc(var(--glass-blur, 8px) * 0.35)); }
+/* bg image: glass + transpar?ncia configur?vel (apenas com foto de fundo ativa) */
+html[data-has-bgimg] .glass {
+  background-color: color-mix(in srgb, var(--color-panel) calc(max(var(--glass-alpha, 1), 0.82) * 100%), transparent) !important;
+  backdrop-filter: blur(var(--glass-blur, 8px)) !important;
+}
+/* containers estruturais (n?o bot?es/chips) */
+html[data-has-bgimg] :is(aside,header,footer,section,main,nav,div)[class*="bg-panel/"] { background-color: color-mix(in srgb, var(--color-panel) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
+html[data-has-bgimg] :is(aside,header,footer,section,main,nav,div)[class*="bg-panel-2/"] { background-color: color-mix(in srgb, var(--color-panel-2) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
+html[data-has-bgimg] :is(aside,header,footer,section,main,nav,div)[class*="bg-abyss/"] { background-color: color-mix(in srgb, var(--color-abyss) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
+html[data-has-bgimg] :is(aside,header,footer,section,main,nav,div)[class*="bg-void/"] { background-color: color-mix(in srgb, var(--color-void) calc(var(--glass-alpha, 1) * 100%), transparent) !important; }
+html[data-has-bgimg] .msg-in { background-color: color-mix(in srgb, var(--color-panel) calc(var(--msg-alpha, 0) * 100%), transparent); border-radius: 8px; }
 
 .neon-grid {
   background-image:

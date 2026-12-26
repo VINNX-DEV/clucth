@@ -342,12 +342,12 @@ export default function ProfileModal({ onClose, onOpenStore }: { onClose: () => 
         ) : (
         <div className="grid gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
           <div className="space-y-3 xl:sticky xl:top-0 xl:self-start">
-            <p className="font-body text-[11px] font-bold tracking-[0.18em] text-ink-dim uppercase">Pré-visualização</p>
+            <p className="font-body text-[11px] font-bold tracking-[0.18em] text-ink-dim uppercase">Pr?-visualiza??o</p>
             <PreviewCard big />
             <div className="rounded-xl border border-edge bg-[#1a1a1f] p-4">
-              <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Presença</p>
+              <p className="mb-2 font-body text-[11px] font-bold tracking-widest text-ink-dim uppercase">Presen?a</p>
               <div className="mb-3 flex items-center justify-between gap-3">
-                <p className="font-body text-xs text-ink-dim">App aberto = online • segundo plano = ausente • mudou de página/foco fora = ocupado • fechou = offline</p>
+                <p className="font-body text-xs text-ink-dim">App aberto = online ? segundo plano = ausente ? mudou de p?gina/foco fora = ocupado ? fechou = offline</p>
                 <button type="button" onClick={() => updateSettings({ presenceMode: settings.presenceMode === "manual" ? "auto" : "manual" })} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${settings.presenceMode !== "manual" ? "bg-[var(--color-toggle)]" : "bg-edge"}`}>
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${settings.presenceMode !== "manual" ? "left-[22px]" : "left-0.5"}`} />
                 </button>
