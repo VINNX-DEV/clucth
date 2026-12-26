@@ -1,8 +1,19 @@
 /* Fontes especiais de perfil — VIP Ouro+ */
-@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Pacifico&family=Press+Start+2P&family=Lobster&family=Playfair+Display:wght@700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Pacifico&family=Press+Start+2P&family=Lobster&family=Playfair+Display:wght@700&family=Orbitron:wght@700&family=Righteous&family=Bungee&family=Caveat:wght@700&family=Monoton&family=Abril+Fatface&family=Space+Grotesk:wght@700&family=Permanent+Marker&family=Cinzel:wght@700&family=Chakra+Petch:wght@700&family=Sora:wght@700&display=swap");
 
 .pf-font-bebas { font-family: "Bebas Neue", sans-serif; letter-spacing: 0.05em; }
 .pf-font-pacifico { font-family: "Pacifico", cursive; }
-.pf-font-press { font-family: "Press Start 2P", monospace; font-size: 0.8em; }
+.pf-font-press { font-family: "Press Start 2P", monospace; font-size: 0.8em; line-height: 1.4; }
 .pf-font-lobster { font-family: "Lobster", cursive; }
 .pf-font-playfair { font-family: "Playfair Display", serif; font-weight: 700; }
+.pf-font-orbitron { font-family: "Orbitron", sans-serif; font-weight: 700; letter-spacing: 0.04em; }
+.pf-font-righteous { font-family: "Righteous", cursive; }
+.pf-font-bungee { font-family: "Bungee", cursive; }
+.pf-font-caveat { font-family: "Caveat", cursive; font-weight: 700; font-size: 1.1em; }
+.pf-font-monoton { font-family: "Monoton", cursive; }
+.pf-font-abril { font-family: "Abril Fatface", serif; }
+.pf-font-space { font-family: "Space Grotesk", sans-serif; font-weight: 700; }
+.pf-font-marker { font-family: "Permanent Marker", cursive; }
+.pf-font-cinzel { font-family: "Cinzel", serif; font-weight: 700; }
+.pf-font-chakra { font-family: "Chakra Petch", sans-serif; font-weight: 700; letter-spacing: 0.03em; }
+.pf-font-sora { font-family: "Sora", sans-serif; font-weight: 700; }

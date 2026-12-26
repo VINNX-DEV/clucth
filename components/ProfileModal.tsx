@@ -119,8 +119,8 @@ export default function ProfileModal({ onClose, onOpenStore }: { onClose: () => 
   };
 
   const PreviewCard = ({ big = false }: { big?: boolean }) => (
-    <div className={`overflow-hidden rounded-2xl border border-edge bg-[#18181c] shadow-2xl ${big ? "" : ""}`}>
-      <div className={`relative overflow-hidden ${big ? "h-52" : "h-40"}`}>
+    <div className={`rounded-2xl border border-edge bg-[#18181c] shadow-2xl ${big ? "" : ""}`}>
+      <div className={`relative overflow-hidden rounded-t-2xl ${big ? "h-52" : "h-40"}`}>
         {bannerUrl ? (
           bannerIsVideo ? <video src={bannerUrl} autoPlay muted loop playsInline className="h-full w-full object-cover" /> : <img src={bannerUrl} alt="banner" className="h-full w-full object-cover" />
         ) : (
@@ -139,10 +139,7 @@ export default function ProfileModal({ onClose, onOpenStore }: { onClose: () => 
             <div className="rounded-full border-[6px] border-[#18181c] bg-[#111114]">
               <Avatar user={previewUser} size={big ? 112 : 92} />
             </div>
-            {decoOverlay && cosmeticById(decoOverlay)?.image && (
-              <img src={cosmeticById(decoOverlay)!.image} alt="" className="pointer-events-none absolute -inset-3 h-[calc(100%+24px)] w-[calc(100%+24px)] max-w-none object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
-            )}
-            <button type="button" onClick={() => avatarRef.current?.click()} className="absolute bottom-1 right-1 grid h-8 w-8 place-items-center rounded-full bg-[#2b2d31] text-white ring-4 ring-[#18181c] hover:bg-[#3a3c42]" title="Trocar avatar"><ImagePlus size={14} /></button>
+            <button type="button" onClick={() => avatarRef.current?.click()} className="absolute bottom-1 right-1 z-30 grid h-8 w-8 place-items-center rounded-full bg-[#2b2d31] text-white ring-4 ring-[#18181c] hover:bg-[#3a3c42]" title="Trocar avatar"><ImagePlus size={14} /></button>
             <input ref={avatarRef} type="file" accept="image/*,video/mp4,video/webm" className="hidden" onChange={(e) => { onFile(e.target.files?.[0], setAvatar); e.target.value = ""; }} />
           </div>
           <button type="button" onClick={() => setSub("decoration")} className="mb-2 rounded-full border border-edge bg-[#2b2d31] px-4 py-2 font-body text-xs font-semibold text-ink hover:bg-[#34363c]">+ Adicionar status</button>

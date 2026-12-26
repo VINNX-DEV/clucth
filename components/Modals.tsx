@@ -1403,8 +1403,8 @@ export function UserSettingsModal({ onClose }: { onClose: () => void }) {
   const toggle = (key: keyof typeof settings) => updateSettings({ [key]: !settings[key] });
 
   return (
-    <Modal title="Configurações do usuário" onClose={onClose}>
-      <div className="flex gap-4">
+    <Modal title="Configurações do usuário" onClose={onClose} wide>
+      <div className="flex gap-5 max-sm:flex-col">
         <nav className="flex w-32 shrink-0 flex-col gap-1">
           {tabs.map((t) => (
             <button
